@@ -9,7 +9,7 @@ import time
 import traceback
 from pathlib import Path
 
-from . import APP_NOME, APP_NOME_COMPLETO, __version__, fechamento, sistema
+from . import APP_NOME, APP_NOME_COMPLETO, __version__, config, fechamento, sistema
 from . import janela as janela_pos
 from .atendimentos.api import AtendimentosApi
 from .atualizacao.api import AtualizacaoApi
@@ -172,6 +172,10 @@ def main() -> int:
 
     import webview
 
+    # Um por vez: dois OMAC na mesma pasta poderiam desfazer a gravação um do outro.
+    if not sistema.travar_instancia(config.pasta_dados()):
+        sistema.avisar_ja_aberto()
+        return 0
     sistema.corrigir_inicio_automatico()
     arrumar_atualizacao()  # termina a troca de pasta de uma atualização, se houve uma
     api = Api()

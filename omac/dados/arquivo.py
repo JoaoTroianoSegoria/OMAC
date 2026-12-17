@@ -7,6 +7,8 @@ import json
 import os
 from pathlib import Path
 
+from . import esquema
+
 
 class DadosIlegiveis(ValueError):
     """O arquivo existe, mas não dá para entender. Nunca é sobrescrito em silêncio."""
@@ -66,6 +68,8 @@ def gravar_juntos(pasta: Path, trocas: list[tuple[Path, bytes | None]]) -> None:
        ao abrir).
     Se der erro em 3 ou 4, desfaz pelo diário. Se nem isso der certo, o diário fica: o armazém
     para de gravar e, ao abrir, `recuperar_pendentes` desfaz (até conseguir, o OMAC só lê).
+    Temporários e diário vão para o disco (fsync) antes das renomeações. O que sobra de risco é o
+    do próprio sistema de arquivos (no NTFS, a renomeação é registrada no journal dele).
     """
     diario = pasta / DIARIO
     if diario.exists():
@@ -77,9 +81,12 @@ def gravar_juntos(pasta: Path, trocas: list[tuple[Path, bytes | None]]) -> None:
             if conteudo is not None:
                 caminho.parent.mkdir(parents=True, exist_ok=True)
                 temporarios.append(_tmp(caminho))
-                _tmp(caminho).write_bytes(conteudo)
-        salvar_json(diario, {"trocas": [{"arquivo": c.relative_to(pasta).as_posix(), "tinha": c.exists()}
-                                        for c, _ in trocas]})
+                _escrever_firme(_tmp(caminho), conteudo)
+        # O diário também só vai para o lugar depois de estar no disco.
+        temporarios.append(_tmp(diario))
+        _escrever_firme(_tmp(diario), conteudo_json({"trocas": [
+            {"arquivo": c.relative_to(pasta).as_posix(), "tinha": c.exists()} for c, _ in trocas]}))
+        os.replace(_tmp(diario), diario)
     except BaseException:
         _apagar(temporarios)
         raise
@@ -114,8 +121,9 @@ def recuperar_pendentes(pasta: Path) -> str:
                     "dados, o OMAC está só mostrando. Feche outros programas que usem a pasta dos dados (ou "
                     "reinicie o computador) e abra o OMAC de novo.")
     if pasta.is_dir():
-        # Na pasta e um nível abaixo (os arquivos dos modelos); "antes-de-restaurar/<data>/..." fica de fora.
-        _apagar([*pasta.glob(f"*{ANTES}"), *pasta.glob(f"*/*{ANTES}")])
+        # Só os ".antes" dos arquivos do OMAC (os de dados e os dos modelos); nada mais é tocado.
+        _apagar([a for a in [*pasta.glob(f"*{ANTES}"), *pasta.glob(f"{esquema.PASTA_MODELOS}/*{ANTES}")]
+                 if a.name[: -len(ANTES)] in esquema.DO_BACKUP or a.parent.name == esquema.PASTA_MODELOS])
     return ""
 
 
@@ -127,10 +135,19 @@ def _desfazer(diario: Path) -> None:
         if item["tinha"]:
             if _antes(caminho).exists():  # já tinha sido trocado: o de antes volta por cima
                 os.replace(_antes(caminho), caminho)
+            elif not caminho.exists():  # não devia acontecer: melhor só mostrar do que seguir sem ele
+                raise OSError(f"“{item['arquivo']}” sumiu durante a troca")
         else:
             caminho.unlink(missing_ok=True)  # não existia antes da troca
         _tmp(caminho).unlink(missing_ok=True)
     diario.unlink()
+
+
+def _escrever_firme(caminho: Path, conteudo: bytes) -> None:
+    with open(caminho, "wb") as f:
+        f.write(conteudo)
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def _motivo(erro: BaseException) -> str:

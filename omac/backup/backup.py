@@ -175,7 +175,7 @@ def ler_manifesto(zip_caminho: Path) -> dict:
             manifesto = json.loads(z.read(MANIFESTO).decode("utf-8"))
             if (entradas.count(MANIFESTO) != 1 or not isinstance(manifesto, dict) or manifesto.get("app") != "OMAC"
                     or not isinstance(manifesto.get("arquivos"), list)
-                    or not re.match(r"\d+\.\d+\.\d+", str(manifesto.get("versao", "")))):
+                    or not re.fullmatch(r"\d+\.\d+\.\d+", str(manifesto.get("versao", "")))):
                 raise BackupInvalido("Esse arquivo não é um backup do OMAC.")
             if versao_em_numeros(manifesto.get("versao", "")) > versao_em_numeros(__version__):
                 raise BackupInvalido(f"Esse backup foi feito na versão {manifesto['versao']}, mais nova que esta "
@@ -218,11 +218,15 @@ PRINCIPAL = {
     esquema.MODELOS: ("modelos", list),
     esquema.MENSAGENS_ENVIADAS: ("enviadas", list),
 }
+DIA = "dia"  # tipo especial: inteiro de 1 a 31
+DATA = "data"  # tipo especial: "AAAA-MM-DD"
+
+
 CAMPOS = {  # campo → tipo (texto não pode ser vazio)
     (esquema.CONTATOS, "contatos"): {"id": str, "nome": str},
     (esquema.TRATAMENTOS, "tratamentos"): {"id": str, "contato_id": str},
-    (esquema.ATENDIMENTOS, "atendimentos"): {"id": str, "contato_id": str, "data": str},
-    (esquema.LEMBRETES, "contas"): {"nome": str, "dia": int},
+    (esquema.ATENDIMENTOS, "atendimentos"): {"id": str, "contato_id": str, "data": DATA},
+    (esquema.LEMBRETES, "contas"): {"nome": str, "dia": DIA},
     (esquema.LEMBRETES, "livres"): {"id": str, "titulo": str},
     (esquema.COMANDOS, "categorias"): {"id": str, "nome": str},
     (esquema.MODELOS, "modelos"): {"id": str, "titulo": str, "arquivo": str},
@@ -231,8 +235,14 @@ CAMPOS = {  # campo → tipo (texto não pode ser vazio)
 
 
 def _campo_bom(valor, tipo) -> bool:
-    if tipo is int:
-        return isinstance(valor, int) and not isinstance(valor, bool)
+    if tipo == DIA:
+        return isinstance(valor, int) and not isinstance(valor, bool) and 1 <= valor <= 31
+    if tipo == DATA:
+        try:
+            date.fromisoformat(valor)
+            return isinstance(valor, str) and len(valor) == 10
+        except (TypeError, ValueError):
+            return False
     return isinstance(valor, str) and bool(valor)
 
 
@@ -287,8 +297,17 @@ def _conferir_formato(nome: str, dados: dict, defeito: BackupInvalido) -> None:
         if nome == esquema.MODELOS and any(not md.RE_GUARDADO.fullmatch(m["arquivo"])
                                            or not m["arquivo"].startswith(m["id"] + ".") for m in itens):
             raise defeito
+        # Responsáveis: a tela de Contatos lê o contato e o papel de cada um.
+        if nome == esquema.CONTATOS and lista == "contatos" and any(
+                not isinstance(r, dict) or not _campo_bom(r.get("contato_id"), str) or not isinstance(r.get("papel"), str)
+                for c in itens for r in _lista_ou_defeito(c.get("responsaveis", []))):
+            raise defeito
         if "id" in campos and len({i["id"] for i in itens}) != len(itens):
             raise BackupInvalido(f"Esse backup está com defeito: “{nome}” tem itens repetidos. Nada foi trocado.")
+
+
+def _lista_ou_defeito(valor) -> list:
+    return valor if isinstance(valor, list) else [None]
 
 
 def _conferir_ligacoes(lidos: dict) -> None:
@@ -332,12 +351,11 @@ def restaurar(zip_caminho: Path, pasta_dados: Path, agora: datetime, ajustar_con
     for nome in [*atuais_de_modelos, *esquema.ARQUIVOS]:
         if nome not in trocas and (pasta_dados / nome).is_file():
             trocas[nome] = None
-    # Backup da 1.6.0 ou mais nova sem contatos: os dados continuam no formato atual (sem o
-    # contatos.json, sobras da 1.5 na pasta fariam a migração da 1.5 rodar de novo).
-    if esquema.CONTATOS not in trocas or trocas[esquema.CONTATOS] is None:
-        if versao_em_numeros(manifesto.get("versao", "")) >= (1, 6, 0):
-            vazio = {"versao": esquema.ARQUIVOS[esquema.CONTATOS]["versao"], "contatos": [], "a_conferir": []}
-            trocas[esquema.CONTATOS] = json.dumps(vazio).encode("utf-8")
+    # Backup sem contatos: os dados continuam no formato atual (sem o contatos.json, sobras da 1.5
+    # na pasta fariam a migração da 1.5 rodar de novo). Um backup nunca traz arquivos da 1.5.
+    if trocas.get(esquema.CONTATOS) is None:
+        vazio = {"versao": esquema.ARQUIVOS[esquema.CONTATOS]["versao"], "contatos": [], "a_conferir": []}
+        trocas[esquema.CONTATOS] = json.dumps(vazio).encode("utf-8")
     try:
         gravar_juntos(pasta_dados, [(pasta_dados / nome, conteudo) for nome, conteudo in trocas.items()])
     except TrocaIncompleta:

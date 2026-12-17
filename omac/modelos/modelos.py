@@ -12,9 +12,10 @@ import uuid
 from datetime import date
 from pathlib import Path
 
+from ..dados import esquema
 from ..texto import normalizar
 
-PASTA = "modelos"
+PASTA = esquema.PASTA_MODELOS
 TIPOS = {
     ".pdf": "PDF",
     ".docx": "Word", ".doc": "Word", ".odt": "Documento", ".rtf": "Documento", ".txt": "Texto",

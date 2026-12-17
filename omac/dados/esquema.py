@@ -90,5 +90,8 @@ def completar_item(arquivo: str, item: dict, lista: str | None = None) -> dict:
     return {**copy.deepcopy(padrao), **item}
 
 
+# A subpasta dos arquivos dos modelos (modelos/modelos.py).
+PASTA_MODELOS = "modelos"
+
 # O que vai no backup. O cache das notas fica de fora: ele é refeito lendo os PDFs.
 DO_BACKUP = [CONFIG, *ARQUIVOS, REGRAS]

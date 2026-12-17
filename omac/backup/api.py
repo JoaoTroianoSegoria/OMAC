@@ -47,7 +47,8 @@ class BackupApi(ApiBase):
                     copiados += bk.espelhar(self._cfg["pasta_extratos"], destino / "Extratos")
             except (OSError, bk.BackupInvalido) as e:
                 traceback.print_exc()
-                self._mudar_cfg({"backup_erro": str(e) or e.__class__.__name__})
+                if not self._armazem.bloqueio:  # só leitura: nem o aviso é gravado
+                    self._mudar_cfg({"backup_erro": str(e) or e.__class__.__name__})
                 raise
             self._mudar_cfg({"backup_ultimo": agora.isoformat(timespec="seconds"),
                              "backup_erro": ""})

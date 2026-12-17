@@ -250,3 +250,52 @@ def avisar_sem_webview2() -> None:
     MB_OKCANCEL, MB_ICONINFORMATION, IDOK = 0x1, 0x40, 1
     if ctypes.windll.user32.MessageBoxW(0, msg, "OMAC", MB_OKCANCEL | MB_ICONINFORMATION) == IDOK:
         webbrowser.open(WEBVIEW2_DOWNLOAD)
+
+
+# --- Um OMAC aberto por vez (1.20.2) -----------------------------------------------------------
+
+_TRAVA_INSTANCIA = None  # fica aberta enquanto o OMAC roda
+
+
+def travar_instancia(pasta_dados) -> bool:
+    """Só um OMAC por pasta de dados: dois abertos poderiam desfazer a gravação um do outro.
+    Devolve False se já houver outro aberto. No Windows, um mutex com nome; fora dele (só para
+    desenvolver), uma trava de arquivo."""
+    global _TRAVA_INSTANCIA
+    import hashlib
+
+    chave = hashlib.sha256(str(pasta_dados).lower().encode("utf-8")).hexdigest()[:24]
+    if sys.platform == "win32":
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32
+        kernel32.CreateMutexW.restype = ctypes.c_void_p
+        alca = kernel32.CreateMutexW(None, False, f"Local\\OMAC-{chave}")
+        ERROR_ALREADY_EXISTS = 183
+        if not alca or kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+            return False
+        _TRAVA_INSTANCIA = alca
+        return True
+    import fcntl
+    from pathlib import Path
+
+    Path(pasta_dados).mkdir(parents=True, exist_ok=True)
+    arquivo = open(Path(pasta_dados) / ".omac-aberto", "w")  # noqa: SIM115 — fica aberto de propósito
+    try:
+        fcntl.flock(arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        arquivo.close()
+        return False
+    _TRAVA_INSTANCIA = arquivo
+    return True
+
+
+def avisar_ja_aberto() -> None:
+    msg = "O OMAC já está aberto. Procure a janela dele na barra de tarefas."
+    if sys.platform == "win32":
+        import ctypes
+
+        MB_ICONINFORMATION = 0x40
+        ctypes.windll.user32.MessageBoxW(0, msg, "OMAC", MB_ICONINFORMATION)
+    else:
+        print(msg, file=sys.stderr)

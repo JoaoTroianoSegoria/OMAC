@@ -67,7 +67,9 @@ def test_dados_misturados_nao_migram_e_nada_e_apagado(tmp_path):
 def falhar(monkeypatch):
     """falhar("escrever", "contatos.json.tmp") ou falhar("trocar", "tratamentos.json", vezes=1)."""
     import os
-    escrever_original, trocar_original = Path.write_bytes, os.replace
+
+    from omac.dados import arquivo
+    escrever_original, trocar_original = arquivo._escrever_firme, os.replace
 
     def ligar(etapa, nome, vezes=None):
         restam = [vezes]
@@ -79,11 +81,11 @@ def falhar(monkeypatch):
             return restam[0] >= 0
 
         if etapa == "escrever":
-            def escrever(self, dados):
-                if self.name == nome and deve():
+            def escrever(caminho, dados):
+                if caminho.name == nome and deve():
                     raise OSError(28, "No space left on device")
-                return escrever_original(self, dados)
-            monkeypatch.setattr(Path, "write_bytes", escrever)
+                return escrever_original(caminho, dados)
+            monkeypatch.setattr(arquivo, "_escrever_firme", escrever)
         else:
             def trocar(origem, destino):
                 if Path(destino).name == nome and deve():
@@ -299,6 +301,10 @@ def test_entrada_repetida_dentro_do_zip_e_recusada(api, tmp_path):
     (esquema.REGRAS, {"regras": [{}]}),
     (esquema.MENSAGENS_ENVIADAS, {"versao": 1, "enviadas": [{"id": "m", "contato_id": "X"}]}),
     (esquema.LEMBRETES, {"versao": esquema.ARQUIVOS[esquema.LEMBRETES]["versao"], "contas": [{}], "livres": []}),
+    (esquema.LEMBRETES, {"versao": esquema.ARQUIVOS[esquema.LEMBRETES]["versao"],
+                         "contas": [{"nome": "Luz", "dia": 0}], "livres": []}),
+    (esquema.ATENDIMENTOS, {"versao": esquema.ARQUIVOS[esquema.ATENDIMENTOS]["versao"],
+                            "atendimentos": [{"id": "a", "contato_id": "X", "data": "ontem"}]}),
     (esquema.MODELOS, {"versao": 1, "modelos": [{"id": "a1b2c3d4e5f6", "arquivo": "a1b2c3d4e5f6.pdf"}]}),
     (esquema.MODELOS, {"versao": 1, "modelos": [{"id": "a1b2c3d4e5f6", "titulo": "T", "arquivo": "../../x.pdf"}]}),
     (esquema.CONTATOS, {"versao": 1, "contatos": [{"id": "X", "nome": "A"}, {"id": "X", "nome": "B"}]}),
@@ -441,3 +447,85 @@ def test_configuracao_espera_a_restauracao(api):
         assert not pronto.wait(0.2)  # esperando a trava
     t.join(5)
     assert pronto.is_set() and api._cfg["tema"] == "escuro"
+
+
+# --- 3ª revisão do Codex ----------------------------------------------------------------------
+
+
+def test_so_um_omac_aberto_por_pasta(tmp_path):
+    import subprocess
+    import sys
+
+    from omac import sistema
+    assert sistema.travar_instancia(tmp_path)
+    outro = subprocess.run([sys.executable, "-c", "import sys; from omac import sistema; "
+                            "sys.exit(0 if sistema.travar_instancia(sys.argv[1]) else 3)", str(tmp_path)],
+                           cwd=Path(__file__).parent.parent, check=False)
+    assert outro.returncode == 3
+
+
+def test_so_leitura_nao_grava_configuracao_nem_regras(api):
+    regra = {"sentido": "saida", "quando": "PADARIA", "operacao": "Comida"}
+    assert "erro" not in api.extrato_salvar_regra(regra)  # a regra em si é boa
+    api._armazem.bloqueio = "uma troca ficou pela metade"
+    assert api.salvar_config({"tema": "escuro"})["erro"] == "uma troca ficou pela metade"
+    assert api.extrato_salvar_regra({**regra, "quando": "MERCADO"})["erro"] == "uma troca ficou pela metade"
+    reaberto = Api()
+    quandos = [r["quando"] for r in reaberto._regras()]
+    assert reaberto._cfg["tema"] != "escuro" and "PADARIA" in quandos and "MERCADO" not in quandos
+
+
+def test_limpeza_dos_modelos_nao_roda_no_so_leitura(api):
+    pasta = config.pasta_dados() / esquema.PASTA_MODELOS
+    pasta.mkdir(parents=True)
+    (pasta / "a1b2c3d4e5f6.pdf").write_bytes(b"%PDF")  # parece sem uso no meio de uma troca
+    api._armazem.bloqueio = "uma troca ficou pela metade"
+    api.modelos_listar()
+    assert (pasta / "a1b2c3d4e5f6.pdf").exists()
+
+
+def test_arquivo_que_sumiu_na_troca_mantem_so_leitura(tmp_path):
+    from omac.dados.arquivo import DIARIO, recuperar_pendentes
+    (tmp_path / DIARIO).write_text(json.dumps({"trocas": [{"arquivo": "contatos.json", "tinha": True}]}))
+    assert "pela metade" in recuperar_pendentes(tmp_path)
+    assert (tmp_path / DIARIO).exists()
+
+
+def test_limpeza_so_apaga_antes_do_omac(tmp_path):
+    from omac.dados.arquivo import recuperar_pendentes
+    (tmp_path / "minha-planilha.xlsx.antes").write_text("meu")
+    (tmp_path / "fotos").mkdir()
+    (tmp_path / "fotos" / "x.jpg.antes").write_text("meu")
+    (tmp_path / "contatos.json.antes").write_text("sobra")
+    recuperar_pendentes(tmp_path)
+    assert (tmp_path / "minha-planilha.xlsx.antes").exists() and (tmp_path / "fotos" / "x.jpg.antes").exists()
+    assert not (tmp_path / "contatos.json.antes").exists()
+
+
+@pytest.mark.parametrize("versao", ["1.5.0", "1.20.2"])
+def test_backup_sem_contatos_de_qualquer_versao_nao_traz_a_1_5(api, tmp_path, versao):
+    _, completo = preparar_copia(api, tmp_path)
+    (config.pasta_dados() / "whatsapp.json").write_text(json.dumps({"contatos": {"1": {"nome": "Antigo"}}}))
+    so_config = _regravar(completo, tmp_path / "c.zip", {}, tirar=[n for n in esquema.DO_BACKUP if n != esquema.CONFIG],
+                          manifesto=lambda m: {**m, "arquivos": [esquema.CONFIG], "versao": versao})
+    assert "erro" not in api.backup_restaurar(str(so_config))
+    assert Api().contatos_listar()["contatos"] == []
+
+
+@pytest.mark.parametrize("trocar", [
+    lambda d: d["contatos"][0].update(responsaveis=[{}]),
+    lambda d: d["contatos"][0].update(responsaveis="mãe"),
+])
+def test_responsavel_estragado_e_recusado(api, tmp_path, trocar):
+    pessoa, completo = preparar_copia(api, tmp_path)
+    with zipfile.ZipFile(completo) as z:
+        dados = json.loads(z.read(esquema.CONTATOS))
+    trocar(dados)
+    ruim = _regravar(completo, tmp_path / "r.zip", {esquema.CONTATOS: json.dumps(dados)})
+    assert "defeito" in api.backup_restaurar(str(ruim))["erro"]
+
+
+def test_versao_estragada_no_manifesto_e_recusada(api, tmp_path):
+    _, completo = preparar_copia(api, tmp_path)
+    ruim = _regravar(completo, tmp_path / "v.zip", {}, manifesto=lambda m: {**m, "versao": "1.5.0danificada"})
+    assert "não é um backup" in api.backup_restaurar(str(ruim))["erro"]

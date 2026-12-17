@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import threading
 import traceback
+from contextlib import contextmanager
 from datetime import date
 from functools import wraps
 from pathlib import Path
 
 from . import APP_NOME, APP_NOME_COMPLETO, __version__, config, sistema
-from .dados import Armazem, migracoes
+from .dados import Armazem, DadosIlegiveis, migracoes
 from .dados.arquivo import recuperar_pendentes
 from .notas.leitor import Regras
 from .notas.servico import ServicoNotas
@@ -74,11 +75,19 @@ class ApiBase:
             "erro_dados": self._armazem.bloqueio,
         }
 
+    @contextmanager
+    def _gravando(self):
+        """Para gravar fora do armazém (configuração, regras): a mesma trava e o mesmo "só leitura"."""
+        with self._armazem.trava():
+            if self._armazem.bloqueio:
+                raise DadosIlegiveis(self._armazem.bloqueio)
+            yield
+
     def _mudar_cfg(self, mudar) -> dict:
         """Grava mudanças na configuração (um dict, ou uma função da configuração atual que devolve
         o dict). Sob a trava das gravações: uma restauração no meio nunca é desfeita por uma tela
         que gravou a configuração antiga."""
-        with self._armazem.trava():
+        with self._gravando():
             novas = mudar(self._cfg) if callable(mudar) else mudar
             self._cfg = config.salvar({**self._cfg, **(novas or {})})
             return self._cfg
