@@ -457,9 +457,10 @@ def test_so_um_omac_aberto_por_pasta(tmp_path):
     import sys
 
     from omac import sistema
-    assert sistema.travar_instancia(tmp_path)
+    assert sistema.travar_instancia(tmp_path) == ""
     outro = subprocess.run([sys.executable, "-c", "import sys; from omac import sistema; "
-                            "sys.exit(0 if sistema.travar_instancia(sys.argv[1]) else 3)", str(tmp_path)],
+                            "sys.exit(3 if sistema.travar_instancia(sys.argv[1]) == sistema.JA_ABERTO else 0)",
+                            str(tmp_path)],
                            cwd=Path(__file__).parent.parent, check=False)
     assert outro.returncode == 3
 
@@ -573,3 +574,50 @@ def test_regras_sao_lidas_dentro_da_trava(api):
     t.join(5)
     quandos = [r["quando"] for r in api._regras()]
     assert "PADARIA" in quandos and "MERCADO" in quandos
+
+
+# --- 5ª revisão do Codex ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("alca, erro, espera", [
+    (None, 5, "erro 5 do Windows"),   # ACCESS_DENIED: não abre
+    (42, 183, "já está aberto"),      # ALREADY_EXISTS: não abre e solta a alça
+    (42, 0, ""),                      # o primeiro: abre
+])
+def test_mutex_do_windows(monkeypatch, tmp_path, alca, erro, espera):
+    """O kernel32 do Windows simulado (funções comuns aceitam restype/argtypes)."""
+    import ctypes
+    from types import SimpleNamespace
+
+    from omac import sistema
+    fechados = []
+
+    def criar(*_):
+        return alca
+
+    def fechar(a):
+        fechados.append(a)
+
+    monkeypatch.setattr(sistema.sys, "platform", "win32")
+    monkeypatch.setattr(ctypes, "WinDLL", lambda *a, **k: SimpleNamespace(CreateMutexW=criar, CloseHandle=fechar),
+                        raising=False)
+    monkeypatch.setattr(ctypes, "get_last_error", lambda: erro, raising=False)
+    monkeypatch.setattr(sistema, "_TRAVA_INSTANCIA", None)
+    motivo = sistema.travar_instancia(tmp_path)
+    assert (espera in motivo) if espera else motivo == ""
+    assert fechados == ([42] if erro == 183 else [])
+
+
+def test_extensoes_dos_modelos_batem():
+    from omac.modelos import modelos as md
+    assert set(md.TIPOS) == set(esquema.EXTENSOES_DE_MODELO)
+
+
+def test_limpeza_dos_modelos_so_com_nome_de_modelo(tmp_path):
+    from omac.dados.arquivo import recuperar_pendentes
+    modelos = tmp_path / esquema.PASTA_MODELOS
+    modelos.mkdir()
+    for nome in ("contatos.json.antes", "abcdef012345.xlsx.antes", "abcdef012345.pdf.antes"):
+        (modelos / nome).write_text("x")
+    recuperar_pendentes(tmp_path)
+    assert sorted(p.name for p in modelos.iterdir()) == ["abcdef012345.xlsx.antes", "contatos.json.antes"]

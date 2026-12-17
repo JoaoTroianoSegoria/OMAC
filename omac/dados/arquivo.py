@@ -5,7 +5,6 @@ from __future__ import annotations
 import copy
 import json
 import os
-import re
 from pathlib import Path
 
 from . import esquema
@@ -52,9 +51,6 @@ def salvar_json(caminho: Path, dados: dict) -> None:
 
 ANTES = ".antes"  # o arquivo de antes, enquanto a troca não termina
 DIARIO = "troca-pendente.json"  # existe só enquanto uma troca está no meio
-
-
-_DE_MODELO = re.compile(r"[0-9a-f]{12}\.[a-z0-9]{1,5}")  # "<id>.<extensão>" (modelos/modelos.RE_GUARDADO)
 
 
 class TrocaIncompleta(OSError):
@@ -126,9 +122,10 @@ def recuperar_pendentes(pasta: Path) -> str:
                     "reinicie o computador) e abra o OMAC de novo.")
     if pasta.is_dir():
         # Só os ".antes" dos arquivos do OMAC (os de dados e os dos modelos); nada mais é tocado.
-        _apagar([a for a in [*pasta.glob(f"*{ANTES}"), *pasta.glob(f"{esquema.PASTA_MODELOS}/*{ANTES}")]
-                 if a.name[: -len(ANTES)] in esquema.DO_BACKUP
-                 or (a.parent.name == esquema.PASTA_MODELOS and _DE_MODELO.fullmatch(a.name[: -len(ANTES)]))])
+        de_dados = [a for a in pasta.glob(f"*{ANTES}") if a.name[: -len(ANTES)] in esquema.DO_BACKUP]
+        de_modelos = [a for a in (pasta / esquema.PASTA_MODELOS).glob(f"*{ANTES}")
+                      if esquema.RE_ARQUIVO_DE_MODELO.fullmatch(a.name[: -len(ANTES)])]
+        _apagar([*de_dados, *de_modelos])
     return ""
 
 

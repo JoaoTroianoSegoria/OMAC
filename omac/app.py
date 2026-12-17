@@ -179,8 +179,9 @@ def main() -> int:
     import webview
 
     # Um por vez: dois OMAC na mesma pasta poderiam desfazer a gravação um do outro.
-    if not sistema.travar_instancia(config.pasta_dados()):
-        sistema.avisar_ja_aberto()
+    motivo = sistema.travar_instancia(config.pasta_dados())
+    if motivo:
+        sistema.avisar_sem_abrir(motivo)
         return 0
     sistema.corrigir_inicio_automatico()
     arrumar_atualizacao()  # termina a troca de pasta de uma atualização, se houve uma

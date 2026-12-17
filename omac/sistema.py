@@ -257,10 +257,10 @@ def avisar_sem_webview2() -> None:
 _TRAVA_INSTANCIA = None  # fica aberta enquanto o OMAC roda
 
 
-def travar_instancia(pasta_dados) -> bool:
+def travar_instancia(pasta_dados) -> str:
     """Só um OMAC por pasta de dados: dois abertos poderiam desfazer a gravação um do outro.
-    Devolve False se já houver outro aberto. No Windows, um mutex com nome; fora dele (só para
-    desenvolver), uma trava de arquivo."""
+    Devolve "" se pode abrir, ou o motivo de não abrir (outro aberto, ou não deu para conferir).
+    No Windows, um mutex com nome; fora dele (só para desenvolver), uma trava de arquivo."""
     global _TRAVA_INSTANCIA
     import hashlib
 
@@ -275,13 +275,14 @@ def travar_instancia(pasta_dados) -> bool:
         alca = kernel32.CreateMutexW(None, False, f"Local\\OMAC-{chave}")
         erro = ctypes.get_last_error()  # logo em seguida: outra chamada poderia trocar o valor
         ERROR_ALREADY_EXISTS = 183
-        if not alca:
-            return True  # sem conseguir criar o mutex, abre assim mesmo (como antes da 1.20.2)
+        if not alca:  # sem conferir, não abre (ACCESS_DENIED, por exemplo, é outro OMAC aberto)
+            return (f"Não consegui conferir se o OMAC já está aberto (erro {erro} do Windows). Feche as "
+                    "janelas do OMAC e abra de novo; se continuar, reinicie o computador.")
         if erro == ERROR_ALREADY_EXISTS:
             kernel32.CloseHandle(alca)  # o aviso não pode segurar a trava depois que o outro fechar
-            return False
+            return JA_ABERTO
         _TRAVA_INSTANCIA = alca
-        return True
+        return ""
     import fcntl
     from pathlib import Path
 
@@ -291,13 +292,15 @@ def travar_instancia(pasta_dados) -> bool:
         fcntl.flock(arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         arquivo.close()
-        return False
+        return JA_ABERTO
     _TRAVA_INSTANCIA = arquivo
-    return True
+    return ""
 
 
-def avisar_ja_aberto() -> None:
-    msg = "O OMAC já está aberto. Procure a janela dele na barra de tarefas."
+JA_ABERTO = "O OMAC já está aberto. Procure a janela dele na barra de tarefas."
+
+
+def avisar_sem_abrir(msg: str) -> None:
     if sys.platform == "win32":
         import ctypes
 
