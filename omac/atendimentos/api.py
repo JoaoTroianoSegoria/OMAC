@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import date
 
-from .. import config
 from ..contatos import contatos as ct
 from ..dados import esquema
 from ..inicio.registro import widget
@@ -325,7 +324,7 @@ class AtendimentosApi(ApiBase):
             salvo = exp.exportar(lista, destino, ano, mes, nome_lista)
         except PermissionError:
             return {"erro": "Não consegui salvar: o arquivo está aberto no Excel? Feche e tente de novo."}
-        self._cfg = config.salvar({**self._cfg, "pasta_saida": str(salvo.parent)})
+        self._mudar_cfg({"pasta_saida": str(salvo.parent)})
         return {"caminho": str(salvo), "qtd": len(lista)}
 
     # --- Widget do Início --------------------------------------------------------------------

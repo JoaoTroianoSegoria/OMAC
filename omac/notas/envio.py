@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
-from .. import config, sistema
+from .. import sistema
 from ..contatos import contatos as ct
 from ..dados import esquema
 from ..nucleo import ApiBase, seguro
@@ -158,7 +158,7 @@ class EnvioNotasApi(ApiBase):
 
         colar = bool(colar) and self._colar_disponivel()
         if colar != self._cfg["colar_sozinho"] and self._colar_disponivel():
-            self._cfg = config.salvar({**self._cfg, "colar_sozinho": colar})
+            self._mudar_cfg({"colar_sozinho": colar})
 
         copiado = sistema.copiar_arquivos(caminhos)
         msg.abrir_conversa(telefone, mensagem, self._cfg["whatsapp_destino"])

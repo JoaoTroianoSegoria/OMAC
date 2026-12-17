@@ -108,11 +108,13 @@ def test_chatgpt_falha_ao_gravar_contato_nao_deixa_tratamento_orfao(api, falhar)
 
 
 def test_disco_cheio_no_segundo_arquivo_nao_muda_nada(api, falhar):
-    """O caso do Codex: apagar contato com tratamento e o disco enche em tratamentos.json."""
+    """O caso do Codex: mudar o nome e tirar a orto (contatos e tratamentos mudam), e o disco enche
+    no segundo temporário."""
     pessoa = cadastrar(api, "Com Orto", orto=True, valor="250")
     falhar("escrever", "tratamentos.json.tmp")
-    assert "erro" in api.contatos_salvar({"nome": "Com Orto"}, pessoa)  # tirar a orto
+    assert "erro" in api.contatos_salvar({"nome": "Outro Nome"}, pessoa)
     reaberto = Api()
+    assert [c["nome"] for c in reaberto.contatos_listar()["contatos"]] == ["Com Orto"]
     assert len(reaberto._armazem.ler(esquema.TRATAMENTOS)["tratamentos"]) == 1
     assert _sem_sobras(config.pasta_dados()) == []
 
@@ -136,13 +138,41 @@ def test_se_nem_desfazer_der_certo_o_omac_para_de_gravar(api, falhar):
     assert "erro" in api.contatos_salvar({"nome": "Outro"})
 
 
-def test_ao_abrir_arquivo_que_ficou_como_antes_volta(tmp_path):
+def test_antes_que_sobrou_de_troca_que_valeu_e_apagado_ao_abrir(tmp_path):
+    """O caso do Codex: sem diário a troca valeu; o ".antes" nunca volta por cima (ressuscitaria dados)."""
     from omac.dados.arquivo import recuperar_pendentes
-    (tmp_path / "contatos.json.antes").write_text("{}")
-    (tmp_path / "tratamentos.json").write_text("{}")
     (tmp_path / "tratamentos.json.antes").write_text("velho")
-    assert recuperar_pendentes(tmp_path) == ["contatos.json"]
-    assert (tmp_path / "contatos.json").exists() and (tmp_path / "tratamentos.json").read_text() == "{}"
+    (tmp_path / "contatos.json").write_text("novo")
+    assert recuperar_pendentes(tmp_path) == ""
+    assert not (tmp_path / "tratamentos.json").exists() and not (tmp_path / "tratamentos.json.antes").exists()
+    assert (tmp_path / "contatos.json").read_text() == "novo"
+
+
+def test_troca_que_nem_desfez_e_desfeita_inteira_ao_abrir(api, falhar, monkeypatch):
+    """O caso do Codex: contatos trocado, tratamentos falha e a volta de contatos também falha."""
+    pessoa = cadastrar(api, "Com Orto", orto=True, valor="250")
+    pasta = config.pasta_dados()
+    antes = {n: (pasta / n).read_bytes() for n in (esquema.CONTATOS, esquema.TRATAMENTOS)}
+    import os
+    original = os.replace
+
+    def replace(origem, destino):
+        if Path(destino).name == esquema.TRATAMENTOS or Path(origem).name == "contatos.json.antes":
+            raise PermissionError(13, "arquivo em uso")
+        return original(origem, destino)
+
+    with monkeypatch.context() as m:
+        m.setattr("omac.dados.arquivo.os.replace", replace)
+        assert "não deu para desfazer" in api.contatos_salvar({"nome": "Outro Nome"}, pessoa)["erro"]
+        assert api._armazem.bloqueio
+        assert (pasta / "troca-pendente.json").exists()
+        # Enquanto o arquivo segue preso, abrir de novo também não consegue: só mostra.
+        assert Api()._armazem.bloqueio
+    reaberto = Api()  # liberado: desfaz tudo
+    assert not reaberto._armazem.bloqueio
+    for nome, conteudo in antes.items():
+        assert (pasta / nome).read_bytes() == conteudo
+    assert not (pasta / "troca-pendente.json").exists() and _sem_sobras(pasta) == []
 
 
 def test_atendimento_e_contato_novo_gravam_juntos(api, falhar):
@@ -266,6 +296,11 @@ def test_entrada_repetida_dentro_do_zip_e_recusada(api, tmp_path):
                            "tratamentos": [{"contato_id": "X"}]}),
     (esquema.MENSAGENS_ENVIADAS, {"versao": 1, "enviadas": [{}]}),
     (esquema.REGRAS, {}),
+    (esquema.REGRAS, {"regras": [{}]}),
+    (esquema.MENSAGENS_ENVIADAS, {"versao": 1, "enviadas": [{"id": "m", "contato_id": "X"}]}),
+    (esquema.LEMBRETES, {"versao": esquema.ARQUIVOS[esquema.LEMBRETES]["versao"], "contas": [{}], "livres": []}),
+    (esquema.MODELOS, {"versao": 1, "modelos": [{"id": "a1b2c3d4e5f6", "arquivo": "a1b2c3d4e5f6.pdf"}]}),
+    (esquema.MODELOS, {"versao": 1, "modelos": [{"id": "a1b2c3d4e5f6", "titulo": "T", "arquivo": "../../x.pdf"}]}),
     (esquema.CONTATOS, {"versao": 1, "contatos": [{"id": "X", "nome": "A"}, {"id": "X", "nome": "B"}]}),
 ])
 def test_conteudo_que_o_omac_nao_usa_e_recusado(api, tmp_path, nome, conteudo):
@@ -347,3 +382,62 @@ def test_copia_antes_de_atualizar_nao_e_trocada_no_mesmo_dia(tmp_path):
     tarde = bk.fazer(dados, str(tmp_path / "antes"), datetime(2026, 12, 17, 15, 30, 0), com_hora=True)
     assert manha != tarde and manha.exists() and tarde.exists()
     assert bk.backups(tmp_path / "antes") == [tarde, manha]
+
+
+def test_manifesto_sem_versao_ou_repetido_e_recusado(api, tmp_path):
+    pessoa, completo = preparar_copia(api, tmp_path)
+    sem_versao = _regravar(completo, tmp_path / "a.zip", {}, manifesto=lambda m: {k: v for k, v in m.items()
+                                                                                 if k != "versao"})
+    assert "não é um backup" in api.backup_restaurar(str(sem_versao))["erro"]
+    import warnings
+    dois = _regravar(completo, tmp_path / "b.zip", {})
+    with zipfile.ZipFile(dois, "a") as z, warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        z.writestr(bk.MANIFESTO, json.dumps({"app": "OMAC", "versao": "1.20.2", "arquivos": [esquema.CONFIG]}))
+    assert "erro" in api.backup_restaurar(str(dois))
+    assert pessoa in {c["id"] for c in Api().contatos_listar()["contatos"]}
+
+
+def test_restauracao_incompleta_bloqueia_e_backup_nao_e_feito(api, tmp_path, falhar):
+    _, completo = preparar_copia(api, tmp_path)
+    falhar("trocar", "tratamentos.json")
+    assert "não deu para desfazer" in api.backup_restaurar(str(completo))["erro"]
+    assert api._armazem.bloqueio
+    assert "erro" in api.contatos_salvar({"nome": "Não pode gravar"})
+    antes = sorted((tmp_path / "copias").iterdir())
+    assert "erro" in api.backup_agora()  # um zip pela metade tomaria o lugar dos bons
+    assert sorted((tmp_path / "copias").iterdir()) == antes
+
+
+def test_restauracao_que_valeu_nao_ressuscita_o_que_saiu(api, tmp_path, monkeypatch):
+    """O caso do Codex: o backup não tem um arquivo e o antivírus segura o ".antes" dele."""
+    pessoa, completo = preparar_copia(api, tmp_path)
+    so_contatos = _regravar(completo, tmp_path / "so.zip", {},
+                            tirar=[n for n in esquema.DO_BACKUP if n not in (esquema.CONTATOS, esquema.CONFIG)],
+                            manifesto=lambda m: {**m, "arquivos": [esquema.CONTATOS, esquema.CONFIG]})
+    original = Path.unlink
+
+    def unlink(self, missing_ok=False):
+        if self.name.endswith(".antes") and self.exists():
+            raise PermissionError(13, "antivírus")
+        return original(self, missing_ok=missing_ok)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "unlink", unlink)
+        assert "erro" not in api.backup_restaurar(str(so_contatos))
+    assert (config.pasta_dados() / "tratamentos.json.antes").exists()
+    reaberto = Api()
+    assert reaberto._armazem.ler(esquema.TRATAMENTOS)["tratamentos"] == []
+    assert not (config.pasta_dados() / "tratamentos.json.antes").exists()
+
+
+def test_configuracao_espera_a_restauracao(api):
+    """A configuração grava com a mesma trava: não desfaz uma restauração em andamento."""
+    import threading
+    pronto = threading.Event()
+    with api._armazem.trava():
+        t = threading.Thread(target=lambda: (api.salvar_config({"tema": "escuro"}), pronto.set()))
+        t.start()
+        assert not pronto.wait(0.2)  # esperando a trava
+    t.join(5)
+    assert pronto.is_set() and api._cfg["tema"] == "escuro"

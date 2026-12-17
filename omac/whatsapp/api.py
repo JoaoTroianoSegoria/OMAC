@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from .. import config
 from ..nucleo import ApiBase, seguro
 from . import catalogo as cat
 
@@ -23,10 +22,10 @@ class MensagensApi(ApiBase):
     @seguro
     def mensagens_salvar(self, tipo: str, versao: str, texto: str):
         """Guarda o texto. Igual ao padrão guarda vazio: segue o padrão."""
-        self._cfg = config.salvar({**self._cfg, "mensagens": cat.com_texto(self._cfg, tipo, versao, texto)})
+        self._mudar_cfg(lambda cfg: {"mensagens": cat.com_texto(cfg, tipo, versao, texto)})
         return self._vista_mensagens()
 
     @seguro
     def mensagens_padrao(self, tipo: str, versao: str):
-        self._cfg = config.salvar({**self._cfg, "mensagens": cat.com_texto(self._cfg, tipo, versao, None)})
+        self._mudar_cfg(lambda cfg: {"mensagens": cat.com_texto(cfg, tipo, versao, None)})
         return self._vista_mensagens()

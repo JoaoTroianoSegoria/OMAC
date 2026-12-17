@@ -104,7 +104,7 @@ class ExtratoApi(ApiBase):
             salvo = fechamento.gerar(destino, itens, notas)
         except PermissionError:
             return {"erro": "Não consegui salvar: o arquivo está aberto no Excel? Feche e tente de novo."}
-        self._cfg = config.salvar({**self._cfg, "pasta_saida": str(salvo.parent)})
+        self._mudar_cfg({"pasta_saida": str(salvo.parent)})
         return {
             "caminho": str(salvo),
             "com_notas": notas is not None,

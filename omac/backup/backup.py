@@ -27,6 +27,7 @@ from pathlib import Path
 from .. import __version__, config
 from ..dados import esquema, migracoes
 from ..dados.arquivo import TrocaIncompleta, gravar_juntos
+from ..extrato import regras
 from ..modelos import modelos as md
 
 GUARDAR = 12
@@ -172,7 +173,9 @@ def ler_manifesto(zip_caminho: Path) -> dict:
         with zipfile.ZipFile(zip_caminho) as z:
             entradas = z.namelist()
             manifesto = json.loads(z.read(MANIFESTO).decode("utf-8"))
-            if manifesto.get("app") != "OMAC" or not isinstance(manifesto.get("arquivos"), list):
+            if (entradas.count(MANIFESTO) != 1 or not isinstance(manifesto, dict) or manifesto.get("app") != "OMAC"
+                    or not isinstance(manifesto.get("arquivos"), list)
+                    or not re.match(r"\d+\.\d+\.\d+", str(manifesto.get("versao", "")))):
                 raise BackupInvalido("Esse arquivo não é um backup do OMAC.")
             if versao_em_numeros(manifesto.get("versao", "")) > versao_em_numeros(__version__):
                 raise BackupInvalido(f"Esse backup foi feito na versão {manifesto['versao']}, mais nova que esta "
@@ -215,15 +218,22 @@ PRINCIPAL = {
     esquema.MODELOS: ("modelos", list),
     esquema.MENSAGENS_ENVIADAS: ("enviadas", list),
 }
-CAMPOS = {
-    (esquema.CONTATOS, "contatos"): ("id", "nome"),
-    (esquema.TRATAMENTOS, "tratamentos"): ("id", "contato_id"),
-    (esquema.ATENDIMENTOS, "atendimentos"): ("id", "contato_id", "data"),
-    (esquema.LEMBRETES, "livres"): ("id", "titulo"),
-    (esquema.COMANDOS, "categorias"): ("id",),
-    (esquema.MODELOS, "modelos"): ("id", "arquivo"),
-    (esquema.MENSAGENS_ENVIADAS, "enviadas"): ("id", "contato_id"),
+CAMPOS = {  # campo → tipo (texto não pode ser vazio)
+    (esquema.CONTATOS, "contatos"): {"id": str, "nome": str},
+    (esquema.TRATAMENTOS, "tratamentos"): {"id": str, "contato_id": str},
+    (esquema.ATENDIMENTOS, "atendimentos"): {"id": str, "contato_id": str, "data": str},
+    (esquema.LEMBRETES, "contas"): {"nome": str, "dia": int},
+    (esquema.LEMBRETES, "livres"): {"id": str, "titulo": str},
+    (esquema.COMANDOS, "categorias"): {"id": str, "nome": str},
+    (esquema.MODELOS, "modelos"): {"id": str, "titulo": str, "arquivo": str},
+    (esquema.MENSAGENS_ENVIADAS, "enviadas"): {"id": str, "contato_id": str, "data": str, "tipo": str},
 }
+
+
+def _campo_bom(valor, tipo) -> bool:
+    if tipo is int:
+        return isinstance(valor, int) and not isinstance(valor, bool)
+    return isinstance(valor, str) and bool(valor)
 
 
 def conferir(arquivos: dict[str, bytes]) -> None:
@@ -239,8 +249,10 @@ def conferir(arquivos: dict[str, bytes]) -> None:
         if not isinstance(dados, dict):
             raise defeito
         if nome == esquema.REGRAS:
-            if not isinstance(dados.get("regras"), list) or not all(isinstance(r, dict) for r in dados["regras"]):
-                raise defeito
+            try:  # a mesma leitura do extrato
+                [regras.validar(r) for r in dados["regras"]]
+            except (ValueError, KeyError, TypeError, AttributeError) as e:
+                raise defeito from e
             continue
         if nome == esquema.CONFIG:
             try:
@@ -267,8 +279,13 @@ def _conferir_formato(nome: str, dados: dict, defeito: BackupInvalido) -> None:
         itens = dados[lista]
         if not isinstance(itens, list) or not all(isinstance(i, dict) for i in itens):
             raise defeito
-        campos = CAMPOS.get((nome, lista), ())
-        if any(not isinstance(i.get(c), str) or not i.get(c) for i in itens for c in campos):
+        campos = CAMPOS.get((nome, lista), {})
+        if any(not _campo_bom(i.get(c), tipo) for i in itens for c, tipo in campos.items()):
+            raise defeito
+        # O arquivo de um modelo é sempre "<id>.<extensão>" na pasta dos modelos: outro nome poderia
+        # levar o OMAC a apagar um arquivo fora dela.
+        if nome == esquema.MODELOS and any(not md.RE_GUARDADO.fullmatch(m["arquivo"])
+                                           or not m["arquivo"].startswith(m["id"] + ".") for m in itens):
             raise defeito
         if "id" in campos and len({i["id"] for i in itens}) != len(itens):
             raise BackupInvalido(f"Esse backup está com defeito: “{nome}” tem itens repetidos. Nada foi trocado.")
@@ -322,7 +339,7 @@ def restaurar(zip_caminho: Path, pasta_dados: Path, agora: datetime, ajustar_con
             vazio = {"versao": esquema.ARQUIVOS[esquema.CONTATOS]["versao"], "contatos": [], "a_conferir": []}
             trocas[esquema.CONTATOS] = json.dumps(vazio).encode("utf-8")
     try:
-        gravar_juntos([(pasta_dados / nome, conteudo) for nome, conteudo in trocas.items()])
+        gravar_juntos(pasta_dados, [(pasta_dados / nome, conteudo) for nome, conteudo in trocas.items()])
     except TrocaIncompleta:
         raise
     except OSError as e:

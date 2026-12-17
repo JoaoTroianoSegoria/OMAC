@@ -127,14 +127,14 @@ class AtualizacaoApi(ApiBase):
     def atualizacao_marcar_vistas(self, tags: list):
         """Modo desenvolvedor: o aviso dessas versões (com o commit de agora) já apareceu."""
         novas = [f"{t}@{self._versoes_vistas[t].commit}" for t in tags or [] if t in self._versoes_vistas]
-        vistas = [v for v in self._cfg["atualizacao_vistas"] if v not in novas] + novas
-        self._cfg = config.salvar({**self._cfg, "atualizacao_vistas": vistas[-MAX_VISTAS:]})
+        self._mudar_cfg(lambda cfg: {"atualizacao_vistas":
+                                     ([v for v in cfg["atualizacao_vistas"] if v not in novas] + novas)[-MAX_VISTAS:]})
         return {}
 
     @seguro
     def atualizacao_adiar(self):
         """Mais tarde: pergunta de novo no dia seguinte."""
-        self._cfg = config.salvar({**self._cfg, "atualizacao_adiada_em": date.today().isoformat()})
+        self._mudar_cfg({"atualizacao_adiada_em": date.today().isoformat()})
         return {}
 
     @seguro
@@ -142,7 +142,7 @@ class AtualizacaoApi(ApiBase):
         """Não mostrar de novo: até sair uma estável mais nova que esta."""
         if gh.numero_da_versao(versao) is None:
             return {"erro": "Versão desconhecida."}
-        self._cfg = config.salvar({**self._cfg, "atualizacao_ignorada": versao})
+        self._mudar_cfg({"atualizacao_ignorada": versao})
         return {}
 
     # --- Atualizar -----------------------------------------------------------------------
@@ -202,6 +202,9 @@ class AtualizacaoApi(ApiBase):
         pasta_backup = config.pasta_dados().parent / PASTA_BACKUP_ANTES
         pasta_backup.mkdir(parents=True, exist_ok=True)
         with self._armazem.trava():  # o zip nunca pega uma gravação pela metade
+            if self._armazem.bloqueio:
+                raise gh.ErroDeAtualizacao("Os dados estão com um problema; a atualização parou para não guardar uma "
+                                           "cópia com defeito. " + self._armazem.bloqueio)
             bk.fazer(config.pasta_dados(), str(pasta_backup), datetime.now(), com_hora=True)
 
     @seguro

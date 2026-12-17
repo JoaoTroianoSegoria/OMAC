@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .. import config
 from ..dados import migracoes
+from ..dados.arquivo import TrocaIncompleta
 from ..nucleo import ApiBase, caminho_unico, seguro
 from . import backup as bk
 
@@ -35,6 +36,9 @@ class BackupApi(ApiBase):
             try:
                 # Com a trava das gravações: o zip nunca pega uma operação pela metade.
                 with self._armazem.trava():
+                    if self._armazem.bloqueio:  # um backup assim tomaria o lugar dos bons
+                        raise bk.BackupInvalido("Os dados estão com um problema; o backup não foi feito para não "
+                                                "guardar uma cópia com defeito. " + self._armazem.bloqueio)
                     zip_feito = bk.fazer(pasta_dados, self._cfg["backup_pasta"], agora)
                 copiados = 0
                 if self._cfg["backup_arquivos"]:
@@ -43,10 +47,10 @@ class BackupApi(ApiBase):
                     copiados += bk.espelhar(self._cfg["pasta_extratos"], destino / "Extratos")
             except (OSError, bk.BackupInvalido) as e:
                 traceback.print_exc()
-                self._cfg = config.salvar({**self._cfg, "backup_erro": str(e) or e.__class__.__name__})
+                self._mudar_cfg({"backup_erro": str(e) or e.__class__.__name__})
                 raise
-            self._cfg = config.salvar({**self._cfg, "backup_ultimo": agora.isoformat(timespec="seconds"),
-                                       "backup_erro": ""})
+            self._mudar_cfg({"backup_ultimo": agora.isoformat(timespec="seconds"),
+                             "backup_erro": ""})
             return {"arquivo": str(zip_feito), "copiados": copiados}
 
     @seguro
@@ -61,7 +65,7 @@ class BackupApi(ApiBase):
         escolha = self._janela.create_file_dialog(webview.FileDialog.FOLDER, directory=inicial)
         if not escolha:
             return {"cancelado": True}
-        self._cfg = config.salvar({**self._cfg, "backup_pasta": caminho_unico(escolha), "backup_erro": ""})
+        self._mudar_cfg({"backup_pasta": caminho_unico(escolha), "backup_erro": ""})
         return {"config": self._cfg, **self._situacao_backup()}
 
     @seguro
@@ -99,13 +103,18 @@ class BackupApi(ApiBase):
     def backup_restaurar(self, caminho: str):
         """Troca os dados pelos do backup. A tela recarrega depois (como reabrir o app)."""
         pasta_dados = config.pasta_dados()
-        backup_atual = {k: v for k, v in self._cfg.items() if k.startswith("backup_")}
-        # A mesma trava das gravações: nenhuma tela grava enquanto os arquivos são trocados.
+        # A mesma trava das gravações: nenhuma tela grava (nem a configuração) enquanto os arquivos são trocados.
         with self._trava_backup, self._armazem.trava():
             # As escolhas de backup são deste computador: não voltam com os dados (e a configuração
             # já é gravada assim, junto com o resto, na mesma troca).
-            r = bk.restaurar(Path(caminho), pasta_dados, datetime.now(),
-                             ajustar_config=lambda cfg: {**cfg, **backup_atual})
+            backup_atual = {k: v for k, v in self._cfg.items() if k.startswith("backup_")}
+            try:
+                r = bk.restaurar(Path(caminho), pasta_dados, datetime.now(),
+                                 ajustar_config=lambda cfg: {**cfg, **backup_atual})
+            except TrocaIncompleta as e:
+                self._armazem.bloqueio = str(e)  # nada de gravar por cima de uma troca pela metade
+                self._armazem.esquecer()
+                raise
             self._cfg = config.carregar()
             self._armazem.esquecer()
             self._armazem.bloqueio = migracoes.preparar(pasta_dados)

@@ -49,8 +49,7 @@ class ApiBase:
         pasta = config.pasta_dados()
         # Antes de ler qualquer coisa: um arquivo que ficou no meio de uma troca (o computador
         # desligou) volta para o lugar, e os dados de uma versão antiga passam para o formato atual.
-        recuperar_pendentes(pasta)
-        erro = migracoes.preparar(pasta)
+        erro = recuperar_pendentes(pasta) or migracoes.preparar(pasta)
         self._armazem = Armazem(pasta)
         self._armazem.bloqueio = erro
         self._cfg = config.carregar()
@@ -75,10 +74,18 @@ class ApiBase:
             "erro_dados": self._armazem.bloqueio,
         }
 
+    def _mudar_cfg(self, mudar) -> dict:
+        """Grava mudanças na configuração (um dict, ou uma função da configuração atual que devolve
+        o dict). Sob a trava das gravações: uma restauração no meio nunca é desfeita por uma tela
+        que gravou a configuração antiga."""
+        with self._armazem.trava():
+            novas = mudar(self._cfg) if callable(mudar) else mudar
+            self._cfg = config.salvar({**self._cfg, **(novas or {})})
+            return self._cfg
+
     @seguro
     def salvar_config(self, novas: dict):
-        self._cfg = config.salvar({**self._cfg, **(novas or {})})
-        return self._cfg
+        return self._mudar_cfg(novas or {})
 
     @seguro
     def escolher_pasta(self, chave: str = "pasta_notas"):
@@ -91,7 +98,7 @@ class ApiBase:
         if not escolha:
             return {"cancelado": True}
         pasta = caminho_unico(escolha)
-        self._cfg = config.salvar({**self._cfg, chave: pasta})
+        self._mudar_cfg({chave: pasta})
         return {"pasta": pasta, "config": self._cfg}
 
     @seguro

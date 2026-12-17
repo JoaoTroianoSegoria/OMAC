@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from .. import config, sistema
+from .. import sistema
 from ..dados import esquema
 from ..inicio.registro import widget
 from ..nucleo import ApiBase, seguro
@@ -286,7 +286,7 @@ class ContatosApi(ApiBase):
     @seguro
     def contatos_categoria_emissao(self, categoria_id: str):
         """Qual categoria de Comandos aparece ao lado, na janela Emitir (fica guardada)."""
-        self._cfg = config.salvar({**self._cfg, "emissao_categoria": str(categoria_id or "")})
+        self._mudar_cfg({"emissao_categoria": str(categoria_id or "")})
         return {}
 
     @seguro

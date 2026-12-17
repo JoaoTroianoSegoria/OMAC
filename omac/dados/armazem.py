@@ -91,7 +91,7 @@ class Armazem:
             if not mudados:
                 return
             try:
-                gravar_juntos([(self.caminho(n), conteudo_json(d)) for n, d in mudados])
+                gravar_juntos(self.pasta, [(self.caminho(n), conteudo_json(d)) for n, d in mudados])
             except BaseException as e:
                 for nome, _ in mudados:
                     self._memoria.pop(nome, None)
