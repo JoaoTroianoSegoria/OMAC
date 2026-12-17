@@ -13,7 +13,7 @@ import pytest
 from omac import config
 from omac.app import Api
 from omac.backup import backup as bk
-from omac.dados import armazem, esquema, migracoes
+from omac.dados import esquema, migracoes
 
 
 @pytest.fixture
@@ -63,53 +63,91 @@ def test_dados_misturados_nao_migram_e_nada_e_apagado(tmp_path):
 # --- Gravação conjunta (achado 4) -------------------------------------------------------------
 
 
-def test_chatgpt_falha_ao_gravar_contato_nao_deixa_tratamento_orfao(api, monkeypatch):
-    original = armazem.salvar_json
+@pytest.fixture
+def falhar(monkeypatch):
+    """falhar("escrever", "contatos.json.tmp") ou falhar("trocar", "tratamentos.json", vezes=1)."""
+    import os
+    escrever_original, trocar_original = Path.write_bytes, os.replace
 
-    def gravar(caminho, dados):
-        if caminho.name == esquema.CONTATOS:
-            raise OSError("Falha de gravação simulada")
-        return original(caminho, dados)
+    def ligar(etapa, nome, vezes=None):
+        restam = [vezes]
 
-    with monkeypatch.context() as m:
-        m.setattr(armazem, "salvar_json", gravar)
-        resposta = api.contatos_salvar({"nome": "Paciente Teste", "orto": True, "valor": "250"})
+        def deve():
+            if restam[0] is None:
+                return True
+            restam[0] -= 1
+            return restam[0] >= 0
+
+        if etapa == "escrever":
+            def escrever(self, dados):
+                if self.name == nome and deve():
+                    raise OSError(28, "No space left on device")
+                return escrever_original(self, dados)
+            monkeypatch.setattr(Path, "write_bytes", escrever)
+        else:
+            def trocar(origem, destino):
+                if Path(destino).name == nome and deve():
+                    raise PermissionError(13, "arquivo em uso")
+                return trocar_original(origem, destino)
+            monkeypatch.setattr("omac.dados.arquivo.os.replace", trocar)
+    return ligar
+
+
+def _sem_sobras(pasta):
+    return [p.name for p in pasta.iterdir() if p.name.endswith((".tmp", ".antes"))]
+
+
+def test_chatgpt_falha_ao_gravar_contato_nao_deixa_tratamento_orfao(api, falhar):
+    falhar("escrever", "contatos.json.tmp")
+    resposta = api.contatos_salvar({"nome": "Paciente Teste", "orto": True, "valor": "250"})
     assert "erro" in resposta
     reaberto = Api()
     assert reaberto.contatos_listar()["contatos"] == []
     assert reaberto._armazem.ler(esquema.TRATAMENTOS)["tratamentos"] == []
+    assert _sem_sobras(config.pasta_dados()) == []
 
 
-def test_falha_no_replace_tambem_desfaz(api, monkeypatch):
-    """O caso do Codex: o .tmp é criado, mas o Windows segura o arquivo de destino."""
-    import os
-    original = os.replace
+def test_disco_cheio_no_segundo_arquivo_nao_muda_nada(api, falhar):
+    """O caso do Codex: apagar contato com tratamento e o disco enche em tratamentos.json."""
+    pessoa = cadastrar(api, "Com Orto", orto=True, valor="250")
+    falhar("escrever", "tratamentos.json.tmp")
+    assert "erro" in api.contatos_salvar({"nome": "Com Orto"}, pessoa)  # tirar a orto
+    reaberto = Api()
+    assert len(reaberto._armazem.ler(esquema.TRATAMENTOS)["tratamentos"]) == 1
+    assert _sem_sobras(config.pasta_dados()) == []
+
+
+def test_troca_que_falha_no_segundo_arquivo_desfaz_o_primeiro(api, falhar):
     vivo = cadastrar(api, "Já Existia")
-
-    def replace(origem, destino):
-        if Path(destino).name == esquema.CONTATOS:
-            raise PermissionError("arquivo em uso")
-        return original(origem, destino)
-
-    with monkeypatch.context() as m:
-        m.setattr("omac.dados.arquivo.os.replace", replace)
-        assert "erro" in api.contatos_salvar({"nome": "Novo", "orto": True, "valor": "250"})
+    falhar("trocar", "tratamentos.json", vezes=1)  # contatos.json já foi trocado quando isso falha
+    assert "erro" in api.contatos_salvar({"nome": "Novo", "orto": True, "valor": "250"})
     reaberto = Api()
     assert [c["id"] for c in reaberto.contatos_listar()["contatos"]] == [vivo]
     assert reaberto._armazem.ler(esquema.TRATAMENTOS)["tratamentos"] == []
+    assert _sem_sobras(config.pasta_dados()) == []
 
 
-def test_atendimento_e_contato_novo_gravam_juntos(api, monkeypatch):
-    original = armazem.salvar_json
+def test_se_nem_desfazer_der_certo_o_omac_para_de_gravar(api, falhar):
+    cadastrar(api, "Já Existia")
+    falhar("trocar", "contatos.json")  # falha sempre: troca e também a volta
+    r = api.contatos_salvar({"nome": "Novo", "orto": True, "valor": "250"})
+    assert "não deu para desfazer" in r["erro"]
+    assert api._armazem.bloqueio
+    assert "erro" in api.contatos_salvar({"nome": "Outro"})
 
-    def gravar(caminho, dados):
-        if caminho.name == esquema.ATENDIMENTOS:
-            raise OSError("disco cheio")
-        return original(caminho, dados)
 
-    with monkeypatch.context() as m:
-        m.setattr(armazem, "salvar_json", gravar)
-        r = api.atendimentos_salvar({"nome": "Paciente Novo", "data": "2026-12-10", "valor": "100"})
+def test_ao_abrir_arquivo_que_ficou_como_antes_volta(tmp_path):
+    from omac.dados.arquivo import recuperar_pendentes
+    (tmp_path / "contatos.json.antes").write_text("{}")
+    (tmp_path / "tratamentos.json").write_text("{}")
+    (tmp_path / "tratamentos.json.antes").write_text("velho")
+    assert recuperar_pendentes(tmp_path) == ["contatos.json"]
+    assert (tmp_path / "contatos.json").exists() and (tmp_path / "tratamentos.json").read_text() == "{}"
+
+
+def test_atendimento_e_contato_novo_gravam_juntos(api, falhar):
+    falhar("escrever", "atendimentos.json.tmp")
+    r = api.atendimentos_salvar({"nome": "Paciente Novo", "data": "2026-12-10", "valor": "100"})
     assert "erro" in r
     assert Api().contatos_listar()["contatos"] == []
 
@@ -162,7 +200,7 @@ def test_manifesto_repetido_e_recusado(api, tmp_path):
     _, completo = preparar_copia(api, tmp_path)
     ruim = _regravar(completo, tmp_path / "ruim.zip", {},
                      manifesto=lambda m: {**m, "arquivos": [*m["arquivos"], esquema.CONTATOS]})
-    assert "repete" in api.backup_restaurar(str(ruim)).get("erro", "")
+    assert "repetidos" in api.backup_restaurar(str(ruim)).get("erro", "")
 
 
 def test_historico_de_contato_apagado_continua_valendo(api, tmp_path):
@@ -174,24 +212,118 @@ def test_historico_de_contato_apagado_continua_valendo(api, tmp_path):
     assert "erro" not in api.backup_restaurar(str(novo))
 
 
-def test_restauracao_que_falha_no_meio_devolve_tudo(api, tmp_path, monkeypatch):
-    pessoa, completo = preparar_copia(api, tmp_path)
+def test_restauracao_que_falha_no_meio_devolve_tudo(api, tmp_path, falhar):
+    _, completo = preparar_copia(api, tmp_path)
     cadastrar(api, "Depois do Backup")
-    antes = {n: (config.pasta_dados() / n).read_bytes() for n in (esquema.CONTATOS, esquema.TRATAMENTOS)}
-    import os
-    original, vezes = os.replace, []
-
-    def replace(origem, destino):
-        vezes.append(destino)
-        if Path(destino).name == esquema.TRATAMENTOS:
-            raise PermissionError("arquivo em uso")
-        return original(origem, destino)
-
-    with monkeypatch.context() as m:  # só este desvio (undo() desfaria também a pasta de dados de teste)
-        m.setattr("omac.backup.backup.os.replace", replace)
-        assert "devolvidos" in api.backup_restaurar(str(completo)).get("erro", "")
+    pasta = config.pasta_dados()
+    antes = {n: (pasta / n).read_bytes() for n in (esquema.CONTATOS, esquema.TRATAMENTOS, esquema.CONFIG)}
+    falhar("trocar", "tratamentos.json", vezes=1)
+    assert "continuam como estavam" in api.backup_restaurar(str(completo)).get("erro", "")
     for nome, conteudo in antes.items():
-        assert (config.pasta_dados() / nome).read_bytes() == conteudo
+        assert (pasta / nome).read_bytes() == conteudo
+    assert _sem_sobras(pasta) == []
+
+
+def test_restauracao_que_nem_desfaz_e_arrumada_ao_abrir(api, tmp_path, falhar, monkeypatch):
+    _, completo = preparar_copia(api, tmp_path)
+    novo = cadastrar(api, "Depois do Backup")
+    pasta = config.pasta_dados()
+    antes = (pasta / esquema.TRATAMENTOS).read_bytes()
+    falhar("trocar", "tratamentos.json")  # falha sempre: nem volta
+    assert "não deu para desfazer" in api.backup_restaurar(str(completo))["erro"]
+    monkeypatch.undo()
+    monkeypatch.setattr(config, "pasta_dados", lambda: pasta)
+    reaberto = Api()  # ao abrir, o tratamentos.json.antes volta para o lugar
+    assert (pasta / esquema.TRATAMENTOS).read_bytes() == antes
+    assert novo in {c["id"] for c in reaberto.contatos_listar()["contatos"]}
+
+
+def test_backup_com_arquivo_fora_do_manifesto_e_recusado(api, tmp_path):
+    """O caso do Codex: o manifesto só lista config.json e o zip tem contatos.json."""
+    pessoa, completo = preparar_copia(api, tmp_path)
+    ruim = _regravar(completo, tmp_path / "ruim.zip", {}, manifesto=lambda m: {**m, "arquivos": [esquema.CONFIG]})
+    assert "não lista" in api.backup_restaurar(str(ruim)).get("erro", "")
+    assert pessoa in {c["id"] for c in Api().contatos_listar()["contatos"]}
+
+
+def test_entrada_repetida_dentro_do_zip_e_recusada(api, tmp_path):
+    pessoa, completo = preparar_copia(api, tmp_path)
+    ruim = tmp_path / "ruim.zip"
+    import warnings
+    with zipfile.ZipFile(completo) as z, zipfile.ZipFile(ruim, "w") as novo, warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # o zipfile avisa do nome repetido: é o que o teste quer
+        for nome in z.namelist():
+            novo.writestr(nome, z.read(nome))
+        novo.writestr(esquema.CONTATOS, json.dumps({"versao": 1, "contatos": []}))
+    assert "repetidos" in api.backup_restaurar(str(ruim)).get("erro", "")
+
+
+@pytest.mark.parametrize("nome, conteudo", [
+    (esquema.CONFIG, {"tema": []}),
+    (esquema.ATENDIMENTOS, {"versao": esquema.ARQUIVOS[esquema.ATENDIMENTOS]["versao"],
+                            "atendimentos": [{"id": "a", "contato_id": "X"}]}),
+    (esquema.TRATAMENTOS, {"versao": esquema.ARQUIVOS[esquema.TRATAMENTOS]["versao"],
+                           "tratamentos": [{"contato_id": "X"}]}),
+    (esquema.MENSAGENS_ENVIADAS, {"versao": 1, "enviadas": [{}]}),
+    (esquema.REGRAS, {}),
+    (esquema.CONTATOS, {"versao": 1, "contatos": [{"id": "X", "nome": "A"}, {"id": "X", "nome": "B"}]}),
+])
+def test_conteudo_que_o_omac_nao_usa_e_recusado(api, tmp_path, nome, conteudo):
+    pessoa, completo = preparar_copia(api, tmp_path)
+    with zipfile.ZipFile(completo) as z:
+        m = json.loads(z.read(bk.MANIFESTO))
+        dados_contatos = z.read(esquema.CONTATOS)
+    if nome == esquema.CONTATOS:
+        trocar = {nome: json.dumps(conteudo)}
+    else:  # um contato "X" no backup, para só o arquivo testado estar errado
+        contatos = json.loads(dados_contatos)
+        contatos["contatos"].append({"id": "X", "nome": "Fictício"})
+        trocar = {nome: json.dumps(conteudo), esquema.CONTATOS: json.dumps(contatos)}
+    lista = m["arquivos"] if nome in m["arquivos"] else [*m["arquivos"], nome]
+    ruim = _regravar(completo, tmp_path / "ruim.zip", trocar, manifesto=lambda mm: {**mm, "arquivos": lista})
+    if nome not in m["arquivos"]:
+        with zipfile.ZipFile(ruim, "a") as z:
+            z.writestr(nome, trocar[nome])
+    erro = api.backup_restaurar(str(ruim)).get("erro", "")
+    assert "defeito" in erro and f"“{nome}”" in erro and "mais nova" not in erro
+    assert pessoa in {c["id"] for c in Api().contatos_listar()["contatos"]}
+
+
+def test_backup_sem_contatos_nao_ressuscita_a_1_5(api, tmp_path):
+    """O caso do Codex: sobras da 1.5 na pasta + backup só com a configuração."""
+    _, completo = preparar_copia(api, tmp_path)
+    pasta = config.pasta_dados()
+    (pasta / "whatsapp.json").write_text(json.dumps({"contatos": {"1": {"nome": "Antigo da 1.5"}}}))
+    so_config = _regravar(completo, tmp_path / "so-config.zip", {},
+                          tirar=[n for n in esquema.DO_BACKUP if n != esquema.CONFIG],
+                          manifesto=lambda m: {**m, "arquivos": [esquema.CONFIG]})
+    assert "erro" not in api.backup_restaurar(str(so_config))
+    reaberto = Api()
+    assert not reaberto._armazem.bloqueio
+    assert reaberto.contatos_listar()["contatos"] == []
+
+
+def test_duas_restauracoes_no_mesmo_segundo_guardam_separado(tmp_path):
+    from datetime import datetime
+    dados = tmp_path / "OMAC"
+    dados.mkdir()
+    (dados / esquema.CONTATOS).write_text(json.dumps({"versao": 1, "contatos": []}))
+    (tmp_path / "copias").mkdir()
+    zip_ = bk.fazer(dados, str(tmp_path / "copias"), datetime(2026, 12, 17, 9, 0, 0))
+    agora = datetime(2026, 12, 17, 10, 0, 0)
+    a = bk.restaurar(zip_, dados, agora)["guardados_em"]
+    b = bk.restaurar(zip_, dados, agora)["guardados_em"]
+    assert a != b
+
+
+def test_manutencao_com_tratamentos_preso_nao_salva_o_atendimento(api, falhar):
+    """O caso do Codex: o atendimento salvava e a marcação falhava; salvar de novo duplicava."""
+    cadastrar(api, "Paciente Orto", orto=True, valor="250")
+    falhar("escrever", "tratamentos.json.tmp")
+    r = api.atendimentos_salvar({"nome": "Paciente Orto", "tratamento": "Manutenção", "data": "2026-12-01",
+                                 "valor": "250"})
+    assert "erro" in r
+    assert Api()._armazem.ler(esquema.ATENDIMENTOS)["atendimentos"] == []
 
 
 def test_chatgpt_controle_restauracao_completa_recupera_contato(api, tmp_path):

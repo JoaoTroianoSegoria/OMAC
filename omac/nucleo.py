@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import APP_NOME, APP_NOME_COMPLETO, __version__, config, sistema
 from .dados import Armazem, migracoes
+from .dados.arquivo import recuperar_pendentes
 from .notas.leitor import Regras
 from .notas.servico import ServicoNotas
 
@@ -46,7 +47,9 @@ class ApiBase:
     def __init__(self):
         self._janela = None
         pasta = config.pasta_dados()
-        # Antes de ler qualquer coisa: passa os dados de uma versão antiga para o formato atual.
+        # Antes de ler qualquer coisa: um arquivo que ficou no meio de uma troca (o computador
+        # desligou) volta para o lugar, e os dados de uma versão antiga passam para o formato atual.
+        recuperar_pendentes(pasta)
         erro = migracoes.preparar(pasta)
         self._armazem = Armazem(pasta)
         self._armazem.bloqueio = erro

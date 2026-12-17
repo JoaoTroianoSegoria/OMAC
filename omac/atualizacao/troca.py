@@ -62,30 +62,54 @@ def pasta_trocando(pasta: Path) -> Path:
 
 
 MARCADOR = ".omac-atualizador"
-_DO_PROGRAMA = {"OMAC.exe", "_internal", "programa", MARCADOR}
+# O que o atualizador põe nas pastas dele: o programa (OMAC.exe + _internal), o zip baixado, o
+# arquivo da conferência da versão e o marcador; e as pastas "programa" e "OMAC" com isso dentro.
+_ARQUIVOS_DELE = re.compile(r"OMAC\.exe|\.omac-atualizador|OMAC-(32|64)bits\.zip(\.part)?|omac-versao-\d+\.json")
+_PASTAS_DELE = {"programa", "OMAC"}
+
+
+def estranhos(pasta: Path, _nivel: int = 0) -> list[str]:
+    """O que há na pasta (e nas subpastas "programa"/"OMAC") além do que o atualizador põe.
+    O conteúdo decide, não o marcador: uma planilha guardada ao lado do OMAC.exe nunca é apagada."""
+    try:
+        itens = list(pasta.iterdir())
+    except OSError:
+        return [pasta.name]
+    fora = []
+    for item in itens:
+        if item.is_dir() and item.name == "_internal":
+            continue
+        if item.is_dir() and item.name in _PASTAS_DELE and _nivel < 3:
+            fora += [f"{item.name}/{n}" for n in estranhos(item, _nivel + 1)]
+        elif not (item.is_file() and _ARQUIVOS_DELE.fullmatch(item.name)):
+            fora.append(item.name)
+    return sorted(fora)
 
 
 def e_do_atualizador(pasta: Path) -> bool:
-    """A pasta foi criada pelo atualizador (marcador) ou só tem o programa (pastas da 1.20.0)."""
-    if (pasta / MARCADOR).is_file():
-        return True
-    try:
-        nomes = {p.name for p in pasta.iterdir()}
-    except OSError:
-        return False
-    return all(n in _DO_PROGRAMA or re.fullmatch(r"OMAC-(32|64)bits\.zip(\.part)?", n) for n in nomes)
+    """A pasta só tem o que o atualizador põe nela (vale também para as criadas pela 1.20.0)."""
+    return pasta.is_dir() and not estranhos(pasta)
 
 
 def marcar(pasta: Path) -> None:
+    """Só um aviso para quem abrir a pasta (o reconhecimento é pelo conteúdo)."""
     try:
         (pasta / MARCADOR).write_text("Pasta criada pelo atualizador do OMAC.\n", encoding="utf-8")
     except OSError:
-        pass  # sem o marcador, ela ainda é reconhecida pelo conteúdo
+        pass
 
 
 def conferir_pastas_livres(pasta: Path, *, menos: tuple[Path, ...] = ()) -> None:
     """Antes de começar: nenhuma pasta "(nova)", "(trocando)" ou "(anterior)" que não seja do
-    atualizador. Se houver, para aqui, sem apagar nada."""
+    atualizador, e nada além do programa na própria pasta do OMAC (o que estiver nela iria junto com
+    a versão antiga e seria apagado na atualização seguinte). Se houver, para aqui, sem apagar nada."""
+    if pasta.is_dir():
+        fora = estranhos(pasta)
+        if fora:
+            mostrar = ", ".join(f"“{n}”" for n in fora[:3]) + (f" e mais {len(fora) - 3}" if len(fora) > 3 else "")
+            raise ErroDeAtualizacao(
+                f"A pasta do OMAC tem outros arquivos além do programa: {mostrar}. Para não perder nada, a "
+                "atualização parou: tire esses arquivos de lá (os dados do OMAC ficam em outro lugar) e tente de novo.")
     for irma_ in (pasta_nova(pasta), pasta_trocando(pasta), pasta_anterior(pasta)):
         if irma_ in menos or not irma_.exists():
             continue

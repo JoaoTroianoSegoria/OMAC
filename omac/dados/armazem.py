@@ -6,9 +6,8 @@
   inclusive em cada item das listas (esquema.ITENS).
 - `editar` grava só se algo mudou, sempre de forma atômica (arquivo.salvar_json).
 - `editar_juntos` (1.20.2) é para uma operação que mexe em vários arquivos (cadastrar com
-  tratamento, juntar, apagar): grava um por um e, se algum falhar, devolve os que já tinham sido
-  gravados ao que eram antes. Assim um erro de disco nunca deixa, por exemplo, um tratamento sem o
-  contato. O que sobra de risco é o computador desligar exatamente entre duas gravações.
+  tratamento, juntar, apagar): grava todos ou nenhum (arquivo.gravar_juntos). Assim um erro de
+  disco nunca deixa, por exemplo, um tratamento sem o contato.
 - Uma trava só para todos os arquivos: duas telas nunca gravam ao mesmo tempo (`trava()` deixa
   quem troca os arquivos por fora, como restaurar um backup, segurar a mesma trava).
 """
@@ -22,7 +21,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import esquema, migracoes
-from .arquivo import DadosIlegiveis, ler_json, repor_bytes, salvar_json
+from .arquivo import DadosIlegiveis, TrocaIncompleta, conteudo_json, gravar_juntos, ler_json, salvar_json
 
 
 class Armazem:
@@ -80,7 +79,8 @@ class Armazem:
 
     @contextmanager
     def editar_juntos(self, *nomes: str):
-        """Como `editar`, para vários arquivos de uma vez: grava todos ou nenhum."""
+        """Como `editar`, para vários arquivos de uma vez: grava todos ou nenhum
+        (arquivo.gravar_juntos). Se nem desfazer der certo, o armazém para de gravar."""
         with self._trava:
             if self.bloqueio:
                 raise DadosIlegiveis(self.bloqueio)
@@ -88,29 +88,18 @@ class Armazem:
             antes = [json.dumps(d, sort_keys=True) for d in dados]
             yield tuple(dados)
             mudados = [(n, d) for n, d, a in zip(nomes, dados, antes) if json.dumps(d, sort_keys=True) != a]
-            originais = {n: self._bytes(n) for n, _ in mudados}
-            gravados = []
+            if not mudados:
+                return
             try:
-                for nome, d in mudados:
-                    salvar_json(self.caminho(nome), d)
-                    gravados.append(nome)
-            except BaseException:
-                for nome in reversed(gravados):
-                    try:
-                        repor_bytes(self.caminho(nome), originais[nome])
-                    except OSError:
-                        pass  # o erro original é o que importa; esse arquivo fica como foi gravado
+                gravar_juntos([(self.caminho(n), conteudo_json(d)) for n, d in mudados])
+            except BaseException as e:
                 for nome, _ in mudados:
                     self._memoria.pop(nome, None)
+                if isinstance(e, TrocaIncompleta):
+                    self.bloqueio = str(e)
                 raise
             for nome, d in mudados:
                 self._memoria[nome] = (self._marca(self.caminho(nome)), copy.deepcopy(d))
-
-    def _bytes(self, nome: str) -> bytes | None:
-        try:
-            return self.caminho(nome).read_bytes()
-        except FileNotFoundError:
-            return None
 
     def trava(self):
         """A trava das gravações, para quem troca os arquivos por fora (restaurar um backup)."""

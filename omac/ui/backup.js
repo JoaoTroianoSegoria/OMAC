@@ -134,7 +134,16 @@ async function escolherBackupParaRestaurar() {
 }
 
 async function restaurarBackup() {
-  const r = await api().backup_restaurar(backup.restaurando.caminho);
+  // Um clique só: um segundo clique enquanto troca restauraria de novo por cima.
+  const botao = $('#bk-restaurar [data-acao="bk-confirmar"]');
+  if (botao.disabled) return;
+  botao.disabled = true;
+  let r;
+  try {
+    r = await api().backup_restaurar(backup.restaurando.caminho);
+  } finally {
+    botao.disabled = false;
+  }
   if (r.erro) {
     $("#bk-restaurar-erro").textContent = r.erro;
     $("#bk-restaurar-erro").hidden = false;

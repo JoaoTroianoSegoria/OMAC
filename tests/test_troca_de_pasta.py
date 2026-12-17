@@ -200,12 +200,26 @@ def test_pastas_criadas_pela_1_20_0_sem_marcador_ainda_sao_arrumadas(tmp_path):
     assert not (tmp_path / "OMAC (nova)").exists() and not (tmp_path / "OMAC (trocando)").exists()
 
 
-def test_marcador_reconhece_mesmo_com_arquivos_a_mais(tmp_path):
+def test_o_conteudo_decide_e_nao_o_marcador(tmp_path):
     p = tmp_path / "OMAC (nova)"
-    p.mkdir()
+    (p / "programa" / "OMAC" / "_internal").mkdir(parents=True)
+    (p / "programa" / "OMAC" / "OMAC.exe").write_text("x")
     (p / "OMAC-64bits.zip.part").write_text("x")
-    assert troca.e_do_atualizador(p)
-    (p / "outra coisa.txt").write_text("x")
-    assert not troca.e_do_atualizador(p)
     troca.marcar(p)
     assert troca.e_do_atualizador(p)
+    # O caso do Codex: um arquivo da pessoa numa subpasta com o nome que o atualizador usa.
+    (p / "programa" / "planilha.xlsx").write_text("meu")
+    assert not troca.e_do_atualizador(p)  # mesmo com o marcador
+    assert troca.estranhos(p) == ["programa/planilha.xlsx"]
+
+
+def test_arquivo_da_pessoa_na_pasta_do_programa_impede_a_atualizacao(tmp_path):
+    """O outro caso do Codex: a planilha iria para "(trocando)" e seria apagada na atualização seguinte."""
+    pasta = _programa(tmp_path / "OMAC", "1.20.2")
+    (pasta / "planilha.xlsx").write_text("meu")
+    with pytest.raises(gh.ErroDeAtualizacao, match="planilha.xlsx"):
+        troca.conferir_pastas_livres(pasta)
+    # E se a troca acontecer assim mesmo (pela 1.20.0), a pasta antiga com a planilha nunca é apagada.
+    troca.trocar(_programa(tmp_path / "nova", "1.20.3"), pasta)
+    assert troca.arrumar_depois_da_troca(pasta) is False
+    assert (tmp_path / "OMAC (trocando)" / "planilha.xlsx").read_text() == "meu"

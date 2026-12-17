@@ -201,7 +201,8 @@ class AtualizacaoApi(ApiBase):
         a cópia boa da manhã pela da tarde. Ficam as 12 mais novas."""
         pasta_backup = config.pasta_dados().parent / PASTA_BACKUP_ANTES
         pasta_backup.mkdir(parents=True, exist_ok=True)
-        bk.fazer(config.pasta_dados(), str(pasta_backup), datetime.now(), com_hora=True)
+        with self._armazem.trava():  # o zip nunca pega uma gravação pela metade
+            bk.fazer(config.pasta_dados(), str(pasta_backup), datetime.now(), com_hora=True)
 
     @seguro
     def atualizacao_progresso(self):

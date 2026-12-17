@@ -33,7 +33,9 @@ class BackupApi(ApiBase):
             agora = datetime.now()
             pasta_dados = config.pasta_dados()
             try:
-                zip_feito = bk.fazer(pasta_dados, self._cfg["backup_pasta"], agora)
+                # Com a trava das gravações: o zip nunca pega uma operação pela metade.
+                with self._armazem.trava():
+                    zip_feito = bk.fazer(pasta_dados, self._cfg["backup_pasta"], agora)
                 copiados = 0
                 if self._cfg["backup_arquivos"]:
                     destino = Path(self._cfg["backup_pasta"])
@@ -100,9 +102,11 @@ class BackupApi(ApiBase):
         backup_atual = {k: v for k, v in self._cfg.items() if k.startswith("backup_")}
         # A mesma trava das gravações: nenhuma tela grava enquanto os arquivos são trocados.
         with self._trava_backup, self._armazem.trava():
-            r = bk.restaurar(Path(caminho), pasta_dados, datetime.now())
-            # As escolhas de backup são deste computador: não voltam com os dados.
-            self._cfg = config.salvar({**config.carregar(), **backup_atual})
+            # As escolhas de backup são deste computador: não voltam com os dados (e a configuração
+            # já é gravada assim, junto com o resto, na mesma troca).
+            r = bk.restaurar(Path(caminho), pasta_dados, datetime.now(),
+                             ajustar_config=lambda cfg: {**cfg, **backup_atual})
+            self._cfg = config.carregar()
             self._armazem.esquecer()
             self._armazem.bloqueio = migracoes.preparar(pasta_dados)
         return {"data": r.get("data", ""), "versao": r.get("versao", ""), "guardados_em": r["guardados_em"]}
