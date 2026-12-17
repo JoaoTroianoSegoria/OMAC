@@ -125,7 +125,11 @@ async function abrirEnvioDeNotas(numeros, { daEscolha = false, umaPorVez = false
         const novo = await api().notas_preparar_lote(numeros, contato ? contato.id : "", contato ? "" : nome);
         if (vez !== trocas) return null;  // uma troca mais nova já mandou
         if (novo.erro) {
-          mostrarToast(novo.erro, { erro: true });
+          erroNaJanelaMensagem(novo.erro);  // um aviso comum ficaria atrás da janela
+          return null;
+        }
+        if (novo.conferencia !== r.conferencia) {  // os PDFs mudaram: a lista da janela já não é a mesma
+          erroNaJanelaMensagem("Os PDFs mudaram na pasta desde que esta janela abriu. Feche e prepare de novo.");
           return null;
         }
         lote = novo;

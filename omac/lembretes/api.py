@@ -18,8 +18,8 @@ from . import contas as lb
 from . import livres as lv
 
 
-DESTINATARIO_APAGADO = ("Quem recebia este lembrete foi apagado dos Contatos. Altere o lembrete e escolha quem "
-                        "recebe (vazio = quem recebe os lembretes de contas).")
+DESTINATARIO_APAGADO = ("Quem recebia este lembrete foi apagado dos Contatos. Altere o lembrete e escreva quem "
+                        "recebe (para quem recebe os lembretes de contas, escreva o nome dele).")
 
 
 class LembretesApi(ApiBase):

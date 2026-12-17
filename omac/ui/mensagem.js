@@ -53,6 +53,8 @@ Object.assign(acoes, {
 function abrirJanelaMensagem(op) {
   janelaMsg.op = op;
   janelaMsg.enviado = null;
+  janelaMsg.trocando = false;  // uma troca da janela anterior não vale aqui
+  janelaMsg.trocas = (janelaMsg.trocas || 0) + 1;
   janelaMsg.tipo = op.tipo || (op.tipos && op.tipos[0] ? op.tipos[0].id : "");
   janelaMsg.nomeBuscado = op.busca ? op.busca.valor : "";
   $("#msg-itens").replaceChildren(...(op.itens || []));

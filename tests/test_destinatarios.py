@@ -195,3 +195,40 @@ def test_marcar_enviada_recusa_numero_repetido(api):
     assert "mais de um arquivo" in api.notas_marcar_enviadas([7, 8])["erro"]
     assert api.notas_marcar_enviada(8) == {}
     assert api.notas_marcar_enviada(7, False) == {}  # desfazer continua possível
+
+
+# --- 3ª rodada do Codex ----------------------------------------------------------------------
+
+
+def test_preparar_de_novo_rele_a_pasta_que_mudou(com_notas):
+    """O caso do Codex: o PDF de Ana vira o de Bia com o mesmo nome; preparar de novo já mostra Bia."""
+    api = com_notas
+    arquivo = api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    assert api.notas_preparar_lote([901])["notas"][0]["valor_centavos"] == 10000
+    criar_nota(arquivo, 901, date(2026, 12, 2), date(2026, 12, 2), "345", tomador="BIA EXEMPLO", cpf_tomador=CPF_B)
+    previa = api.notas_preparar_lote([901])  # o que está no PDF agora (o valor vem de dentro dele)
+    assert previa["notas"][0]["valor_centavos"] == 34500
+
+
+def test_duplicata_nova_depois_da_previa_bloqueia_envio_e_marcacao(com_notas):
+    api = com_notas
+    api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    previa = api.notas_preparar_lote([901])
+    criar_nota(api.pasta_notas / nome_arquivo(901, "BIA EXEMPLO", date(2026, 12, 3)), 901, date(2026, 12, 3),
+               date(2026, 12, 3), "345", tomador="BIA EXEMPLO", cpf_tomador=CPF_B)
+    r = api.notas_enviar_lote([901], "", "", "ANA EXEMPLO", "61900000000", "oi", False, previa["conferencia"])
+    assert "mais de um arquivo" in r["erro"]
+    assert "mais de um arquivo" in api.notas_marcar_enviada(901)["erro"]
+
+
+def test_cache_percebe_troca_no_mesmo_segundo(tmp_path):
+    import os
+
+    from omac.notas.pasta import Cache
+    arquivo = tmp_path / "a.pdf"
+    arquivo.write_bytes(b"1234")
+    os.utime(arquivo, ns=(0, 1_700_000_000_000_000_000))
+    antes = Cache._assinatura(arquivo)
+    arquivo.write_bytes(b"5678")  # mesmo tamanho, meio segundo depois (mesmo segundo)
+    os.utime(arquivo, ns=(0, 1_700_000_000_500_000_000))
+    assert Cache._assinatura(arquivo) != antes

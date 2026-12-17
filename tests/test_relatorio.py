@@ -164,7 +164,8 @@ def test_enviar_lote_recusa_telefone_ou_pdf_que_sumiu(api, tmp_path):
     assert "telefone" in api.notas_enviar_lote([801], "", "", "Ana", "123", "oi", conferencia=_conf(api, [801]))["erro"]
     api._servico_notas.atual()
     next((tmp_path / "NFS-e 2026").glob("*000000802*")).unlink()
-    assert "nº 802" in api.notas_enviar_lote([801, 802], "", "", "Ana", TEL, "oi", conferencia=_conf(api, [801, 802]))["erro"]
+    # 1.21.0: o envio relê a pasta que mudou, então nem acha mais a 802.
+    assert "nº 802" in api.notas_enviar_lote([801, 802], "", "", "Ana", TEL, "oi", conferencia="")["erro"]
     assert api.abertos == [] and api.copiados == []
 
 

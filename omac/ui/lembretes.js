@@ -685,6 +685,8 @@ function limparFormularioLivre() {
   $("#livre-dia-mes").value = String(new Date().getDate());
   $("#livre-data").value = "";
   $("#livre-para").value = "";
+  $("#livre-para").placeholder = whats.livres && whats.livres.padrao
+    ? `${whats.livres.padrao} (quem recebe os lembretes)` : "Escolha um contato";
   whats.termina = false;
   escolherRepeticao("nao");
   $("#form-livre-titulo").textContent = "Novo lembrete";
@@ -701,10 +703,12 @@ function editarLivre(id) {
   $("#livre-dia-mes").value = String(l.dia_mes ?? 1);
   $("#livre-data").value = l.data || "";
   $("#livre-para").value = l.destinatario_nome || "";
+  whats.livreParaInicial = $("#livre-para").value;
+  if (l.destinatario_apagado) $("#livre-para").placeholder = "Escreva quem recebe (o de antes foi apagado)";
   // 1.21.0: quem recebia foi apagado. Vazio aqui = quem recebe os das contas, então avisa antes.
   if (l.destinatario_apagado) {
     mostrarToast("Quem recebia este lembrete foi apagado dos Contatos. Escreva quem recebe (para quem recebe "
-      + "os lembretes de contas, escreva o nome dele): sem isso, ele continua sem destino.", { erro: true });
+      + "os lembretes de contas, escreva o nome dele): sem isso, ele fica sem destino.", { erro: true });
   }
   whats.termina = !!l.termina_ao_fazer;
   escolherRepeticao(l.repetir || "nao");
@@ -725,8 +729,9 @@ async function salvarLivre(e) {
     dia_mes: Number($("#livre-dia-mes").value),
     data: $("#livre-data").value,
     termina_ao_fazer: PODEM_TERMINAR.includes(whats.repetir) && whats.termina,
-    // Destinatário apagado e campo vazio: não manda (fica sem destino, nunca vira o geral sem querer).
-    ...(whats.livreEditando && whats.livreEditando.destinatario_apagado && !$("#livre-para").value.trim()
+    // Alterando e sem mexer no campo: não manda (fica quem estava, ou sem destino se foi apagado;
+    // nunca vira quem recebe os das contas sem querer).
+    ...(whats.livreEditando && $("#livre-para").value.trim() === (whats.livreParaInicial || "").trim()
       ? {} : { destinatario: $("#livre-para").value }),
   }, whats.livreEditando ? whats.livreEditando.id : null);
   if (r.erro) return mostrarToast(r.erro, { erro: true });

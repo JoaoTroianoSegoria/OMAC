@@ -77,6 +77,11 @@ class ServicoNotas:
             return True
         return _impressao(pasta) != self._impressao
 
+    def fresca(self) -> Varredura:
+        """Como `atual`, mas relê se algum PDF mudou desde a última leitura (sem a barra de
+        progresso). Para mandar ou marcar uma nota: nunca vale o que a pasta já não tem (1.21.0)."""
+        return self.ler(avisar=False) if self.mudou() else self.atual()
+
     def atual(self) -> Varredura:
         """A última leitura da pasta escolhida, ou uma nova."""
         pasta = str(self.pasta())

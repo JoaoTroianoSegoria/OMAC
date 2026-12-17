@@ -34,7 +34,7 @@ class EnvioNotasApi(ApiBase):
             yield d
 
     def _nota(self, numero: int) -> Nota:
-        achadas = [n for n in self._servico_notas.atual().notas if n.numero == int(numero)]
+        achadas = [n for n in self._servico_notas.fresca().notas if n.numero == int(numero)]
         if not achadas:
             raise ValueError(f"Não encontrei a nota nº {numero} na pasta.")
         if len(achadas) > 1:  # mandar o PDF errado é pior que não mandar
@@ -46,7 +46,7 @@ class EnvioNotasApi(ApiBase):
     def notas_a_enviar(self):
         if not self._cfg["pasta_notas"]:
             return {"sem_pasta": True}
-        notas = self._servico_notas.atual().notas
+        notas = self._servico_notas.fresca().notas
         with self._enviadas() as d:
             inicio, enviadas = d["inicio"], d["enviadas"]
         pendentes = [n for n in notas if n.emissao.isoformat() >= inicio and str(n.numero) not in enviadas]
@@ -97,7 +97,7 @@ class EnvioNotasApi(ApiBase):
         """Pessoas diferentes com o mesmo nome: as notas desse nome (na pasta toda) têm CPFs
         diferentes, ou o CPF delas não é o do contato com esse nome (1.21.0)."""
         nomes = {normalizar(responsavel(n)) for n in notas}
-        cpfs_do_nome = {cpfs.digitos(n.cpf_tomador) for n in self._servico_notas.atual().notas
+        cpfs_do_nome = {cpfs.digitos(n.cpf_tomador) for n in self._servico_notas.fresca().notas
                         if normalizar(responsavel(n)) in nomes and cpfs.confere(cpfs.digitos(n.cpf_tomador or ""))}
         if len(cpfs_do_nome) > 1:
             return True
@@ -216,7 +216,7 @@ class EnvioNotasApi(ApiBase):
         hoje = date.today().isoformat()
         numeros = {int(x) for x in numeros or []}
         if enviadas:  # desfazer continua sempre possível
-            contagem = Counter(n.numero for n in self._servico_notas.atual().notas)
+            contagem = Counter(n.numero for n in self._servico_notas.fresca().notas)
             repetidos = sorted(n for n in numeros if contagem[n] > 1)
             if repetidos:
                 return {"erro": f"A nota nº {repetidos[0]} aparece em mais de um arquivo na pasta. Deixe só o certo "

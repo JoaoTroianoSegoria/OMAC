@@ -240,8 +240,9 @@ function preencherTelefoneDoResponsavel(campoNome) {
   const cpf = li.querySelector(".ct-resp-cpf");
   const anterior = li.dataset.pessoa || "";
   const agora = existente ? existente.id : "";
-  if (anterior && anterior !== agora) {
-    // 1.21.0: era outro contato nesta linha; o telefone e o CPF eram dele, não desta pessoa.
+  if (anterior !== agora && (anterior || agora)) {
+    // 1.21.0: era outra pessoa nesta linha (já cadastrada ou digitada agora): o telefone e o CPF
+    // eram dela. Vale também de um nome novo para um contato que já existe.
     tel.value = existente && existente.telefone ? telefoneBR(existente.telefone) : "";
     cpf.value = existente && existente.cpf ? cpfBR(existente.cpf) : "";
   } else {

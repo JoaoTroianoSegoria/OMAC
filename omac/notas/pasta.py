@@ -64,7 +64,7 @@ class Cache:
     @staticmethod
     def _assinatura(arquivo: Path) -> list:
         st = arquivo.stat()
-        return [st.st_size, int(st.st_mtime)]
+        return [st.st_size, st.st_mtime_ns]  # 1.21.0: com nanossegundos (troca no mesmo segundo)
 
     def obter(self, arquivo: Path) -> Nota | None:
         item = self.itens.get(self._chave(arquivo))
