@@ -147,17 +147,22 @@ async function trocarContatoDaMensagem() {
   // O "change" também vem ao sair do campo: com o mesmo nome, não apaga o telefone digitado.
   if (normalizarNome(nome) === normalizarNome(janelaMsg.nomeBuscado)) return;
   janelaMsg.nomeBuscado = nome;
+  // 1.21.0: enquanto troca, nada de enviar para o contato de antes; só a troca mais nova vale.
+  const vez = (janelaMsg.trocas = (janelaMsg.trocas || 0) + 1);
+  janelaMsg.trocando = true;
+  $("#msg-enviar").disabled = true;
   const contato = op.busca.contatos.find((c) => normalizarNome(c.nome) === normalizarNome(nome));
   const parte = await op.busca.trocar(nome, contato || null);
-  if (!parte || janelaMsg.op !== op) return;
-  Object.assign(op, parte);
+  if (janelaMsg.op !== op || vez !== janelaMsg.trocas) return;
+  janelaMsg.trocando = false;
+  Object.assign(op, parte || { destinos: [], escolhido: "" });  // deu erro: sem destino até trocar de novo
   desenharDestinosDaMensagem(op.escolhido);
 }
 
 async function enviarDaJanelaMensagem() {
   const op = janelaMsg.op;
   const destino = destinoDaMensagem();
-  if (!op || !destino || faltaDaMensagem()) return;
+  if (!op || !destino || faltaDaMensagem() || janelaMsg.trocando) return;
   $("#msg-erro").hidden = true;
   const colar = op.colar ? $("#msg-colar").checked : false;
   const r = await op.enviar({ destino, telefone: $("#msg-telefone").value, texto: $("#msg-texto").value, tipo: janelaMsg.tipo, colar });

@@ -148,7 +148,13 @@ def ligar_notas(atendimentos: list[dict], nomes: dict[str, str], notas: list) ->
     3. valor diferente (desconto...): o primeiro atendimento pago sem nota, senão o primeiro sem nota.
     Marcado à mão como "não precisa" ou "falta" não recebe nota.
     """
+    from collections import Counter
     from itertools import combinations
+
+    # Número em mais de um PDF (1.21.0): não dá para saber qual é o certo, então não liga nenhum
+    # (ligar o errado mostraria o valor e a data de outro paciente). A pasta já avisa.
+    repetidos = {num for num, qtd in Counter(n.numero for n in notas).items() if qtd > 1}
+    notas = [n for n in notas if n.numero not in repetidos]
 
     # Os nomes são normalizados uma vez só, e os atendimentos de cada nota achados uma vez só
     # (as três etapas só tiram os já ligados): a ficha olha todos os meses (1.16.0).

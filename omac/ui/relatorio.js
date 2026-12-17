@@ -97,6 +97,7 @@ async function abrirEnvioDeNotas(numeros, { daEscolha = false, umaPorVez = false
   const r = await api().notas_preparar_lote(numeros);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   let lote = r;
+  let trocas = 0;  // quantas vezes o contato foi trocado (só a resposta da mais nova vale)
   const uma = r.notas.length === 1;
   const itens = r.notas.map((n) => {
     const li = document.createElement("li");
@@ -114,11 +115,15 @@ async function abrirEnvioDeNotas(numeros, { daEscolha = false, umaPorVez = false
     busca: {
       contatos: r.contatos,
       valor: r.nome,
-      dica: r.mesma_pessoa
+      dica: r.homonimos
+        ? "Há pessoas diferentes com esse nome (CPFs diferentes nas notas): escolha o contato certo ou escreva o nome completo."
+        : r.mesma_pessoa
         ? "Já escolhi pelo nome que está na nota. Para mandar para outra pessoa, digite outro contato."
         : "As notas são de pessoas diferentes: escolha o contato que vai receber (ou escreva um nome novo).",
       trocar: async (nome, contato) => {
+        const vez = ++trocas;
         const novo = await api().notas_preparar_lote(numeros, contato ? contato.id : "", contato ? "" : nome);
+        if (vez !== trocas) return null;  // uma troca mais nova já mandou
         if (novo.erro) {
           mostrarToast(novo.erro, { erro: true });
           return null;
@@ -134,7 +139,7 @@ async function abrirEnvioDeNotas(numeros, { daEscolha = false, umaPorVez = false
     botao: uma ? "Copiar o PDF e abrir o WhatsApp" : "Copiar os PDFs e abrir o WhatsApp",
     enviar: async ({ destino, telefone, texto: mensagem, colar }) => {
       const x = await api().notas_enviar_lote(numeros, lote.contato_id, destino.contato_id, destino.nome,
-        telefone, mensagem, colar);
+        telefone, mensagem, colar, lote.conferencia);
       if (!x.erro && r.colar_disponivel) estado.cfg.colar_sozinho = colar;
       return x;
     },

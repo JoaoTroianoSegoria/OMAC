@@ -134,7 +134,7 @@ def test_lote_sem_nota_ou_com_nota_que_nao_existe(api):
 
 
 def test_enviar_lote_copia_todos_os_pdfs_e_cria_o_contato(api):
-    r = api.notas_enviar_lote([802, 801], "", "", "Ana Beatriz Moreira", "(61) 90000-0000", "oi", False)
+    r = api.notas_enviar_lote([802, 801], "", "", "Ana Beatriz Moreira", "(61) 90000-0000", "oi", False, conferencia=_conf(api, [802, 801]))
     [contato] = api.contatos_listar()["contatos"]
     # contato_id/destino_id (1.18.0): o contato que acabou de nascer, para o histórico de mensagens.
     assert r == {"pdf_copiado": True, "colando": False, "qtd": 2, "contato_id": contato["id"], "destino_id": contato["id"]}
@@ -150,27 +150,27 @@ def test_enviar_lote_para_o_responsavel_lembra_a_escolha(api):
     api.contatos_salvar({"nome": "Lucas Costa Ribeiro", "telefone": "",
                          "responsaveis": [{"contato_id": fernanda["id"], "papel": "mae"}]})
     lucas = next(c for c in api.contatos_listar()["contatos"] if c["nome"] == "Lucas Costa Ribeiro")
-    api.notas_enviar_lote([803], lucas["id"], fernanda["id"], "", "61900000000", "oi")
+    api.notas_enviar_lote([803], lucas["id"], fernanda["id"], "", "61900000000", "oi", conferencia=_conf(api, [803]))
     r = api.notas_preparar_lote([803], lucas["id"])
     assert r["escolhido"] == fernanda["id"]
     assert next(d for d in r["destinos"] if d["contato_id"] == fernanda["id"])["telefone"] == TEL
     # Quem não é responsável não pode receber em nome do contato.
     outro = api.contatos_salvar({"nome": "Outra Pessoa"})
     outro_id = next(c["id"] for c in outro["contatos"] if c["nome"] == "Outra Pessoa")
-    assert "Escolha" in api.notas_enviar_lote([803], lucas["id"], outro_id, "", TEL, "oi")["erro"]
+    assert "Escolha" in api.notas_enviar_lote([803], lucas["id"], outro_id, "", TEL, "oi", conferencia=_conf(api, [803]))["erro"]
 
 
 def test_enviar_lote_recusa_telefone_ou_pdf_que_sumiu(api, tmp_path):
-    assert "telefone" in api.notas_enviar_lote([801], "", "", "Ana", "123", "oi")["erro"]
+    assert "telefone" in api.notas_enviar_lote([801], "", "", "Ana", "123", "oi", conferencia=_conf(api, [801]))["erro"]
     api._servico_notas.atual()
     next((tmp_path / "NFS-e 2026").glob("*000000802*")).unlink()
-    assert "nº 802" in api.notas_enviar_lote([801, 802], "", "", "Ana", TEL, "oi")["erro"]
+    assert "nº 802" in api.notas_enviar_lote([801, 802], "", "", "Ana", TEL, "oi", conferencia=_conf(api, [801, 802]))["erro"]
     assert api.abertos == [] and api.copiados == []
 
 
 def test_sem_copiar_mostra_o_pdf_na_pasta(api, monkeypatch):
     monkeypatch.setattr(sistema, "copiar_arquivos", lambda cs: False)
-    r = api.notas_enviar_lote([801], "", "", "Ana", TEL, "oi", True)
+    r = api.notas_enviar_lote([801], "", "", "Ana", TEL, "oi", True, conferencia=_conf(api, [801]))
     assert r["pdf_copiado"] is False and r["colando"] is False and len(api.mostrados) == 1
 
 
@@ -178,13 +178,13 @@ def test_colar_sozinho_e_lembrado_e_so_no_aplicativo(api, monkeypatch):
     colagens = []
     monkeypatch.setattr(sistema, "colar_quando_abrir", lambda: colagens.append(1) or True)
     assert api.notas_preparar_lote([801])["colar_disponivel"] is True
-    r = api.notas_enviar_lote([801], "", "", "Ana", TEL, "oi", True)
+    r = api.notas_enviar_lote([801], "", "", "Ana", TEL, "oi", True, conferencia=_conf(api, [801]))
     assert r["colando"] is True
     assert config.carregar()["colar_sozinho"] is True
     assert api.notas_preparar_lote([801])["colar_sozinho"] is True
     api._cfg["whatsapp_destino"] = "web"
     assert api.notas_preparar_lote([801])["colar_disponivel"] is False
-    assert api.notas_enviar_lote([801], "", "", "Ana", TEL, "oi", True)["colando"] is False
+    assert api.notas_enviar_lote([801], "", "", "Ana", TEL, "oi", True, conferencia=_conf(api, [801]))["colando"] is False
 
 
 def test_marcar_varias_como_enviadas_e_desfazer(api):
@@ -192,3 +192,8 @@ def test_marcar_varias_como_enviadas_e_desfazer(api):
     assert api.notas_enviadas()["numeros"] == [801, 802, 803]
     api.notas_marcar_enviadas([801, 803], False)
     assert api.notas_enviadas()["numeros"] == [802]
+
+
+def _conf(api, numeros):
+    """A conferência dos PDFs que a prévia daria (1.21.0: o envio confere)."""
+    return api._conferencia(api._notas_do_lote(numeros))

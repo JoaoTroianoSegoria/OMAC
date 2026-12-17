@@ -703,8 +703,8 @@ function editarLivre(id) {
   $("#livre-para").value = l.destinatario_nome || "";
   // 1.21.0: quem recebia foi apagado. Vazio aqui = quem recebe os das contas, então avisa antes.
   if (l.destinatario_apagado) {
-    mostrarToast("Quem recebia este lembrete foi apagado dos Contatos. Escolha quem recebe "
-      + "(vazio = quem recebe os lembretes de contas).", { erro: true });
+    mostrarToast("Quem recebia este lembrete foi apagado dos Contatos. Escreva quem recebe (para quem recebe "
+      + "os lembretes de contas, escreva o nome dele): sem isso, ele continua sem destino.", { erro: true });
   }
   whats.termina = !!l.termina_ao_fazer;
   escolherRepeticao(l.repetir || "nao");
@@ -725,7 +725,9 @@ async function salvarLivre(e) {
     dia_mes: Number($("#livre-dia-mes").value),
     data: $("#livre-data").value,
     termina_ao_fazer: PODEM_TERMINAR.includes(whats.repetir) && whats.termina,
-    destinatario: $("#livre-para").value,
+    // Destinatário apagado e campo vazio: não manda (fica sem destino, nunca vira o geral sem querer).
+    ...(whats.livreEditando && whats.livreEditando.destinatario_apagado && !$("#livre-para").value.trim()
+      ? {} : { destinatario: $("#livre-para").value }),
   }, whats.livreEditando ? whats.livreEditando.id : null);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   limparFormularioLivre();

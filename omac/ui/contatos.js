@@ -205,6 +205,7 @@ function mostrarResponsaveisDoContato() {
 
 function linhaDeResponsavel(r) {
   const li = Object.assign(document.createElement("li"), { className: "ct-resp" });
+  li.dataset.pessoa = r && r.contato_id ? r.contato_id : "";  // de quem são o telefone e o CPF da linha
   const n = Math.random().toString(36).slice(2, 8);
   // `caixa` é o que vai no campo (o select vem dentro da caixa que desenha a setinha).
   const campo = (rotulo, el, caixa = el) => {
@@ -233,11 +234,21 @@ function linhaDeResponsavel(r) {
 
 /* Escolheu da lista um contato que já tem telefone: o campo já vem preenchido. */
 function preencherTelefoneDoResponsavel(campoNome) {
+  const li = campoNome.closest("li");
   const existente = contatoPorNome(campoNome.value);
-  const tel = campoNome.closest("li").querySelector(".ct-resp-tel");
-  if (existente && existente.telefone && !tel.value.trim()) tel.value = telefoneBR(existente.telefone);
-  const cpf = campoNome.closest("li").querySelector(".ct-resp-cpf");
-  if (existente && existente.cpf && !cpf.value.trim()) cpf.value = cpfBR(existente.cpf);
+  const tel = li.querySelector(".ct-resp-tel");
+  const cpf = li.querySelector(".ct-resp-cpf");
+  const anterior = li.dataset.pessoa || "";
+  const agora = existente ? existente.id : "";
+  if (anterior && anterior !== agora) {
+    // 1.21.0: era outro contato nesta linha; o telefone e o CPF eram dele, não desta pessoa.
+    tel.value = existente && existente.telefone ? telefoneBR(existente.telefone) : "";
+    cpf.value = existente && existente.cpf ? cpfBR(existente.cpf) : "";
+  } else {
+    if (existente && existente.telefone && !tel.value.trim()) tel.value = telefoneBR(existente.telefone);
+    if (existente && existente.cpf && !cpf.value.trim()) cpf.value = cpfBR(existente.cpf);
+  }
+  li.dataset.pessoa = agora;
 }
 
 function preencherContato(c) {

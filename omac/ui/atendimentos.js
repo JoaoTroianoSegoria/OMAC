@@ -521,10 +521,11 @@ async function escolherForma(forma, clicada = false) {
   } else if (!semNota && ficha.nota === "nao_precisa" && ficha.semNotaPorPadrao.includes(anterior)) {
     // Era Dinheiro/Pix PF com "não precisa" (de antes): com a forma nova, a pessoa confirma.
     const nome = (f) => (f ? $(`.pg-formas .escolha[data-forma="${f}"]`)?.textContent.trim() || f : "nenhuma forma");
-    const continua = await confirmarAcao(
-      `O pagamento mudou de ${nome(anterior)} para ${nome(forma)}. Continua sem precisar de nota?`,
-      "Continua sem nota");
-    if (!continua) escolherNota("");
+    const r = await escolherAcao(
+      `O pagamento mudou de ${nome(anterior)} para ${nome(forma)}. A nota continua “não precisa”?`,
+      "Continua sem nota", "Usar o automático");
+    if (r === "outro") escolherNota("");
+    else if (r === "") escolherForma(anterior);  // Cancelar/Esc: desiste da troca da forma
   }
 }
 

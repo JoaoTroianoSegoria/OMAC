@@ -3,13 +3,17 @@
 Os marcados "ChatGPT" vêm do arquivo de testes da revisão dele (test_omac_integracao.py)."""
 
 from datetime import date
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
 
-from omac import config
+from omac import config, sistema
 from omac.app import Api
+from omac.atendimentos import ficha as fc
 from omac.contatos import cpf
+from omac.notas.leitor import Nota
+from tests.fabrica import criar_nota, nome_arquivo
 
 
 @pytest.fixture
@@ -122,3 +126,72 @@ def test_alterar_atendimento_mantem_o_contato_escolhido(api):
     r = api.atendimentos_salvar({"nome": "Outra Pessoa", "contato_id": contato, "data": "2026-12-01",
                                  "valor": "120"}, salvo["id"])
     assert next(a for a in r["atendimentos"] if a["id"] == salvo["id"])["contato_id"] != contato
+
+
+# --- 2ª rodada do Codex: mandar para a pessoa certa --------------------------------------------
+
+CPF_A, CPF_B = "529.982.247-25", "111.444.777-35"
+
+
+@pytest.fixture
+def com_notas(api, tmp_path, monkeypatch):
+    monkeypatch.setattr(sistema, "copiar_arquivos", lambda cs: True)
+    monkeypatch.setattr(sistema, "colar_sozinho_disponivel", lambda: False)
+    monkeypatch.setattr("omac.whatsapp.mensagens.abrir_conversa", lambda *a, **k: None)
+    pasta = tmp_path / "NFS-e"
+    pasta.mkdir()
+    dia = date(2026, 12, 2)
+
+    def nota(numero, nome, cpf_tomador, valor="100"):
+        return criar_nota(pasta / nome_arquivo(numero, nome, dia), numero, dia, dia, valor, tomador=nome,
+                          cpf_tomador=cpf_tomador)
+
+    api._cfg.update(pasta_notas=str(pasta))
+    api.nota_pdf, api.pasta_notas = nota, pasta
+    return api
+
+
+def test_pdf_trocado_depois_da_previa_nao_e_enviado(com_notas):
+    api = com_notas
+    arquivo = api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    api._servico_notas.atual = lambda: type("R", (), {"notas": [Nota(901, "ANA EXEMPLO", Decimal("100"), date(2026, 12, 2),
+                                                                      date(2026, 12, 2), arquivo.name)]})()
+    previa = api.notas_preparar_lote([901])
+    criar_nota(arquivo, 901, date(2026, 12, 2), date(2026, 12, 2), "345", tomador="BIA EXEMPLO", cpf_tomador=CPF_B)
+    r = api.notas_enviar_lote([901], "", "", "ANA EXEMPLO", "61900000000", "oi", False, previa["conferencia"])
+    assert "mudaram" in r["erro"]
+
+
+def test_homonimos_nao_sao_escolhidos_sozinhos(com_notas):
+    api = com_notas
+    api.contatos_salvar({"nome": "Ana Souza", "telefone": "61900000000"})
+    dia = date(2026, 12, 2)
+    notas = [Nota(901, "ANA SOUZA", Decimal("100"), dia, dia, "a.pdf", tomador="ANA SOUZA", cpf_tomador=CPF_A.replace(".", "").replace("-", "")),
+             Nota(902, "ANA SOUZA", Decimal("100"), dia, dia, "b.pdf", tomador="ANA SOUZA", cpf_tomador=CPF_B.replace(".", "").replace("-", ""))]
+    api._servico_notas.atual = lambda: type("R", (), {"notas": notas})()
+    r = api.notas_preparar_lote([901])
+    assert r["homonimos"] and r["contato_id"] == "" and r["destinos"] == []
+    # Escolhendo o contato, vale a escolha.
+    contato = r["contatos"][0]["id"]
+    assert api.notas_preparar_lote([901], contato)["contato_id"] == contato
+
+
+def test_numero_repetido_nao_liga_atendimento():
+    dia = date(2026, 12, 2)
+    ana = fc.completar({"id": "a1", "contato_id": "c1", "data": "2026-12-02", "valor_centavos": 10000,
+                        "pago_em": "2026-12-02", "nota": ""})
+    notas = [Nota(7, "ANA EXEMPLO", Decimal("100"), dia, dia, "a.pdf"),
+             Nota(7, "BIA EXEMPLO", Decimal("345"), date(2026, 12, 11), date(2026, 12, 11), "b.pdf")]
+    assert fc.ligar_notas([ana], {"a1": "Ana Exemplo"}, notas) == {}
+    assert fc.ligar_notas([ana], {"a1": "Ana Exemplo"}, notas[:1]) == {"a1": 7}
+
+
+def test_marcar_enviada_recusa_numero_repetido(api):
+    dia = date(2026, 12, 2)
+    notas = [Nota(7, "ANA", Decimal("1"), dia, dia, "a.pdf"), Nota(7, "BIA", Decimal("1"), dia, dia, "b.pdf"),
+             Nota(8, "CAIO", Decimal("1"), dia, dia, "c.pdf")]
+    api._servico_notas.atual = lambda: type("R", (), {"notas": notas})()
+    assert "mais de um arquivo" in api.notas_marcar_enviada(7)["erro"]
+    assert "mais de um arquivo" in api.notas_marcar_enviadas([7, 8])["erro"]
+    assert api.notas_marcar_enviada(8) == {}
+    assert api.notas_marcar_enviada(7, False) == {}  # desfazer continua possível

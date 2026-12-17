@@ -7,13 +7,16 @@ enviar é sempre a pessoa.
 
 from __future__ import annotations
 
+import hashlib
 import threading
+from collections import Counter
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
 from .. import sistema
 from ..contatos import contatos as ct
+from ..contatos import cpf as cpfs
 from ..dados import esquema
 from ..nucleo import ApiBase, seguro
 from ..texto import normalizar
@@ -67,12 +70,7 @@ class EnvioNotasApi(ApiBase):
 
     @seguro
     def notas_marcar_enviada(self, numero: int, enviada: bool = True):
-        with self._enviadas() as d:
-            if enviada:
-                d["enviadas"][str(int(numero))] = date.today().isoformat()
-            else:
-                d["enviadas"].pop(str(int(numero)), None)
-        return {}
+        return self.notas_marcar_enviadas([numero], enviada)
 
     # --- Várias notas de uma vez --------------------------------------------------------
 
@@ -81,6 +79,30 @@ class EnvioNotasApi(ApiBase):
         if not numeros:
             raise ValueError("Escolha pelo menos uma nota.")
         return [self._nota(n) for n in numeros]
+
+    def _conferencia(self, notas: list[Nota]) -> str:
+        """A identidade dos PDFs do lote (nome, tamanho, data da última mudança): o envio confere
+        que são os mesmos da prévia (1.21.0). Um PDF trocado na pasta pede nova preparação."""
+        pasta = Path(self._cfg["pasta_notas"])
+        partes = []
+        for n in notas:
+            try:
+                info = (pasta / n.arquivo).stat()
+                partes.append(f"{n.numero}|{n.arquivo}|{info.st_size}|{info.st_mtime_ns}")
+            except OSError:
+                partes.append(f"{n.numero}|{n.arquivo}|-")
+        return hashlib.sha256("\n".join(partes).encode("utf-8")).hexdigest()
+
+    def _homonimos(self, notas: list[Nota], contato: dict | None) -> bool:
+        """Pessoas diferentes com o mesmo nome: as notas desse nome (na pasta toda) têm CPFs
+        diferentes, ou o CPF delas não é o do contato com esse nome (1.21.0)."""
+        nomes = {normalizar(responsavel(n)) for n in notas}
+        cpfs_do_nome = {cpfs.digitos(n.cpf_tomador) for n in self._servico_notas.atual().notas
+                        if normalizar(responsavel(n)) in nomes and cpfs.confere(cpfs.digitos(n.cpf_tomador or ""))}
+        if len(cpfs_do_nome) > 1:
+            return True
+        do_contato = cpfs.digitos((contato or {}).get("cpf") or "")
+        return bool(do_contato and cpfs_do_nome and do_contato not in cpfs_do_nome)
 
     def _colar_disponivel(self) -> bool:
         return self._cfg["whatsapp_destino"] == "app" and sistema.colar_sozinho_disponivel()
@@ -94,10 +116,14 @@ class EnvioNotasApi(ApiBase):
         nomes = {normalizar(responsavel(n)): responsavel(n) for n in notas}
         mesma_pessoa = len(nomes) == 1
         nome_unico = " ".join((nome or "").split()) or (next(iter(nomes.values())) if mesma_pessoa else "")
+        homonimos = False
         if contato_id:
             contato = ct.buscar(contatos, contato_id)
         else:
             contato = ct.por_nome(contatos, nome_unico) if nome_unico else None
+            # Pelo nome da nota, com homônimos à vista: ninguém é escolhido sozinho (1.21.0).
+            if not nome and mesma_pessoa and self._homonimos(notas, contato):
+                homonimos, contato, nome_unico = True, None, ""
 
         if contato:
             destinos = [{**d, "mensagem": cat.nota(self._cfg, d["nome"], d["papel"], notas)}
@@ -120,6 +146,8 @@ class EnvioNotasApi(ApiBase):
             } for n in notas],
             "total_centavos": sum(int(n.valor * 100) for n in notas),
             "mesma_pessoa": mesma_pessoa,
+            "homonimos": homonimos,
+            "conferencia": self._conferencia(notas),
             "nome": contato["nome"] if contato else nome_unico,
             "contato_id": contato["id"] if contato else "",
             "destinos": destinos,
@@ -132,10 +160,14 @@ class EnvioNotasApi(ApiBase):
 
     @seguro
     def notas_enviar_lote(self, numeros: list, contato_id: str, destino_id: str, nome: str,
-                          telefone: str, mensagem: str, colar: bool = False):
-        """Copia todos os PDFs juntos, abre a conversa e (se pedido) tenta colar sozinho."""
+                          telefone: str, mensagem: str, colar: bool = False, conferencia: str = ""):
+        """Copia todos os PDFs juntos, abre a conversa e (se pedido) tenta colar sozinho.
+        `conferencia`: a da prévia (notas_preparar_lote); PDF diferente na pasta não é enviado."""
         telefone = msg.normalizar_telefone(telefone)
         notas = self._notas_do_lote(numeros)
+        if conferencia != self._conferencia(notas):
+            return {"erro": "Os PDFs mudaram na pasta desde que esta mensagem foi preparada. Feche esta janela e "
+                            "prepare de novo, para conferir para quem vai."}
         pasta = Path(self._cfg["pasta_notas"])
         caminhos = [pasta / n.arquivo for n in notas]
         faltando = [n.numero for n, c in zip(notas, caminhos) if not c.is_file()]
@@ -182,8 +214,15 @@ class EnvioNotasApi(ApiBase):
     @seguro
     def notas_marcar_enviadas(self, numeros: list, enviadas: bool = True):
         hoje = date.today().isoformat()
+        numeros = {int(x) for x in numeros or []}
+        if enviadas:  # desfazer continua sempre possível
+            contagem = Counter(n.numero for n in self._servico_notas.atual().notas)
+            repetidos = sorted(n for n in numeros if contagem[n] > 1)
+            if repetidos:
+                return {"erro": f"A nota nº {repetidos[0]} aparece em mais de um arquivo na pasta. Deixe só o certo "
+                                "e marque de novo."}
         with self._enviadas() as d:
-            for n in {int(x) for x in numeros or []}:
+            for n in numeros:
                 if enviadas:
                     d["enviadas"][str(n)] = hoje
                 else:
