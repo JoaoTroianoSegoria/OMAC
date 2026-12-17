@@ -72,15 +72,12 @@
 [data-visual="otimizado"] .cfg-abas { background: var(--solido-2); }
 
 /* ---------- Cortina no menu lateral ----------
- * Fica por cima do menu normal (a lateral inteira). Abre com data-config-aberta="1"; ao fechar,
- * "fechando" mantém a cortina enquanto ela desce e o menu normal volta a aparecer.
- * Parada, ela é transparente: o menu normal some (opacity 0) e aparece o mesmo vidro da lateral.
- * Só enquanto sobe ou desce ela tem fundo (--cortina-fundo, na animação em cfg-menu.js), para
- * cobrir o menu que está saindo. O espaço embaixo do Voltar é medido (ajustarVoltar), para ele
- * ficar no lugar exato do botão Configurações. */
+ * Ocupa a lateral inteira. Abre com data-config-aberta="1"; ao fechar, "fechando" a mantém
+ * enquanto ela desce. Ela é transparente (o mesmo vidro da lateral) e NÃO passa por cima do menu
+ * normal: enquanto anda, o menu normal é recortado na altura da borda de cima dela (cfg-menu.js),
+ * então nada fica translúcido nem esmaece; parada, o menu normal fica escondido. O espaço embaixo
+ * do Voltar e a largura dele são medidos (ajustarVoltar): ele fica no lugar exato do botão. */
 .cfg-cortina {
-  --cortina-fundo: var(--vidro-forte);
-  --cortina-vidro: blur(1.5rem) saturate(180%);
   position: absolute; inset: 0; z-index: 3;
   display: none; flex-direction: column; gap: .5rem;
   padding: 1.1rem .75rem;
@@ -89,13 +86,6 @@
   background: transparent;
 }
 [data-config-aberta] .cfg-cortina { display: flex; }
-[data-config-aberta] .lateral { overflow: hidden; }
-#menu, .lateral-rodape, .marca { transition: opacity .3s ease; }
-[data-config-aberta="1"] #menu,
-[data-config-aberta="1"] .lateral-rodape,
-[data-config-aberta="1"] .marca { opacity: 0; }
-[data-visual="otimizado"] .cfg-cortina,
-[data-contraste="alto"] .cfg-cortina { --cortina-fundo: var(--solido); --cortina-vidro: none; }
 /* Menu só com ícones (janela estreita): enquanto a cortina está aberta, ele alarga para caber os nomes. */
 [data-trilho="1"][data-config-aberta] .app { grid-template-columns: 15rem 1fr; }
 
@@ -135,7 +125,7 @@
 .cfg-cat[aria-current="page"] { color: var(--texto); background: var(--acento-suave); font-weight: 700; }
 .cfg-cat[aria-current="page"] .ic { color: var(--acento); }
 /* Mesmo tamanho do botão Configurações (.menu-item), que ele substitui. */
-.cfg-voltar { margin-top: auto; min-height: 2.75rem; padding-block: .55rem; }
+.cfg-voltar { margin-top: auto; align-self: flex-start; min-height: 2.75rem; padding-block: .55rem; }
 [data-menu-compacto="1"] .cfg-cat { min-height: 2.2rem; padding-block: .3rem; }
 [data-menu-compacto="1"] .cfg-voltar { min-height: 2.3rem; padding-block: .35rem; }
 

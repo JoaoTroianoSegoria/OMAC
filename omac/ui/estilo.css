@@ -207,13 +207,18 @@ button { cursor: pointer; }
   height: 100%;
   padding: 1rem;
 }
+/* A lateral não rola inteira (1.20.1): com ela rolando, o vidro e a borda clara dela subiam junto
+ * com o conteúdo e ficavam por cima do Voltar. Rola só a lista de telas; o logo fica em cima e
+ * Configurações + lápis embaixo. */
 .lateral {
   display: flex; flex-direction: column;
   padding: 1.1rem .75rem;
   min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
 }
+/* Logo, telas e Configurações: o que a cortina das Configurações cobre (cfg-menu.js). */
+.lateral-normal { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.lateral-normal.escondida { visibility: hidden; }
 .marca {
   display: flex; align-items: center; gap: .75rem;
   padding: .25rem .5rem 1.25rem;
@@ -256,8 +261,7 @@ button { cursor: pointer; }
   font-size: .72rem; font-weight: 500;
   color: var(--texto-3);
 }
-.lateral-rodape { margin-top: auto; padding-top: 1rem; }
-.versao { color: var(--texto-3); font-size: .75rem; padding: .5rem .8rem 0; }
+.lateral-rodape { flex: none; margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--linha); }
 
 .conteudo {
   min-width: 0; min-height: 0;
@@ -281,13 +285,12 @@ button { cursor: pointer; }
 [data-trilho="1"] .marca { justify-content: center; padding: .25rem 0 1.25rem; }
 [data-trilho="1"] .marca-texto,
 [data-trilho="1"] .menu-item .rotulo,
-[data-trilho="1"] .selo-breve,
-[data-trilho="1"] .versao { display: none; }
+[data-trilho="1"] .selo-breve { display: none; }
 [data-trilho="1"] .menu-item { justify-content: center; padding: .55rem; }
 [data-trilho="1"] .lateral { padding: 1.1rem .5rem; }
 [data-menu-compacto="1"] .marca { padding-bottom: .5rem; }
 [data-menu-compacto="1"] .menu-item { min-height: 2.3rem; padding-block: .35rem; }
-[data-menu-compacto="1"] .lateral-rodape { padding-top: .5rem; }
+[data-menu-compacto="1"] .lateral-rodape { margin-top: .4rem; padding-top: .4rem; }
 
 /* ---------- Botões ---------- */
 .btn {

@@ -9,7 +9,10 @@
  */
 "use strict";
 
-const cfgMenu = { voltarPara: "inicio", categoria: "geral", indice: null, animacao: null, animacaoFundo: null, quadro: 0 };
+const cfgMenu = {
+  voltarPara: "inicio", categoria: "geral", indice: null, quadro: 0,
+  animacao: null, animacaoCorte: null, animacaoTitulo: null,
+};
 
 /* As Configurações não são um módulo: o que elas precisam carregar ao aparecer fica aqui. */
 modulos.config = {
@@ -75,60 +78,58 @@ function botaoDasConfiguracoes() {
   return $('.lateral-rodape .menu-item[data-view="config"]');
 }
 
-/* A distância entre o botão Configurações (embaixo) e o título da cortina (em cima). */
-function distanciaDaCortina() {
-  return botaoDasConfiguracoes().getBoundingClientRect().top - $(".cfg-cortina-titulo").getBoundingClientRect().top;
-}
-
-/* O Voltar fica exatamente onde estava o botão Configurações (que tem a linha da versão embaixo). */
+/* O Voltar fica exatamente onde estava o botão Configurações: mesma altura e mesma largura (o
+ * lápis de organizar o menu fica ao lado do botão). */
 function ajustarVoltar() {
   const cortina = $("#cfg-cortina");
   // Onde a cortina termina parada (getBoundingClientRect dela mudaria no meio da animação).
   const lateral = cortina.offsetParent;
-  const fim = lateral.getBoundingClientRect().top + lateral.clientTop - lateral.scrollTop + cortina.offsetTop + cortina.offsetHeight;
-  const espaco = fim - botaoDasConfiguracoes().getBoundingClientRect().bottom;
+  const fim = lateral.getBoundingClientRect().top + lateral.clientTop + cortina.offsetTop + cortina.offsetHeight;
+  const botao = botaoDasConfiguracoes().getBoundingClientRect();
+  const espaco = fim - botao.bottom;
   cortina.style.paddingBottom = espaco > 0 ? `${espaco}px` : "";
+  // Só ícones: a cortina alarga para caber os nomes, e o Voltar ocupa a largura toda.
+  $(".cfg-voltar").style.width = document.documentElement.dataset.trilho ? "" : `${botao.width}px`;
 }
 
-/* Sobe (ou desce) a cortina. Enquanto anda, ela tem fundo para cobrir o menu normal; parada, é
- * transparente. O fundo tem o seu próprio tempo: some no fim da subida e volta logo no começo da
- * descida (quando o menu normal já está reaparecendo por baixo). */
+/* Sobe (ou desce) a cortina. Ela é transparente e não passa por cima do menu normal: o menu
+ * normal é recortado na altura da borda de cima dela (mesma curva, mesmo tempo). Acima da borda
+ * fica o menu; abaixo, as Configurações. Assim nada fica translúcido nem esmaece no caminho (o
+ * João viu o botão "levemente transparente" quando a cortina era um vidro por cima do menu).
+ * O título sai da largura do botão (sem o lápis) e alarga enquanto sobe; na descida, o contrário. */
 function animarCortina(subindo) {
   const cortina = $("#cfg-cortina");
-  const fundo = getComputedStyle(cortina).getPropertyValue("--cortina-fundo").trim();
-  const longe = `translateY(${distanciaDaCortina()}px)`;
-  // Com o vidro desfocado (como a lateral), o menu que está por baixo não aparece através dela.
-  const vidro = getComputedStyle(cortina).getPropertyValue("--cortina-vidro").trim() || "none";
-  const com = { backgroundColor: fundo, backdropFilter: vidro };
-  const sem = { backgroundColor: "rgba(255, 255, 255, 0)", backdropFilter: vidro === "none" ? "none" : "blur(0px) saturate(100%)" };
+  const titulo = $(".cfg-cortina-titulo");
+  const normal = $(".lateral-normal");
+  const parada = titulo.getBoundingClientRect().top;
+  const noBotao = botaoDasConfiguracoes().getBoundingClientRect().top;
+  const longe = `translateY(${noBotao - parada}px)`;
   const duracao = subindo ? 420 : 340;
-  cfgMenu.animacaoFundo = cortina.animate(
-    subindo ? [com, { ...com, offset: .45 }, sem] : [sem, { ...com, offset: .1 }, com],
-    { duration: duracao, easing: "linear" });
-  return cortina.animate(subindo ? [{ transform: longe }, { transform: "none" }] : [{ transform: "none" }, { transform: longe }],
-    { duration: duracao, easing: subindo ? "cubic-bezier(.2, .8, .2, 1)" : "cubic-bezier(.4, 0, .7, .2)" });
+  const curva = subindo ? "cubic-bezier(.2, .8, .2, 1)" : "cubic-bezier(.4, 0, .7, .2)";
+  const ida = (de, para) => (subindo ? [de, para] : [para, de]);
+
+  const baixo = normal.getBoundingClientRect().bottom;
+  const corte = (y) => ({ clipPath: `inset(-3rem -3rem ${Math.max(0, baixo - y)}px -3rem)` });
+  cfgMenu.animacaoCorte = normal.animate(ida(corte(noBotao), corte(parada)), { duration: duracao, easing: curva, fill: "forwards" });
+  if (!document.documentElement.dataset.trilho) {
+    const sobra = `${Math.max(0, titulo.getBoundingClientRect().right - botaoDasConfiguracoes().getBoundingClientRect().right)}px`;
+    cfgMenu.animacaoTitulo = titulo.animate(ida({ marginRight: sobra }, { marginRight: "0px" }), { duration: duracao, easing: curva });
+  }
+  return cortina.animate(ida({ transform: longe }, { transform: "none" }), { duration: duracao, easing: curva });
 }
 
 function pararCortina() {
-  cfgMenu.animacaoFundo?.cancel();
+  cfgMenu.animacaoCorte?.cancel();
+  cfgMenu.animacaoTitulo?.cancel();
   cfgMenu.animacao?.cancel();
 }
 
-/* A cortina cobre a parte VISÍVEL da lateral. Com a lateral rolada (janela baixa), "inset: 0" a poria no
- * topo do conteúdo, acima da tela (o João viu a cortina "levantada" em 1000×700). Enquanto ela está
- * aberta a lateral não rola (overflow: hidden), então basta deslocar pela rolagem de agora. */
-function encaixarCortina(encaixar) {
-  const cortina = $("#cfg-cortina");
-  const rolado = encaixar ? cortina.offsetParent?.scrollTop || 0 : 0;
-  cortina.style.top = rolado ? `${rolado}px` : "";
-  cortina.style.bottom = rolado ? `${-rolado}px` : "";
-}
-
+/* Com a cortina parada, o menu normal fica escondido (e fora do Tab). */
 function travarMenuNormal(travar) {
   $("#cfg-cortina").inert = !travar;
-  $("#menu").inert = travar;
-  $(".lateral-rodape").inert = travar;
+  $(".lateral-normal").inert = travar;
 }
+const esconderMenuNormal = (esconder) => $(".lateral-normal").classList.toggle("escondida", esconder);
 
 function abrirCortina() {
   const html = document.documentElement;
@@ -136,11 +137,15 @@ function abrirCortina() {
   pararCortina();
   html.dataset.configAberta = "1";
   travarMenuNormal(true);
-  encaixarCortina(true);
+  esconderMenuNormal(false);
   ajustarVoltar();
-  if (semAnimacao()) return;
+  if (semAnimacao()) return esconderMenuNormal(true);
   // O título começa onde está o botão e sobe, trazendo as categorias por baixo.
   cfgMenu.animacao = animarCortina(true);
+  cfgMenu.animacao.onfinish = () => {
+    esconderMenuNormal(true);
+    cfgMenu.animacaoCorte?.cancel();
+  };
 }
 
 function fecharCortina() {
@@ -148,13 +153,14 @@ function fecharCortina() {
   if (html.dataset.configAberta !== "1") return;
   pararCortina();
   travarMenuNormal(false);
+  esconderMenuNormal(false);
   const fim = () => {
     delete html.dataset.configAberta;
-    encaixarCortina(false);
+    cfgMenu.animacaoCorte?.cancel();
     cfgMenu.animacao = null;
   };
   if (semAnimacao()) return fim();
-  html.dataset.configAberta = "fechando"; // o menu normal reaparece enquanto a cortina desce
+  html.dataset.configAberta = "fechando";
   cfgMenu.animacao = animarCortina(false);
   cfgMenu.animacao.onfinish = fim;
   cfgMenu.animacao.oncancel = fim;

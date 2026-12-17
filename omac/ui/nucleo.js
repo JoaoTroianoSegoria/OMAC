@@ -64,7 +64,6 @@ async function iniciar() {
   estado.cfg = r.config;
   // A passagem dos dados para o formato novo falhou: o app abre, mas nada é gravado.
   if (r.erro_dados) mostrarToast(r.erro_dados, { erro: true });
-  $("#versao").textContent = `versão ${r.versao}`;
   $("#sobre-versao").textContent = r.versao;
 
   [estado.ano, estado.mes] = mesDoRelatorio(new Date(), estado.cfg.relatorio_mes_anterior_ate);

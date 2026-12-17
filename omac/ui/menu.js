@@ -19,6 +19,9 @@ modulos.menu = {
   aoAplicarConfig() { if (!menuLateral.editando) desenharMenu(); },
   ligar() {
     const nav = $("#menu");
+    // A lista rola sozinha quando não cabe (1.20.1): a ponta que tem mais para rolar fica esmaecida.
+    nav.addEventListener("scroll", marcarPontasDoMenu, { passive: true });
+    new ResizeObserver(marcarPontasDoMenu).observe(nav);
     // Organizando, clicar num item não troca de tela (a captura chega antes do clique do botão).
     nav.addEventListener("click", (e) => {
       if (menuLateral.editando && e.target.closest(".menu-item")) e.stopPropagation();
@@ -116,6 +119,13 @@ function desenharMenu() {
   const inicio = $('#menu .menu-item[data-view="inicio"]');
   const [topo, fim] = menuLateral.editando ? barrasDeEdicao() : [];
   nav.replaceChildren(...[topo, inicio, ...blocos, fim].filter(Boolean));
+  marcarPontasDoMenu();
+}
+
+function marcarPontasDoMenu() {
+  const nav = $("#menu");
+  nav.classList.toggle("tem-antes", nav.scrollTop > 2);
+  nav.classList.toggle("tem-mais", nav.scrollTop + nav.clientHeight < nav.scrollHeight - 2);
 }
 
 function tituloDoGrupo(nome) {

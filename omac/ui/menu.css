@@ -12,11 +12,25 @@
 [data-trilho="1"] .menu-grupo-titulo { padding: .45rem .35rem .2rem; }
 [data-trilho="1"] .menu-grupo-titulo span { display: none; }
 
-.lateral-rodape-linha { display: flex; align-items: center; justify-content: space-between; gap: .25rem; }
-.menu-organizar { flex: none; margin: .45rem .3rem 0 0; }
+/* A lista de telas rola sozinha quando não cabe; a ponta que tem mais para rolar fica esmaecida. */
+#menu {
+  --antes: 0rem; --mais: 0rem;
+  flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto;
+  margin-inline: -.35rem; padding: 0 .35rem .25rem; scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--antes), #000 calc(100% - var(--mais)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--antes), #000 calc(100% - var(--mais)), transparent);
+}
+#menu > * { flex-shrink: 0; } /* quem rola é a lista: os grupos não encolhem para caber */
+#menu.tem-antes { --antes: 1.6rem; }
+#menu.tem-mais { --mais: 2.2rem; }
+
+/* Configurações e o lápis de organizar o menu na mesma linha (a versão fica em Sistema). */
+.lateral-rodape-linha { display: flex; align-items: center; gap: .35rem; }
+.lateral-rodape-linha .menu-item { flex: 1; min-width: 0; }
+.menu-organizar { flex: none; width: 2.75rem; height: 2.75rem; }
 .menu-organizar[aria-pressed="true"] { color: var(--acento); }
-[data-trilho="1"] .lateral-rodape-linha { justify-content: center; }
-[data-trilho="1"] .menu-organizar { margin-right: 0; }
+[data-menu-compacto="1"] .menu-organizar { width: 2.3rem; height: 2.3rem; }
+[data-trilho="1"] .lateral-rodape-linha { flex-direction: column; }
 
 /* Organizando: o menu mostra os nomes mesmo na janela estreita, e cada tela tem a alça ⠿. */
 [data-trilho="1"][data-menu-editando="1"] .app { grid-template-columns: 17rem 1fr; }
