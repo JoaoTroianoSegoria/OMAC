@@ -13,6 +13,11 @@ no lugar e abre o OMAC de novo. Deu errado no meio: apaga o que copiou e põe a 
 O OMAC que abre depois termina a arrumação (`arrumar_depois_da_troca`): "(trocando)" vira
 "(anterior)" e "(nova)" é apagada. Os dados (configurações, contatos, pacientes) ficam em outra
 pasta e não mudam.
+
+1.20.2: o atualizador só apaga uma pasta dessas se ela for dele (`e_do_atualizador`): tem o
+marcador `.omac-atualizador` ou só tem coisas do programa (OMAC.exe, _internal, o zip baixado),
+que é o caso das pastas criadas pela 1.20.0. Uma pasta com esse nome que a pessoa criou nunca é
+apagada: a atualização para antes e pede para ela mover a pasta.
 """
 
 from __future__ import annotations
@@ -20,6 +25,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -53,6 +59,40 @@ def pasta_anterior(pasta: Path) -> Path:
 
 def pasta_trocando(pasta: Path) -> Path:
     return irma(pasta, "trocando")
+
+
+MARCADOR = ".omac-atualizador"
+_DO_PROGRAMA = {"OMAC.exe", "_internal", "programa", MARCADOR}
+
+
+def e_do_atualizador(pasta: Path) -> bool:
+    """A pasta foi criada pelo atualizador (marcador) ou só tem o programa (pastas da 1.20.0)."""
+    if (pasta / MARCADOR).is_file():
+        return True
+    try:
+        nomes = {p.name for p in pasta.iterdir()}
+    except OSError:
+        return False
+    return all(n in _DO_PROGRAMA or re.fullmatch(r"OMAC-(32|64)bits\.zip(\.part)?", n) for n in nomes)
+
+
+def marcar(pasta: Path) -> None:
+    try:
+        (pasta / MARCADOR).write_text("Pasta criada pelo atualizador do OMAC.\n", encoding="utf-8")
+    except OSError:
+        pass  # sem o marcador, ela ainda é reconhecida pelo conteúdo
+
+
+def conferir_pastas_livres(pasta: Path, *, menos: tuple[Path, ...] = ()) -> None:
+    """Antes de começar: nenhuma pasta "(nova)", "(trocando)" ou "(anterior)" que não seja do
+    atualizador. Se houver, para aqui, sem apagar nada."""
+    for irma_ in (pasta_nova(pasta), pasta_trocando(pasta), pasta_anterior(pasta)):
+        if irma_ in menos or not irma_.exists():
+            continue
+        if not irma_.is_dir() or not e_do_atualizador(irma_):
+            raise ErroDeAtualizacao(
+                f"Já existe “{irma_.name}” ao lado da pasta do OMAC e ela não foi criada pelo atualizador. "
+                "Para não apagar nada seu, a atualização parou: mova ou renomeie essa pasta e tente de novo.")
 
 
 def windows_de_64_bits() -> bool:
@@ -157,8 +197,11 @@ def trocar(origem: Path, pasta: Path) -> None:
     """Põe a cópia de `origem` no lugar de `pasta`. A de antes fica em "(trocando)"."""
     trocando = pasta_trocando(pasta)
     if trocando.exists():  # sobrou de uma troca que não terminou de arrumar
+        if not e_do_atualizador(trocando):
+            raise OSError(f"“{trocando.name}” não foi criada pelo atualizador; nada foi trocado.")
         _tentar(lambda: shutil.rmtree(trocando))
     _tentar(lambda: os.rename(pasta, trocando))
+    marcar(trocando)
     try:
         shutil.copytree(origem, pasta)
     except BaseException:
@@ -171,14 +214,16 @@ def arrumar_depois_da_troca(pasta: Path) -> bool:
     """No OMAC que abriu depois da troca: "(trocando)" vira "(anterior)" e "(nova)" é apagada.
     Devolve False se não havia nada para arrumar."""
     trocando = pasta_trocando(pasta)
-    if not trocando.is_dir():
+    if not trocando.is_dir() or not e_do_atualizador(trocando):
         return False
     anterior = pasta_anterior(pasta)
     if anterior.exists():
+        if not e_do_atualizador(anterior):
+            return False  # nunca apaga o que não é dele; "(trocando)" fica como está
         _tentar(lambda: shutil.rmtree(anterior))
     _tentar(lambda: os.rename(trocando, anterior))
     nova = pasta_nova(pasta)
-    if nova.exists():
+    if nova.exists() and e_do_atualizador(nova):
         _tentar(lambda: shutil.rmtree(nova), vezes=20)
     return True
 

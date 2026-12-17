@@ -38,3 +38,13 @@ def salvar_json(caminho: Path, dados: dict) -> None:
     temporario = caminho.with_name(f"{caminho.name}.tmp")
     temporario.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(temporario, caminho)
+
+
+def repor_bytes(caminho: Path, conteudo: bytes | None) -> None:
+    """Devolve o arquivo ao que era (`None`: ele não existia). Usado para desfazer gravações."""
+    if conteudo is None:
+        caminho.unlink(missing_ok=True)
+        return
+    temporario = caminho.with_name(f"{caminho.name}.tmp")
+    temporario.write_bytes(conteudo)
+    os.replace(temporario, caminho)

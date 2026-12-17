@@ -133,7 +133,7 @@ def _zip(caminho, arquivos, versao=__version__, extra=None):
 
 
 def test_restaurar_guarda_os_atuais_e_troca(dados, tmp_path):
-    backup = _zip(tmp_path / "b.zip", {"contatos.json": {"versao": 1, "de": "backup"}})
+    backup = _zip(tmp_path / "b.zip", {"contatos.json": {"versao": 1, "contatos": [], "de": "backup"}})
     (dados / esquema.COMANDOS).write_text("{}", encoding="utf-8")  # existe agora, não existia no backup
     r = bk.restaurar(backup, dados, datetime(2026, 11, 17, 15, 0, 0))
     assert json.loads((dados / "contatos.json").read_text())["de"] == "backup"
@@ -145,7 +145,7 @@ def test_restaurar_guarda_os_atuais_e_troca(dados, tmp_path):
 
 
 def test_restaurar_recusa_versao_mais_nova(dados, tmp_path):
-    backup = _zip(tmp_path / "b.zip", {"contatos.json": {}}, versao="9.0.0")
+    backup = _zip(tmp_path / "b.zip", {"contatos.json": {"contatos": []}}, versao="9.0.0")
     with pytest.raises(bk.BackupInvalido, match="mais nova"):
         bk.restaurar(backup, dados, datetime(2026, 11, 17))
     assert json.loads((dados / "contatos.json").read_text())["de"] == "contatos.json"
@@ -162,7 +162,7 @@ def test_zip_que_nao_e_backup(tmp_path):
 
 
 def test_zip_nunca_escreve_fora_da_pasta_dos_dados(dados, tmp_path):
-    backup = _zip(tmp_path / "b.zip", {"contatos.json": {"versao": 1}},
+    backup = _zip(tmp_path / "b.zip", {"contatos.json": {"versao": 1, "contatos": []}},
                   extra={"../fora.json": "{}", "programa.exe": "x", "sub/config.json": "{}"})
     assert bk.ler_manifesto(backup)["arquivos"] == ["contatos.json"]
     bk.restaurar(backup, dados, datetime(2026, 11, 17))

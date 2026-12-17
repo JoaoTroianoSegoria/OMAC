@@ -180,11 +180,9 @@ class AtendimentosApi(ApiBase):
         vendo = str(dados.get("vendo") or "")
         antes_data = fc.buscar(self._atendimentos(), atendimento_id)["data"][:7] if atendimento_id else ""
         antes_mes = self._mes_do_atendimento(atendimento_id) if atendimento_id else ""
-        with self._armazem.editar(esquema.CONTATOS) as d:
-            contatos = d["contatos"]
-            contato = ct.obter(contatos, dados.get("nome"), "", hoje)
-
-        with self._armazem.editar(esquema.ATENDIMENTOS) as d:
+        # Contato (novo, se for o caso) e atendimento gravam juntos: um erro não deixa só um dos dois.
+        with self._armazem.editar_juntos(esquema.CONTATOS, esquema.ATENDIMENTOS) as (dc, d):
+            contato = ct.obter(dc["contatos"], dados.get("nome"), "", hoje)
             atendimentos, listas = d["atendimentos"], lst.todas(d)
             if atendimento_id:
                 atendimento = fc.alterar(atendimentos, atendimento_id, contato["id"], dados, hoje)

@@ -87,7 +87,7 @@ class ContatosApi(ApiBase):
         """
         hoje = date.today()
         tratamento_apagado = None
-        with self._armazem.editar(esquema.CONTATOS) as d, self._armazem.editar(esquema.TRATAMENTOS) as t:
+        with self._armazem.editar_juntos(esquema.CONTATOS, esquema.TRATAMENTOS) as (d, t):
             contatos = d["contatos"]
             tratamentos = t["tratamentos"]
             # Valida a ortodontia antes de gravar o contato: um erro não deixa nada pela metade.
@@ -119,8 +119,7 @@ class ContatosApi(ApiBase):
             n = len(atendimentos)
             return {"erro": f"Esse contato tem {n} {'atendimento' if n == 1 else 'atendimentos'} na ficha de "
                             "Atendimentos, então não pode ser apagado. Para corrigir o nome, use o lápis."}
-        with self._armazem.editar(esquema.CONTATOS) as d, self._armazem.editar(esquema.TRATAMENTOS) as t, \
-                self._armazem.editar(esquema.LEMBRETES) as lb:
+        with self._armazem.editar_juntos(esquema.CONTATOS, esquema.TRATAMENTOS, esquema.LEMBRETES) as (d, t, lb):
             contatos = d["contatos"]
             contato = ct.buscar(contatos, contato_id)
             contatos.remove(contato)
@@ -138,8 +137,7 @@ class ContatosApi(ApiBase):
     @seguro
     def contatos_restaurar(self, pacote: dict):
         contato = ct.completar(pacote["contato"])
-        with self._armazem.editar(esquema.CONTATOS) as d, self._armazem.editar(esquema.TRATAMENTOS) as t, \
-                self._armazem.editar(esquema.LEMBRETES) as lb:
+        with self._armazem.editar_juntos(esquema.CONTATOS, esquema.TRATAMENTOS, esquema.LEMBRETES) as (d, t, lb):
             contatos = d["contatos"]
             if any(c["id"] == contato["id"] for c in contatos):
                 return self._vista_contatos()
@@ -160,8 +158,8 @@ class ContatosApi(ApiBase):
         """Os dois são a mesma pessoa: tudo o que era de `tirar_id` passa para `manter_id`."""
         if manter_id == tirar_id:
             return {"erro": "Escolha dois contatos diferentes."}
-        with self._armazem.editar(esquema.CONTATOS) as d, self._armazem.editar(esquema.TRATAMENTOS) as t, \
-                self._armazem.editar(esquema.ATENDIMENTOS) as at, self._armazem.editar(esquema.LEMBRETES) as lb:
+        with self._armazem.editar_juntos(esquema.CONTATOS, esquema.TRATAMENTOS, esquema.ATENDIMENTOS,
+                                         esquema.LEMBRETES) as (d, t, at, lb):
             contatos = d["contatos"]
             manter, tirar = ct.buscar(contatos, manter_id), ct.buscar(contatos, tirar_id)
             dono = {x["contato_id"] for x in t["tratamentos"]}

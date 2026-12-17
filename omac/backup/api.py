@@ -98,7 +98,8 @@ class BackupApi(ApiBase):
         """Troca os dados pelos do backup. A tela recarrega depois (como reabrir o app)."""
         pasta_dados = config.pasta_dados()
         backup_atual = {k: v for k, v in self._cfg.items() if k.startswith("backup_")}
-        with self._trava_backup:
+        # A mesma trava das gravações: nenhuma tela grava enquanto os arquivos são trocados.
+        with self._trava_backup, self._armazem.trava():
             r = bk.restaurar(Path(caminho), pasta_dados, datetime.now())
             # As escolhas de backup são deste computador: não voltam com os dados.
             self._cfg = config.salvar({**config.carregar(), **backup_atual})
