@@ -18,6 +18,10 @@ from . import contas as lb
 from . import livres as lv
 
 
+DESTINATARIO_APAGADO = ("Quem recebia este lembrete foi apagado dos Contatos. Altere o lembrete e escolha quem "
+                        "recebe (vazio = quem recebe os lembretes de contas).")
+
+
 class LembretesApi(ApiBase):
     @contextmanager
     def _contas(self):
@@ -38,13 +42,15 @@ class LembretesApi(ApiBase):
         return destino["nome"] if destino else ""
 
     def _destinatario_de(self, contato_id: str = "") -> dict | None:
-        """Quem recebe: o contato escolhido (se ainda existir) ou quem recebe os lembretes de contas."""
+        """Quem recebe: o contato escolhido ou, sem escolha, quem recebe os lembretes de contas.
+        Escolhido e depois apagado dá None: nunca cai em quem recebe os das contas (1.21.0)."""
         if contato_id:
             contatos = self._armazem.ler(esquema.CONTATOS)["contatos"]
-            escolhido = next((c for c in contatos if c["id"] == contato_id), None)
-            if escolhido:
-                return escolhido
+            return next((c for c in contatos if c["id"] == contato_id), None)
         return self._destinatario()
+
+    def _destinatario_apagado(self, contato_id: str) -> bool:
+        return bool(contato_id) and self._destinatario_de(contato_id) is None
 
     # --- Contas ------------------------------------------------------------------------------
 
@@ -151,6 +157,8 @@ class LembretesApi(ApiBase):
     @seguro
     def lembretes_enviar(self, mensagem: str, contato_id: str = ""):
         """Abre a conversa com quem recebe os lembretes (ou com `contato_id`, o de um lembrete)."""
+        if self._destinatario_apagado(contato_id):
+            return {"erro": DESTINATARIO_APAGADO}
         destino = self._destinatario_de(contato_id)
         if not destino or not destino["telefone"]:
             return {"sem_contato": True, "nome": destino["nome"] if destino else ""}
@@ -182,7 +190,8 @@ class LembretesApi(ApiBase):
         proxima = lv.proxima(item, hoje)
         escolhido = self._destinatario_de(item["destinatario"]) if item["destinatario"] else None
         return {**item, "quando": lv.quando(item), "proxima": proxima.isoformat() if proxima else "",
-                "destinatario_nome": escolhido["nome"] if escolhido else ""}
+                "destinatario_nome": escolhido["nome"] if escolhido else "",
+                "destinatario_apagado": self._destinatario_apagado(item["destinatario"])}
 
     def _vista_livres(self, livres: list[dict]) -> dict:
         hoje = date.today()
@@ -222,6 +231,8 @@ class LembretesApi(ApiBase):
     def lembretes_preparar_livre(self, lembrete_id: str):
         """A mensagem de um lembrete para mandar pelo WhatsApp (com o botão, como nas contas)."""
         item = lv.buscar(self._armazem.ler(esquema.LEMBRETES)["livres"], lembrete_id)
+        if self._destinatario_apagado(item["destinatario"]):
+            return {"erro": DESTINATARIO_APAGADO}
         destino = self._destinatario_de(item["destinatario"])
         nome = destino["nome"] if destino else ""
         return {

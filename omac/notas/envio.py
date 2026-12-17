@@ -31,10 +31,13 @@ class EnvioNotasApi(ApiBase):
             yield d
 
     def _nota(self, numero: int) -> Nota:
-        nota = next((n for n in self._servico_notas.atual().notas if n.numero == int(numero)), None)
-        if nota is None:
+        achadas = [n for n in self._servico_notas.atual().notas if n.numero == int(numero)]
+        if not achadas:
             raise ValueError(f"Não encontrei a nota nº {numero} na pasta.")
-        return nota
+        if len(achadas) > 1:  # mandar o PDF errado é pior que não mandar
+            raise ValueError(f"A nota nº {numero} aparece em mais de um arquivo ({', '.join(n.arquivo for n in achadas)}). "
+                             "Deixe só o certo na pasta e tente de novo.")
+        return achadas[0]
 
     @seguro
     def notas_a_enviar(self):

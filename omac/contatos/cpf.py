@@ -70,10 +70,11 @@ def _nomes_da_nota(nota) -> list[str]:
 
 
 def sugestao(nome: str, notas: list) -> dict | None:
-    """O CPF da nota mais recente em que essa pessoa é o tomador: {"cpf", "numero"}.
+    """O CPF das notas em que essa pessoa é o tomador, com a mais recente: {"cpf", "numero"}.
 
     Vale o nome igual (do arquivo ou do tomador) e, se não houver, um sobrenome a mais
-    ou a menos. Nota sem CPF válido do tomador (CNPJ, campo vazio) não conta.
+    ou a menos. Nota sem CPF válido do tomador (CNPJ, campo vazio) não conta. Se as notas
+    desse nome tiverem CPFs diferentes, não sugere nada (1.21.0).
     """
     chave = normalizar(nome)
     iguais, parecidas = [], []
@@ -91,8 +92,9 @@ def sugestao(nome: str, notas: list) -> dict | None:
     achadas = iguais or parecidas
     if not achadas:
         return None
-    # Pessoas diferentes com nomes parecidos dariam CPFs diferentes: aí não sugere nada.
-    if not iguais and len({n.cpf_tomador for n in parecidas}) > 1:
+    # CPFs diferentes para o mesmo nome (homônimos) ou para nomes parecidos: aí não sugere nada,
+    # para nunca pôr o CPF de outra pessoa (1.21.0).
+    if len({digitos(n.cpf_tomador) for n in achadas}) > 1:
         return None
     nota = max(achadas, key=lambda n: (n.emissao, n.numero))
     return {"cpf": nota.cpf_tomador, "numero": nota.numero}

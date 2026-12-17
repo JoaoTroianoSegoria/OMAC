@@ -600,6 +600,7 @@ function quandoDoLivre(l, programado) {
   if (l.quando) partes.push(l.quando);
   if (programado && l.proxima && l.repetir !== "data") partes.push(`próximo: ${dataBR(l.proxima).slice(0, 5)}`);
   if (l.destinatario_nome) partes.push(`para ${l.destinatario_nome}`);
+  else if (l.destinatario_apagado) partes.push("para um contato apagado: altere para escolher");
   return partes.join(" · ");
 }
 
@@ -700,6 +701,11 @@ function editarLivre(id) {
   $("#livre-dia-mes").value = String(l.dia_mes ?? 1);
   $("#livre-data").value = l.data || "";
   $("#livre-para").value = l.destinatario_nome || "";
+  // 1.21.0: quem recebia foi apagado. Vazio aqui = quem recebe os das contas, então avisa antes.
+  if (l.destinatario_apagado) {
+    mostrarToast("Quem recebia este lembrete foi apagado dos Contatos. Escolha quem recebe "
+      + "(vazio = quem recebe os lembretes de contas).", { erro: true });
+  }
   whats.termina = !!l.termina_ao_fazer;
   escolherRepeticao(l.repetir || "nao");
   $("#form-livre-titulo").textContent = "Alterar lembrete";

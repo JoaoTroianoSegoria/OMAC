@@ -504,7 +504,8 @@ async function exportarFicha() {
 
 /* ---------- Novo atendimento / alterar atendimento ---------- */
 
-function escolherForma(forma, clicada = false) {
+async function escolherForma(forma, clicada = false) {
+  const anterior = ficha.forma;
   ficha.forma = forma;
   $$(".pg-formas .escolha").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.forma === forma)));
   $("#pg-parcelas-campo").hidden = forma !== "credito";
@@ -517,6 +518,13 @@ function escolherForma(forma, clicada = false) {
   } else if (!semNota && ficha.notaSugerida) {
     ficha.notaSugerida = false;
     escolherNota("");
+  } else if (!semNota && ficha.nota === "nao_precisa" && ficha.semNotaPorPadrao.includes(anterior)) {
+    // Era Dinheiro/Pix PF com "não precisa" (de antes): com a forma nova, a pessoa confirma.
+    const nome = (f) => (f ? $(`.pg-formas .escolha[data-forma="${f}"]`)?.textContent.trim() || f : "nenhuma forma");
+    const continua = await confirmarAcao(
+      `O pagamento mudou de ${nome(anterior)} para ${nome(forma)}. Continua sem precisar de nota?`,
+      "Continua sem nota");
+    if (!continua) escolherNota("");
   }
 }
 
@@ -595,6 +603,8 @@ async function salvarAtendimento(e) {
   const anterior = ficha.editando;
   const r = await api().atendimentos_salvar({
     nome: $("#pg-nome").value,
+    // Ao alterar: o mesmo contato, se o nome não mudou (o servidor confere).
+    contato_id: anterior ? anterior.contato_id : "",
     tratamento: $("#pg-tratamento").value,
     data: $("#pg-data").value,
     valor: $("#pg-valor").value,

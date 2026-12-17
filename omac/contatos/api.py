@@ -159,7 +159,7 @@ class ContatosApi(ApiBase):
         if manter_id == tirar_id:
             return {"erro": "Escolha dois contatos diferentes."}
         with self._armazem.editar_juntos(esquema.CONTATOS, esquema.TRATAMENTOS, esquema.ATENDIMENTOS,
-                                         esquema.LEMBRETES) as (d, t, at, lb):
+                                         esquema.LEMBRETES, esquema.MENSAGENS_ENVIADAS) as (d, t, at, lb, me):
             contatos = d["contatos"]
             manter, tirar = ct.buscar(contatos, manter_id), ct.buscar(contatos, tirar_id)
             dono = {x["contato_id"] for x in t["tratamentos"]}
@@ -180,6 +180,11 @@ class ContatosApi(ApiBase):
             for x in lb["livres"]:
                 if x.get("destinatario") == tirar_id:
                     x["destinatario"] = manter_id
+            # O histórico de mensagens (quem recebeu e de quem era o assunto) vai junto (1.21.0).
+            for m in me["enviadas"]:
+                for campo in ("contato_id", "paciente_id"):
+                    if m.get(campo) == tirar_id:
+                        m[campo] = manter_id
             d["a_conferir"] = ct.a_conferir_validos(d["a_conferir"], contatos)
         return {**self._vista_contatos(), "juntados": [manter["nome"], tirar["nome"]]}
 

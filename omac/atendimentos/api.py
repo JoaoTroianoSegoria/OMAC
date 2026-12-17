@@ -9,7 +9,7 @@ from ..dados import esquema
 from ..inicio.registro import widget
 from ..mensagens import historico as hs
 from ..nucleo import ApiBase, seguro
-from ..texto import normalizar
+from ..texto import nome_limpo, normalizar
 from ..tratamentos import orto
 from ..whatsapp import catalogo as cat
 from . import exportar as exp
@@ -182,7 +182,7 @@ class AtendimentosApi(ApiBase):
         # Contato (novo, se for o caso), atendimento e o Atendido da ortodontia gravam juntos: um erro
         # não deixa só parte (e salvar de novo não duplica o atendimento).
         with self._armazem.editar_juntos(esquema.CONTATOS, esquema.ATENDIMENTOS, esquema.TRATAMENTOS) as (dc, d, dt):
-            contato = ct.obter(dc["contatos"], dados.get("nome"), "", hoje)
+            contato = self._contato_do_atendimento(dc["contatos"], dados, hoje)
             atendimentos, listas = d["atendimentos"], lst.todas(d)
             if atendimento_id:
                 atendimento = fc.alterar(atendimentos, atendimento_id, contato["id"], dados, hoje)
@@ -200,6 +200,17 @@ class AtendimentosApi(ApiBase):
         if fica and agora != vendo:
             r["saiu"] = {"nome": contato["nome"], "ano": int(agora[:4]), "mes": int(agora[5:7])}
         return {**r, "atendido_marcado": contato["nome"] if marcado else ""}
+
+    @staticmethod
+    def _contato_do_atendimento(contatos: list[dict], dados: dict, hoje: date) -> dict:
+        """O contato que a tela mandou (`contato_id`, ao alterar um atendimento) se o nome continua
+        o dele; senão, pelo nome. Nomes iguais sem acento são a mesma pessoa ("José Silva" =
+        "Jose Silva"): é proposital, as fichas vêm de planilhas digitadas à mão. Dois pacientes
+        homônimos se diferenciam pelo nome (um sobrenome a mais)."""
+        escolhido = next((c for c in contatos if c["id"] == dados.get("contato_id")), None)
+        if escolhido and normalizar(escolhido["nome"]) == normalizar(nome_limpo(dados.get("nome"))):
+            return escolhido
+        return ct.obter(contatos, dados.get("nome"), "", hoje)
 
     @staticmethod
     def _atendido_pela_ficha(tratamentos: list[dict], contato_id: str, atendimento: dict, hoje: date) -> bool:

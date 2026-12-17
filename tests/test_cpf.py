@@ -125,12 +125,19 @@ def _nota(numero, arquivo_nome, tomador, cpf, emissao=date(2026, 10, 1), pacient
 
 
 def test_sugestao_pega_a_nota_mais_recente_do_nome():
-    outro = cpf_ficticio(111222333).replace(".", "").replace("-", "")
-    notas = [_nota(1, "ANA SOUZA", "ANA SOUZA LIMA", outro, date(2026, 9, 1)),
+    notas = [_nota(1, "ANA SOUZA", "ANA SOUZA LIMA", NUMEROS, date(2026, 9, 1)),
              _nota(2, "ANA SOUZA", "ANA SOUZA LIMA", NUMEROS, date(2026, 10, 1))]
     assert cpfs.sugestao("Ana Souza", notas) == {"cpf": NUMEROS, "numero": 2}
     # O nome completo do tomador também vale.
     assert cpfs.sugestao("ana souza lima", notas)["numero"] == 2
+
+
+def test_mesmo_nome_com_cpfs_diferentes_nao_sugere():
+    """1.21.0 (revisão do Codex): podem ser duas pessoas; sugerir o CPF errado é pior que não sugerir."""
+    outro = cpf_ficticio(111222333).replace(".", "").replace("-", "")
+    notas = [_nota(1, "ANA SOUZA", "ANA SOUZA LIMA", outro, date(2026, 9, 1)),
+             _nota(2, "ANA SOUZA", "ANA SOUZA LIMA", NUMEROS, date(2026, 10, 1))]
+    assert cpfs.sugestao("Ana Souza", notas) is None
 
 
 def test_sugestao_ignora_dependente_cpf_invalido_e_nomes_que_nao_batem():
