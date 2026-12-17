@@ -268,11 +268,17 @@ def travar_instancia(pasta_dados) -> bool:
     if sys.platform == "win32":
         import ctypes
 
-        kernel32 = ctypes.windll.kernel32
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel32.CreateMutexW.restype = ctypes.c_void_p
+        kernel32.CreateMutexW.argtypes = (ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p)
+        kernel32.CloseHandle.argtypes = (ctypes.c_void_p,)
         alca = kernel32.CreateMutexW(None, False, f"Local\\OMAC-{chave}")
+        erro = ctypes.get_last_error()  # logo em seguida: outra chamada poderia trocar o valor
         ERROR_ALREADY_EXISTS = 183
-        if not alca or kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+        if not alca:
+            return True  # sem conseguir criar o mutex, abre assim mesmo (como antes da 1.20.2)
+        if erro == ERROR_ALREADY_EXISTS:
+            kernel32.CloseHandle(alca)  # o aviso não pode segurar a trava depois que o outro fechar
             return False
         _TRAVA_INSTANCIA = alca
         return True

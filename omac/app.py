@@ -122,6 +122,12 @@ def autoteste_tela(pasta: str, saida: str) -> int:
     pasta_ui = Path(sistema.recurso("omac/ui"))
     relatorio["pacote"] = {p.name: p.stat().st_size for p in sorted(pasta_ui.iterdir())}
 
+    # Numa pasta de dados à parte: nunca abre (nem grava) os dados de verdade de quem roda o teste.
+    import tempfile
+
+    temporaria = tempfile.mkdtemp(prefix="omac-autoteste-")
+    os.environ["APPDATA"] = os.environ["XDG_CONFIG_HOME"] = temporaria
+    relatorio["pasta_dados"] = str(config.pasta_dados())
     api = Api()
     api._cfg.update(pasta_notas=str(Path(pasta).resolve()),
                     pasta_extratos=str((Path(pasta) / PASTA_EXTRATOS_TESTE).resolve()),

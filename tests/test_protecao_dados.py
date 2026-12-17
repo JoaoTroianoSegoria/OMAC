@@ -529,3 +529,47 @@ def test_versao_estragada_no_manifesto_e_recusada(api, tmp_path):
     _, completo = preparar_copia(api, tmp_path)
     ruim = _regravar(completo, tmp_path / "v.zip", {}, manifesto=lambda m: {**m, "versao": "1.5.0danificada"})
     assert "não é um backup" in api.backup_restaurar(str(ruim))["erro"]
+
+
+# --- 4ª revisão do Codex ----------------------------------------------------------------------
+
+
+def test_data_em_outro_formato_iso_e_recusada():
+    assert bk._campo_bom("2026-12-17", bk.DATA)
+    assert not bk._campo_bom("2026-W01-1", bk.DATA) and not bk._campo_bom("20261217", bk.DATA)
+
+
+def test_backup_automatico_bloqueado_diz_o_motivo(api, tmp_path):
+    pasta = tmp_path / "copias"
+    pasta.mkdir()
+    api.salvar_config({"backup_pasta": str(pasta), "backup_automatico": True})
+    api._armazem.bloqueio = "uma troca ficou pela metade"
+    r = api.backup_verificar()
+    assert r["falhou"] and "uma troca ficou pela metade" in r["erro"]
+    assert list(pasta.iterdir()) == []
+
+
+def test_antes_alheio_na_pasta_dos_modelos_fica(tmp_path):
+    from omac.dados.arquivo import recuperar_pendentes
+    modelos = tmp_path / esquema.PASTA_MODELOS
+    modelos.mkdir()
+    (modelos / "meu contrato.docx.antes").write_text("meu")
+    (modelos / "a1b2c3d4e5f6.pdf.antes").write_text("sobra")
+    recuperar_pendentes(tmp_path)
+    assert (modelos / "meu contrato.docx.antes").exists() and not (modelos / "a1b2c3d4e5f6.pdf.antes").exists()
+
+
+def test_regras_sao_lidas_dentro_da_trava(api):
+    """A regra nova é calculada sobre o que está gravado na hora de gravar, não antes."""
+    import threading
+    regra = {"sentido": "saida", "quando": "PADARIA", "operacao": "Comida"}
+    pronto = threading.Event()
+    with api._armazem.trava():
+        t = threading.Thread(target=lambda: (api.extrato_salvar_regra(regra), pronto.set()))
+        t.start()
+        assert not pronto.wait(0.2)
+        from omac.extrato import regras as rg
+        rg.salvar(config.caminho_regras(), [*api._regras(), rg.validar({**regra, "quando": "MERCADO"})])
+    t.join(5)
+    quandos = [r["quando"] for r in api._regras()]
+    assert "PADARIA" in quandos and "MERCADO" in quandos

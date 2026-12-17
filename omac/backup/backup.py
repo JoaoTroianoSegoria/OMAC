@@ -239,8 +239,7 @@ def _campo_bom(valor, tipo) -> bool:
         return isinstance(valor, int) and not isinstance(valor, bool) and 1 <= valor <= 31
     if tipo == DATA:
         try:
-            date.fromisoformat(valor)
-            return isinstance(valor, str) and len(valor) == 10
+            return isinstance(valor, str) and date.fromisoformat(valor).isoformat() == valor
         except (TypeError, ValueError):
             return False
     return isinstance(valor, str) and bool(valor)

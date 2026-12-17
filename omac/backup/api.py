@@ -81,9 +81,11 @@ class BackupApi(ApiBase):
             return {"feito": False, **self._situacao_backup()}
         try:
             feito = self._fazer_backup()
-        except (OSError, bk.BackupInvalido):
-            # A falha vira aviso no Início; o app segue normal.
-            return {"feito": False, "falhou": True, "config": self._cfg, **self._situacao_backup()}
+        except (OSError, bk.BackupInvalido) as e:
+            # A falha vira aviso no Início; o app segue normal. O motivo vem daqui (com os dados
+            # bloqueados, ele não é gravado na configuração).
+            return {"feito": False, "falhou": True, "config": self._cfg, **self._situacao_backup(),
+                    "erro": str(e) or e.__class__.__name__}
         return {"feito": True, **feito, "config": self._cfg, **self._situacao_backup()}
 
     @seguro

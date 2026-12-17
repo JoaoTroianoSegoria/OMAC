@@ -48,15 +48,15 @@ class ExtratoApi(ApiBase):
 
     @seguro
     def extrato_salvar_regra(self, nova: dict, antiga: dict | None = None):
-        regras = rg.adicionar(self._regras(), nova, antiga)
         with self._gravando():
+            regras = rg.adicionar(self._regras(), nova, antiga)
             rg.salvar(config.caminho_regras(), regras)
         return {"regras": regras}
 
     @seguro
     def extrato_apagar_regra(self, regra: dict):
-        regras = rg.remover(self._regras(), regra)
         with self._gravando():
+            regras = rg.remover(self._regras(), regra)
             rg.salvar(config.caminho_regras(), regras)
         return {"regras": regras}
 
@@ -71,8 +71,8 @@ class ExtratoApi(ApiBase):
         )
         if not escolha:
             return {"cancelado": True}
-        regras, qtd = rg.importar(self._regras(), Path(caminho_unico(escolha)))
         with self._gravando():
+            regras, qtd = rg.importar(self._regras(), Path(caminho_unico(escolha)))
             rg.salvar(config.caminho_regras(), regras)
         return {"regras": regras, "qtd": qtd}
 
