@@ -35,9 +35,10 @@
 /* ---------- Categorias (1.13.0) ----------
  * O conteúdo de uma categoria por vez, numa coluna; o menu delas fica na cortina (cfg-menu.js). */
 #view-config { max-width: 50rem; }
-.cfg-caminho { color: var(--texto-3); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.cfg-caminho { display: none; } /* a cortina ao lado já diz Configurações */
+.cfg-categoria .campo-pasta { flex-direction: column; align-items: stretch; gap: .4rem; }
 .cfg-categoria { display: flex; flex-direction: column; gap: 1rem; }
-.cfg-categoria .grupo, .cfg-categoria .opcao, .cfg-categoria .campo, .cfg-categoria fieldset { scroll-margin-top: 1rem; }
+.cfg-categoria .grupo, .cfg-categoria .opcao, .cfg-categoria .campo, .cfg-categoria fieldset { scroll-margin-top: calc(var(--topo) + .75rem); }
 .cfg-destaque { animation: cfg-destaque 1.6s ease-out; }
 @keyframes cfg-destaque {
   0%, 35% { box-shadow: 0 0 0 3px var(--acento); border-radius: var(--raio-p); }
@@ -52,7 +53,7 @@
 .cfg-msg-lista { display: flex; flex-direction: column; gap: 1rem; }
 .cfg-msg-grupo {
   margin: .75rem .25rem -.25rem; color: var(--texto-3);
-  font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  font-size: .95rem; font-weight: 600;
 }
 .cfg-msg h3 { margin: 0; font-size: 1.05rem; }
 .cfg-msg > .dica { margin: -.4rem 0 0; }
@@ -66,10 +67,10 @@
   background: transparent; color: var(--texto-2); font-weight: 600;
 }
 .cfg-aba:hover { color: var(--texto); }
-.cfg-aba[aria-selected="true"] { background: var(--acento); color: var(--acento-texto); }
+.cfg-aba[aria-selected="true"] { background: var(--gota); color: var(--texto); box-shadow: 0 .12rem .5rem rgba(0, 0, 0, .12); }
 .cfg-aba-marca { font-size: .72rem; font-weight: 600; opacity: .85; }
 .cfg-aba-marca:empty { display: none; }
-[data-visual="otimizado"] .cfg-abas { background: var(--solido-2); }
+[data-contraste="alto"] .cfg-aba[aria-selected="true"] { color: var(--acento-texto); }
 
 /* ---------- Cortina no menu lateral ----------
  * Ocupa a lateral inteira. Abre com data-config-aberta="1"; ao fechar, "fechando" a mantém
@@ -80,8 +81,8 @@
 .cfg-cortina {
   position: absolute; inset: 0; z-index: 3;
   display: none; flex-direction: column; gap: .5rem;
-  padding: 1.1rem .75rem;
-  border-radius: inherit;
+  padding: 1.1rem .6rem .6rem .75rem;
+  border-radius: 0;
   overflow: hidden; /* quem rola é a lista (categorias ou resultados): o Voltar fica sempre à vista */
   background: transparent;
 }
@@ -92,22 +93,24 @@
 .cfg-cortina-titulo {
   display: flex; align-items: center; gap: .75rem; flex: none;
   min-height: 2.75rem; padding: .55rem .8rem;
-  border-radius: var(--raio-m); background: var(--vidro-forte);
-  font-weight: 700; color: var(--texto);
-  box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 .25rem .9rem rgba(0, 0, 0, .08);
+  border-radius: var(--raio-m); background: rgba(255, 255, 255, .14);
+  font-weight: 600; color: var(--texto);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .26), inset 0 1px 0 rgba(255, 255, 255, .22);
 }
 .cfg-cortina-titulo .ic { color: var(--acento); }
-[data-visual="otimizado"] .cfg-cortina-titulo { background: var(--solido-2); box-shadow: none; }
+[data-visual="otimizado"] .cfg-cortina-titulo { background: #1c5560; box-shadow: none; }
+[data-contraste="alto"] .cfg-cortina-titulo { background: var(--acento); color: var(--acento-texto); box-shadow: none; }
+[data-contraste="alto"] .cfg-cortina-titulo .ic { color: inherit; }
 
 .cfg-busca {
   display: flex; align-items: center; gap: .5rem; flex: none;
   padding: .1rem .7rem; border-radius: var(--raio-m);
-  border: 1px solid var(--linha); background: var(--vidro-forte);
+  background: var(--campo);
 }
 .cfg-busca:focus-within { outline: 3px solid var(--foco); outline-offset: 1px; }
 .cfg-busca .ic { color: var(--texto-3); flex: none; }
 .cfg-busca input { flex: 1; min-width: 0; border: 0; background: transparent; padding: .5rem 0; outline: none; }
-[data-visual="otimizado"] .cfg-busca { background: var(--solido-2); }
+[data-contraste="alto"] .cfg-busca { border: 2px solid var(--solido-borda); }
 
 .cfg-categorias, .cfg-resultados {
   display: flex; flex-direction: column; gap: .2rem;
@@ -116,7 +119,7 @@
 .cfg-categorias[hidden], .cfg-resultados[hidden] { display: none; }
 .cfg-cat {
   display: flex; align-items: center; gap: .75rem; flex: none;
-  width: 100%; min-height: 2.6rem; padding: .5rem .8rem;
+  width: 100%; min-height: 2.4rem; padding: .35rem .7rem;
   border: 0; border-radius: var(--raio-m); background: transparent;
   color: var(--texto-2); text-align: left; font-weight: 500;
   transition: background-color .18s, color .18s;
@@ -125,9 +128,9 @@
 .cfg-cat[aria-current="page"] { color: var(--texto); background: var(--acento-suave); font-weight: 700; }
 .cfg-cat[aria-current="page"] .ic { color: var(--acento); }
 /* Mesmo tamanho do botão Configurações (.menu-item), que ele substitui. */
-.cfg-voltar { margin-top: auto; align-self: flex-start; min-height: 2.75rem; padding-block: .55rem; }
+.cfg-voltar { margin-top: auto; align-self: flex-start; min-height: 2.4rem; padding-block: .35rem; }
 [data-menu-compacto="1"] .cfg-cat { min-height: 2.2rem; padding-block: .3rem; }
-[data-menu-compacto="1"] .cfg-voltar { min-height: 2.3rem; padding-block: .35rem; }
+[data-menu-compacto="1"] .cfg-voltar { min-height: 2.1rem; padding-block: .2rem; }
 
 /* Atalhos das mensagens, embaixo de "Mensagens" */
 .cfg-sub {
@@ -136,7 +139,7 @@
 }
 .cfg-sub-grupo {
   padding: .45rem .5rem .1rem; color: var(--texto-3);
-  font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  font-size: .75rem; font-weight: 600;
 }
 .cfg-atalho {
   border: 0; border-radius: .6rem; background: transparent; color: var(--texto-2);

@@ -554,10 +554,20 @@ registrarWidget("tratamentos", {
       corpo.append(texto("p", "Nenhum paciente em tratamento.", "dica"), rodape(botaoIr("Abrir tratamentos", "tratamentos")));
       return;
     }
-    corpo.append(numeros([
-      ["Agendados no mês", `${o.agendados} de ${o.ativos}`],
-      ["Atendidos no mês", `${o.atendidos} de ${o.ativos}`],
-    ]));
+    const linha = texto("div", "", "ini-aneis");
+    const anel = (n, r, cor) => {
+      const volta = 2 * Math.PI * r;
+      return `<circle cx="50" cy="50" r="${r}" class="anel-fundo ${cor}"/>${n ? `<circle cx="50" cy="50" r="${r}" class="anel ${cor}" stroke-dasharray="${(volta * n) / o.ativos} ${volta}" transform="rotate(-90 50 50)"/>` : ""}`;
+    };
+    linha.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${anel(o.agendados, 42, "cor-pago")}${anel(o.atendidos, 29, "cor-nao")}</svg>`;
+    const numerosDoMes = texto("div", "");
+    for (const [cor, n, nome] of [["cor-pago", o.agendados, "agendados"], ["cor-nao", o.atendidos, "atendidos"]]) {
+      const p = texto("p", "", cor);
+      p.append(Object.assign(document.createElement("i"), { className: "marca-cor" }), `${n} de ${o.ativos} ${nome}`);
+      numerosDoMes.append(p);
+    }
+    linha.append(numerosDoMes);
+    corpo.append(linha);
     const linhas = [];
     if (o.altas_terminadas) linhas.push(plural(o.altas_terminadas, "alta temporária já terminou", "altas temporárias já terminaram"));
     for (const a of o.altas_acabando) linhas.push(`Alta de ${a.nome} acaba em ${dataBR(a.alta_fim).slice(0, 5)}`);

@@ -108,6 +108,7 @@ async function carregarNotas() {
     botoes.forEach((b) => { b.disabled = false; b.classList.remove("girando"); });
     notasEstado.carregando = false;
   }
+  if (notasEstado.chave !== chaveNotas()) return carregarNotas(); // a roda girou enquanto lia
 }
 
 /* ---------- Notas que chegam na pasta ----------
@@ -280,6 +281,7 @@ function mudarEscopo(escopo) {
   // Fora do "Mês escolhido", o mês e o ano de cima não valem para a lista.
   $("#sel-mes").disabled = escopo !== "mes";
   $("#sel-ano").disabled = escopo !== "mes";
+  document.dispatchEvent(new Event("omac-mes"));
   if (escopo === "periodo" && !notasEstado.de && !notasEstado.ate) {
     const mes = String(estado.mes).padStart(2, "0");
     const ultimo = new Date(estado.ano, estado.mes, 0).getDate();

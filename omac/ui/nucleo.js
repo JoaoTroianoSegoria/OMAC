@@ -225,6 +225,7 @@ function mostrarView(nome) {
   estado.viewAnterior = anterior; // as Configurações voltam para ela
   if (anterior && anterior !== nome) modulos[anterior]?.aoSair?.();
   modulos[nome]?.aoMostrar?.();
+  document.dispatchEvent(new Event("omac-mes")); // a roda dos meses aparece ou some
 }
 
 /* ---------- Mês e ano (são os mesmos em todos os módulos) ---------- */
@@ -243,6 +244,7 @@ function preencherSeletores(selMes, selAno, contagens) {
     return new Option(n ? `${nome} (${n})` : nome, String(i + 1));
   }));
   selMes.value = String(estado.mes);
+  document.dispatchEvent(new Event("omac-mes"));
 }
 
 function mudarMes(ano, mes) {
@@ -429,7 +431,7 @@ function ligarTabelasLargas() {
     const tabela = caixa?.querySelector("table");
     if (tabela) caixa.classList.toggle("larga", tabela.offsetWidth > caixa.clientWidth + 1);
   };
-  const observador = new ResizeObserver((itens) => itens.forEach((i) => conferir(i.target.closest(".tabela-caixa"))));
+  const observador = new ResizeObserver((itens) => requestAnimationFrame(() => itens.forEach((i) => conferir(i.target.closest(".tabela-caixa")))));
   for (const caixa of $$(".tabela-caixa")) {
     observador.observe(caixa);
     const tabela = caixa.querySelector("table");

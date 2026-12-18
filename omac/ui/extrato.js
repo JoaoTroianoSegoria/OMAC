@@ -54,6 +54,7 @@ async function carregarExtrato() {
     btn.classList.remove("girando");
     extrato.carregando = false;
   }
+  if (extrato.chave !== chaveExtrato()) return carregarExtrato(); // a roda girou enquanto lia
 }
 
 function mostrarSemPasta() {

@@ -45,6 +45,7 @@ function mostrarAbaDoRelatorio(aba) {
   $("#sel-mes").disabled = fora;
   $("#sel-ano").disabled = fora;
   desenharIlha();
+  document.dispatchEvent(new Event("omac-mes"));
 }
 
 /* ---------- Ilha das notas escolhidas ---------- */

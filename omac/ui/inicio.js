@@ -116,7 +116,12 @@ function trocarCartao(id, campo) {
 
 function desenharInicio() {
   const hoje = new Date();
-  $("#ini-data").textContent = hoje.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const hora = hoje.getHours();
+  const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
+  const nome = (estado.cfg.assistente_nome || "").trim().split(" ")[0];
+  $("#t-inicio").textContent = nome ? `${saudacao}, ${nome}` : saudacao;
+  const data = hoje.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  $("#ini-data").textContent = data[0].toUpperCase() + data.slice(1);
   $("#ini-personalizar").setAttribute("aria-pressed", String(inicio.editando));
   $("#ini-editando").hidden = !inicio.editando;
   $("#ini-grade").classList.toggle("ini-editando", inicio.editando);
@@ -163,6 +168,7 @@ function montarCartao(c, posicao, total) {
   sec.append(cab);
 
   const corpo = Object.assign(document.createElement("div"), { className: "ini-corpo" });
+  sec.append(corpo); // antes de desenhar: o widget pode mudar o cartão
   const dados = inicio.painel.widgets[c.id];
   if (dados && dados.erro) {
     corpo.append(texto("p", dados.erro, "modal-erro"));
@@ -174,7 +180,6 @@ function montarCartao(c, posicao, total) {
       corpo.replaceChildren(texto("p", `Não consegui mostrar: ${e.message}`, "modal-erro"));
     }
   }
-  sec.append(corpo);
   return sec;
 }
 
@@ -243,16 +248,46 @@ function pendenciasAnteriores(w) {
   return itens;
 }
 
+const ICONE_DO_AVISO = { lembretes: "i-sino", atendimentos: "i-notas", tratamentos: "i-agenda", contatos: "i-pessoas", relatorio: "i-banco", config: "i-cofre" };
+
+/* [[frase, tela, aba], ...] em linhas com ícone. Frase que começa com número mostra ele à direita. */
+function linhasDeAviso(itens) {
+  const ul = Object.assign(document.createElement("ul"), { className: "ini-avisos" });
+  ul.append(...itens.map(([frase, view, aba]) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "ini-aviso" });
+    const [, numero, resto] = /^(\d+) (.+)$/.exec(frase) || [];
+    const icone = aba === "enviar" ? "i-whats" : ICONE_DO_AVISO[view] || "i-sino";
+    b.innerHTML = `<span class="ini-aviso-icone"><svg class="ic"><use href="#${icone}"/></svg></span>`;
+    b.append(texto("span", numero ? resto[0].toUpperCase() + resto.slice(1) : frase, "ini-aviso-texto"));
+    if (numero) b.append(texto("b", numero));
+    b.insertAdjacentHTML("beforeend", '<svg class="ic ini-vai"><use href="#i-seta"/></svg>');
+    b.setAttribute("aria-label", frase);
+    b.dataset.acao = "ir-para";
+    b.dataset.view = view;
+    if (aba) b.dataset.aba = aba;
+    const li = document.createElement("li");
+    li.append(b);
+    return li;
+  }));
+  return ul;
+}
+
 registrarWidget("hoje", {
   icone: "i-casa",
   desenhar(corpo, _dados, w) {
-    const hora = new Date().getHours();
-    const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
-    const nome = (estado.cfg.assistente_nome || "").trim().split(" ")[0];
-    corpo.append(texto("p", nome ? `${saudacao}, ${nome}!` : `${saudacao}!`, "ini-saudacao"));
+    const esquerda = texto("div", "", "ini-coluna");
+    const direita = texto("div", "", "ini-coluna");
     const hoje = pendenciasDeHoje(w);
-    corpo.append(hoje.length ? listaDeLinks(hoje) : texto("p", "Nada urgente para hoje.", "ini-tudo-certo"));
+    esquerda.append(texto("h3", "Para hoje"), hoje.length ? linhasDeAviso(hoje) : texto("p", "Nada urgente para hoje.", "ini-tudo-certo"));
     const antes = pendenciasAnteriores(w);
-    if (antes.length) corpo.append(texto("p", "Dos meses anteriores", "ini-subtitulo"), listaDeLinks(antes));
+    if (antes.length) direita.append(texto("h3", "Ficou para trás", "ini-atras"), linhasDeAviso(antes));
+    const contas = w.lembretes && !w.lembretes.erro ? w.lembretes.abertas : [];
+    if (contas.length) {
+      direita.append(texto("h3", "Contas do mês"), linhasDeAviso(contas.slice(0, 4).map((c) =>
+        [`${c.nome} ${c.venceu ? "venceu" : "vence"} em ${dataBR(c.vencimento).slice(0, 5)}`, "lembretes", "contas"])));
+    }
+    corpo.closest(".ini-cartao").classList.add("ini-hoje");
+    corpo.append(esquerda);
+    if (direita.childElementCount) corpo.append(direita);
   },
 });

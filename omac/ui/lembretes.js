@@ -504,7 +504,10 @@ function contasDoWidget(c, hoje) {
 registrarWidget("lembretes", {
   icone: "i-whats",
   desenhar(corpo, c) {
-    corpo.append(texto("p", "Contas", "ini-subtitulo"), ...contasDoWidget(c, inicio.painel.data));
+    const perto = c.abertas.some((x) => x.perto); // com conta para pagar já, o botão Paga fica à mão
+    if (perto || !inicio.painel.cartoes.find((x) => x.id === "hoje")?.visivel) {
+      corpo.append(texto("p", "Contas", "ini-subtitulo"), ...contasDoWidget(c, inicio.painel.data));
+    }
     const n = c.notas_enviar;
     let notas;
     if (n.sem_pasta) notas = "Escolha a pasta das notas para ver o que falta enviar.";

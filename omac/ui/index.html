@@ -57,7 +57,7 @@
      * muitos juntos. Quem precisa de todos carregados usa omacQuandoPronto(fn). */
     const OMAC_SCRIPTS = ["nucleo.js", "pesquisa.js", "relatorio.js", "notas.js", "extrato.js", "lembretes.js", "modelos.js",
       "contatos.js", "tratamentos.js", "atendimentos.js", "backup.js", "resumo.js", "inicio.js", "atualizacao.js",
-      "configuracoes.js", "cfg-menu.js", "emitir.js", "menu.js", "mensagem.js", "textos.js", "ficha.js", "mensagens.js"];
+      "configuracoes.js", "cfg-menu.js", "emitir.js", "menu.js", "mensagem.js", "textos.js", "ficha.js", "mensagens.js", "fisica.js", "visual.js", "roda.js"];
     const OMAC_TENTATIVAS = 4;
     window.omacScriptsProntos = false;
     function omacQuandoPronto(fn) {
@@ -216,6 +216,18 @@
       </div>
     </aside>
 
+    <div class="palco">
+      <!-- A roda dos meses (roda.js): só nas telas que têm mês -->
+      <div class="roda-caixa" id="roda-caixa" hidden>
+        <button class="btn-linha roda-passo" type="button" data-acao="roda-antes" aria-label="Mês anterior"><svg class="ic"><use href="#i-seta"/></svg></button>
+        <div class="roda" id="roda" role="spinbutton" tabindex="0" aria-label="Mês" aria-valuenow="0">
+          <div class="roda-fita"></div>
+          <div class="roda-lente" aria-hidden="true"></div>
+          <div class="roda-fita roda-cima" aria-hidden="true"></div>
+        </div>
+        <button class="btn-linha roda-passo" type="button" data-acao="roda-depois" aria-label="Próximo mês"><svg class="ic"><use href="#i-seta"/></svg></button>
+      </div>
+      <div class="folha">
     <main class="conteudo" id="conteudo" tabindex="-1">
       <!-- ============ INÍCIO ============ -->
       <section class="view" id="view-inicio" aria-labelledby="t-inicio" hidden>
@@ -297,11 +309,11 @@
               </button>
             </div>
           </div>
-          <div class="campo">
+          <div class="campo" hidden>
             <label class="rotulo-campo" for="sel-mes">Mês</label>
             <span class="select"><select id="sel-mes" data-sel-mes></select></span>
           </div>
-          <div class="campo">
+          <div class="campo" hidden>
             <label class="rotulo-campo" for="sel-ano">Ano</label>
             <span class="select"><select id="sel-ano" data-sel-ano></select></span>
           </div>
@@ -1017,7 +1029,7 @@
         <header class="topo">
           <div>
             <h1 id="t-pag">Atendimentos</h1>
-            <p class="sub">A ficha de <strong id="pg-mes-nome"></strong>: pagamentos e notas</p>
+            <p class="so-leitor">A ficha de <strong id="pg-mes-nome"></strong></p>
           </div>
           <div class="topo-acoes">
             <button class="btn olho" type="button" data-acao="olho" aria-pressed="false" aria-label="Mostrar os valores" title="Mostrar os valores"><svg class="ic"><use href="#i-olho-fechado"/></svg><span>Valores</span></button>
@@ -1027,41 +1039,24 @@
           </div>
         </header>
 
-        <div class="barra vidro pg-barra">
-          <div class="campo">
-            <label class="rotulo-campo" for="pg-sel-mes">Mês</label>
-            <span class="select"><select id="pg-sel-mes"></select></span>
-          </div>
-          <div class="campo">
-            <label class="rotulo-campo" for="pg-sel-ano">Ano</label>
-            <span class="select"><select id="pg-sel-ano"></select></span>
-          </div>
-          <p class="dica pg-barra-dica">Sem marcar até o fim do mês, o pagamento aparece como <strong>não pago</strong>. Quem não pagou, ou pagou e está sem a nota, passa para a lista do mês seguinte com a <span class="pg-data-outro-mes">data em vermelho</span>.</p>
-        </div>
-
-        <div class="pg-listas" id="pg-listas">
-          <div class="escolhas pg-listas-abas" id="pg-listas-abas" role="tablist" aria-label="Listas de atendimentos"></div>
-          <button class="btn-linha" type="button" data-acao="pg-lista-editar" id="pg-lista-editar" title="Renomear ou apagar esta lista" aria-label="Renomear ou apagar esta lista"><svg class="ic"><use href="#i-lapis"/></svg></button>
-          <button class="btn btn-peq" type="button" data-acao="pg-lista-nova"><svg class="ic"><use href="#i-mais"/></svg><span>Nova lista</span></button>
-        </div>
-
         <div class="resumo" id="pg-resumo">
           <div class="cartao vidro">
-            <span class="cartao-rotulo">Recebido</span>
+            <span class="cartao-rotulo cor-pago"><i class="marca-cor"></i>Recebido</span>
             <strong class="cartao-valor" id="pg-recebido"></strong>
           </div>
           <div class="cartao vidro">
-            <span class="cartao-rotulo">A receber</span>
+            <span class="cartao-rotulo cor-receber"><i class="marca-cor"></i>A receber</span>
             <strong class="cartao-valor" id="pg-a-receber"></strong>
           </div>
           <div class="cartao vidro">
-            <span class="cartao-rotulo">Não pago</span>
+            <span class="cartao-rotulo cor-nao"><i class="marca-cor"></i>Não pago</span>
             <strong class="cartao-valor" id="pg-nao-pago"></strong>
           </div>
           <div class="cartao vidro">
             <span class="cartao-rotulo">Sem nota</span>
             <strong class="cartao-valor" id="pg-sem-nota"></strong>
           </div>
+          <div class="prop" id="pg-prop" aria-hidden="true"><i class="cor-pago"></i><i class="cor-receber"></i><i class="cor-nao"></i></div>
         </div>
 
         <div class="faixa faixa-info vidro" id="pg-sem-pasta" hidden>
@@ -1090,6 +1085,18 @@
           </div>
         </div>
 
+        <!-- O mês se escolhe na roda; os seletores continuam aqui para quem os lê no código. -->
+        <div hidden>
+          <select id="pg-sel-mes" aria-label="Mês"></select>
+          <select id="pg-sel-ano" aria-label="Ano"></select>
+        </div>
+        <div class="pg-barra">
+        <div class="pg-listas" id="pg-listas">
+          <div class="escolhas pg-listas-abas" id="pg-listas-abas" role="tablist" aria-label="Listas de atendimentos"></div>
+          <button class="btn-linha" type="button" data-acao="pg-lista-editar" id="pg-lista-editar" title="Renomear ou apagar esta lista" aria-label="Renomear ou apagar esta lista"><svg class="ic"><use href="#i-lapis"/></svg></button>
+          <button class="btn-linha" type="button" data-acao="pg-lista-nova" title="Nova lista" aria-label="Nova lista"><svg class="ic"><use href="#i-mais"/></svg></button>
+        </div>
+          <button class="btn-linha duvida" type="button" data-acao="bolha" data-alvo="bolha-virada" aria-label="Como funciona a virada do mês" aria-expanded="false">?</button>
         <div class="linha-pesquisa" id="pg-filtros-linha">
           <label class="caixa-pesquisa">
             <svg class="ic"><use href="#i-busca"/></svg>
@@ -1101,6 +1108,7 @@
             <button class="escolha" data-acao="pg-filtro" data-filtro="nao_pago">Não pagos</button>
             <button class="escolha" data-acao="pg-filtro" data-filtro="sem_nota">Sem nota</button>
           </div>
+        </div>
         </div>
 
         <div class="tabela-caixa vidro" id="pg-caixa">
@@ -1631,6 +1639,8 @@
         </div>
       </section>
     </main>
+      </div>
+    </div>
   </div>
 
   <!-- Mensagem pelo WhatsApp: a mesma janela para notas, Tratamentos, cobrança e lembretes (mensagem.js) -->
@@ -2066,7 +2076,10 @@
   <!-- Novo atendimento / alterar atendimento -->
   <dialog class="modal vidro" id="pg-atendimento" aria-labelledby="pg-atendimento-titulo">
     <form id="form-atendimento" class="modal-corpo">
-      <h2 id="pg-atendimento-titulo"></h2>
+      <div class="janela-topo">
+        <h2 id="pg-atendimento-titulo"></h2>
+        <button class="btn-linha" type="button" data-acao="pg-fechar" aria-label="Fechar"><svg class="ic"><use href="#i-fechar"/></svg></button>
+      </div>
       <div class="campo campo-texto">
         <label class="rotulo-campo" for="pg-nome">Paciente</label>
         <input id="pg-nome" class="campo-nome" type="text" autocomplete="off" list="pg-nomes" required>
@@ -2249,6 +2262,19 @@
       </div>
     </form>
   </dialog>
+
+  <!-- Bolhas (popover): o mês da roda e as explicações do "?" (abrirBolha em visual.js) -->
+  <div class="bolha flutua" id="bolha-mes" popover role="dialog" aria-label="Escolher o mês">
+    <div class="bolha-ano">
+      <button class="btn-linha" type="button" data-passo="-1" aria-label="Ano anterior"><svg class="ic"><use href="#i-seta"/></svg></button>
+      <strong id="bolha-mes-ano" aria-live="polite"></strong>
+      <button class="btn-linha" type="button" data-passo="1" aria-label="Próximo ano"><svg class="ic"><use href="#i-seta"/></svg></button>
+    </div>
+    <div class="bolha-meses" id="bolha-mes-lista"></div>
+  </div>
+  <div class="bolha flutua" id="bolha-virada" popover role="dialog" aria-label="Como funciona a virada do mês">
+    <p>Sem marcar até o fim do mês, o pagamento aparece como <strong>não pago</strong>. Quem não pagou, ou pagou e está sem a nota, passa para a lista do mês seguinte com a <span class="pg-data-outro-mes">data em vermelho</span>.</p>
+  </div>
 
   <div class="avisos-flutuantes" id="toasts" aria-live="polite"></div>
 

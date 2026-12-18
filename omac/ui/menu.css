@@ -1,22 +1,20 @@
 /* OMAC — menu lateral em grupos (menu.js). */
 
-.menu-grupo { display: flex; flex-direction: column; gap: .25rem; }
+.menu-grupo { display: flex; flex-direction: column; gap: .1rem; }
 .menu-grupo-titulo {
   display: flex; align-items: center; gap: .5rem;
-  padding: .75rem .8rem .2rem;
-  color: var(--texto-3); font-size: .7rem; font-weight: 700;
-  letter-spacing: .08em; text-transform: uppercase;
+  padding: .8rem .7rem .25rem;
+  color: var(--texto-3); font-size: .78rem; font-weight: 600;
 }
-.menu-grupo-titulo::after { content: ""; flex: 1; height: 1px; background: var(--linha); }
 [data-menu-compacto="1"] .menu-grupo-titulo { padding-top: .4rem; }
-[data-trilho="1"] .menu-grupo-titulo { padding: .45rem .35rem .2rem; }
+[data-trilho="1"] .menu-grupo-titulo { margin: .4rem .6rem; padding: 0; height: 1px; background: var(--linha); }
 [data-trilho="1"] .menu-grupo-titulo span { display: none; }
 
 /* A lista de telas rola sozinha quando não cabe; a ponta que tem mais para rolar fica esmaecida. */
 #menu {
   --antes: 0rem; --mais: 0rem;
-  flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto;
-  margin-inline: -.35rem; padding: 0 .35rem .25rem; scrollbar-width: thin;
+  position: relative; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto;
+  margin-inline: -.2rem; padding: 0 .2rem .25rem; scrollbar-width: none;
   -webkit-mask-image: linear-gradient(transparent, #000 var(--antes), #000 calc(100% - var(--mais)), transparent);
   mask-image: linear-gradient(transparent, #000 var(--antes), #000 calc(100% - var(--mais)), transparent);
 }
@@ -27,7 +25,7 @@
 /* Configurações e o lápis de organizar o menu na mesma linha (a versão fica em Sistema). */
 .lateral-rodape-linha { display: flex; align-items: center; gap: .35rem; }
 .lateral-rodape-linha .menu-item { flex: 1; min-width: 0; }
-.menu-organizar { flex: none; width: 2.75rem; height: 2.75rem; }
+.menu-organizar { flex: none; width: 2.4rem; height: 2.4rem; }
 .menu-organizar[aria-pressed="true"] { color: var(--acento); }
 [data-menu-compacto="1"] .menu-organizar { width: 2.3rem; height: 2.3rem; }
 [data-trilho="1"] .lateral-rodape-linha { flex-direction: column; }
@@ -35,15 +33,14 @@
 /* Organizando: o menu mostra os nomes mesmo na janela estreita, e cada tela tem a alça ⠿. */
 [data-trilho="1"][data-menu-editando="1"] .app { grid-template-columns: 17rem 1fr; }
 [data-trilho="1"][data-menu-editando="1"] .lateral { padding: 1.1rem .75rem; }
-[data-trilho="1"][data-menu-editando="1"] .menu-item { justify-content: flex-start; padding: .55rem .8rem; }
+[data-trilho="1"][data-menu-editando="1"] .menu-item { justify-content: flex-start; padding: .35rem .7rem; }
 [data-trilho="1"][data-menu-editando="1"] .menu-item .rotulo { display: flex; }
 .menu-editando .menu-grupo {
   padding: .25rem; border-radius: var(--raio-m);
   outline: 2px dashed var(--linha); outline-offset: -2px;
   min-height: 3rem;
 }
-.menu-editando .menu-grupo-titulo { padding: .2rem .2rem .2rem .5rem; text-transform: none; letter-spacing: 0; }
-.menu-editando .menu-grupo-titulo::after { display: none; }
+[data-menu-editando="1"] .menu-editando .menu-grupo-titulo { height: auto; margin: 0; background: none; padding: .2rem .2rem .2rem .4rem; }
 .menu-grupo-nome {
   flex: 1; min-width: 0;
   font: inherit; font-size: .85rem; font-weight: 700; color: var(--texto);
@@ -53,7 +50,6 @@
 .menu-grupo-nome::placeholder { color: var(--texto-3); font-weight: 500; }
 .menu-editando .menu-grupo .menu-item { cursor: grab; }
 .menu-editando .menu-grupo .menu-item::after { content: "⠿"; color: var(--texto-3); font-size: 1.1rem; line-height: 1; }
-.menu-editando .menu-item[aria-current="page"] { box-shadow: none; }
 .menu-arrastando { opacity: .35; }
 .menu-edicao { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .5rem .25rem; }
 .menu-edicao-topo { padding: 0 .25rem .5rem .5rem; }

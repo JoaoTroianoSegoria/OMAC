@@ -27,7 +27,7 @@
 .md-arquivo {
   display: flex; align-items: center; gap: .6rem; min-height: 2.6rem;
   padding: .35rem .45rem .35rem .8rem; border-radius: var(--raio-p);
-  border: 1px solid var(--vidro-borda); background: var(--vidro-forte);
+  background: var(--campo);
 }
 .md-arquivo > .ic { flex: none; color: var(--texto-3); }
 .md-arquivo-nome { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

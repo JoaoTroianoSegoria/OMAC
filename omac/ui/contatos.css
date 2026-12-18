@@ -14,11 +14,11 @@
 [data-tema="escuro"] .etiqueta-acento { color: var(--acento); }
 
 /* ---------- Conferir contatos ---------- */
-.ct-conferir { gap: .6rem; border-left: .3rem solid var(--aviso-borda); }
+.ct-conferir { gap: .6rem; }
 .ct-conferir h2 { display: flex; align-items: center; gap: .55rem; font-size: 1.05rem; }
 .ct-conferir h2 .ic { color: var(--acento); }
 .ct-conferir-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; }
-.ct-conferir-item { display: flex; flex-direction: column; gap: .5rem; padding: .75rem .9rem; border: 1px solid var(--solido-borda); border-radius: var(--raio-p); }
+.ct-conferir-item { display: flex; flex-direction: column; gap: .5rem; padding: .75rem 0; border-top: 1px solid var(--linha); }
 .ct-conferir-item p { margin: 0; }
 .ct-tel { color: var(--texto-2); font-variant-numeric: tabular-nums; }
 .ct-conferir-botoes { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -74,5 +74,4 @@
 .bk-quando .campo { align-self: flex-start; min-width: 12rem; }
 
 [data-contraste="alto"] .etiqueta-acento { color: var(--texto); background: none; }
-[data-contraste="alto"] .ct-conferir { border-left-color: var(--texto); }
 [data-contraste="alto"] .ct-conferir h2 .ic { color: inherit; }

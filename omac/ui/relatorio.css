@@ -2,16 +2,15 @@
  * Tokens e componentes vêm de estilo.css. */
 
 /* ---------- Pesquisa ---------- */
-.rel-pesquisa { align-items: flex-end; }
 .rel-busca { flex: 1 1 18rem; }
 #rel-escopo { flex-wrap: wrap; }
-#rel-escopo .escolha { flex: 0 1 auto; min-height: 2.6rem; padding: .3rem .95rem; }
+#rel-escopo .escolha { flex: 0 1 auto; padding: .3rem .95rem; }
 .rel-periodo { display: flex; flex-wrap: wrap; gap: 1rem; }
 .rel-periodo .campo { min-width: 10rem; }
 .select select:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ---------- Escolher notas ---------- */
-.c-sel { width: 3rem; text-align: center !important; padding-left: .9rem !important; padding-right: 0 !important; }
+.c-sel { width: 2.4rem; text-align: left !important; padding-right: 0 !important; }
 .tabela tr.rel-escolhida td { background: var(--acento-suave); }
 
 /* ---------- Ilha das notas escolhidas ---------- */
@@ -19,14 +18,9 @@
 .rel-ilha {
   position: sticky; bottom: .9rem; z-index: 5;
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .9rem 1.25rem;
-  height: 7.25rem; padding: .85rem 1.1rem;
-  background: color-mix(in srgb, var(--solido) 94%, transparent);
-  border-color: var(--acento);
-  box-shadow: 0 .8rem 2.2rem rgba(0, 0, 0, .22);
+  height: 7.25rem; padding: .85rem 1.1rem; border-radius: 1.5rem;
 }
 .rel-ilha[hidden] { display: none; }
-/* Presa embaixo, a sombra grande seria pintada de novo a cada rolagem. */
-[data-visual="otimizado"] .rel-ilha { background: var(--solido); box-shadow: none; }
 .rel-ilha-info { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; min-width: 10rem; }
 .rel-ilha-total { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .rel-ilha-lista {
@@ -59,7 +53,7 @@
 /* ---------- Janela de envio ---------- */
 .rel-lote-notas { max-height: 9.5rem; overflow-y: auto; font-variant-numeric: tabular-nums; }
 .rel-lote-total { font-weight: 700; }
-.rel-lote-envio { display: flex; flex-direction: column; gap: 1rem; }
+.rel-lote-envio, .msg-envio { display: flex; flex-direction: column; gap: 1rem; }
 .rel-lote-colar { display: flex; flex-direction: column; gap: .3rem; }
 .rel-lote-colar .dica { margin: 0 0 0 1.9rem; }
 

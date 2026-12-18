@@ -20,7 +20,7 @@
 .mn-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
 .mn-dia { margin: .6rem 0 .1rem; font-size: .8rem; font-weight: 700; color: var(--texto-3); }
 .mn-dia:first-child { margin-top: 0; }
-.mn-item details { border-radius: var(--raio-p); background: var(--vidro-forte); border: 1px solid var(--linha); }
+.mn-item details { border-radius: var(--raio-p); background: var(--campo); }
 .mn-item summary {
   display: grid; grid-template-columns: 5.5rem minmax(10rem, 16rem) 1fr; align-items: center; gap: .75rem;
   padding: .5rem .8rem; cursor: pointer; list-style: none;
@@ -31,7 +31,6 @@
 .mn-titulo { font-weight: 600; }
 .mn-para { color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mn-texto { margin: 0; padding: .1rem .8rem .75rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--texto-2); }
-[data-visual="otimizado"] .mn-item details { background: var(--solido); border-color: var(--solido-borda); }
 
 @media (max-width: 900px) {
   .mn-item summary { grid-template-columns: 4.5rem 1fr; }
