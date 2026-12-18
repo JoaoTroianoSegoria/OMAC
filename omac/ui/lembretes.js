@@ -99,11 +99,16 @@ async function carregarWhats() {
 
 /* ---------- Notas a enviar ---------- */
 
+/* Devolve false se não conseguiu (a lista continua a de antes). */
 async function carregarAEnviar() {
   const r = await api().notas_a_enviar();
-  if (r.erro) return mostrarToast(r.erro, { erro: true });
+  if (r.erro) {
+    mostrarToast(r.erro, { erro: true });
+    return false;
+  }
   whats.notas = r.notas ?? [];
   desenharSeMudou("lb-enviar", r, () => desenharAEnviar(r));
+  return true;
 }
 
 function desenharAEnviar(r) {

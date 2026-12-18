@@ -208,6 +208,9 @@ class NotasApi(ApiBase):
         if lida is None or self._tela_desatualizada():  # exporta só o que está na tela
             return {"erro": "As notas da pasta mudaram. Atualize a lista de notas antes de exportar."
                     if lida else "Atualize a lista de notas antes de exportar."}
+        if lida.sem_acesso:
+            return {"erro": f"Não consegui abrir “{lida.sem_acesso[0]}”, e a planilha sairia incompleta. Feche o PDF "
+                            "se ele estiver aberto, atualize a lista e exporte de novo."}
         ano, mes = int(ano), int(mes)
         formato = "csv" if formato == "csv" else "xlsx"
         notas = lida.do_mes(ano, mes)

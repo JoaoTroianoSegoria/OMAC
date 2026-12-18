@@ -26,10 +26,11 @@ class AtendimentosApi(ApiBase):
 
         As notas são ligadas todas de uma vez (todas as listas e meses): a competência pode ser do
         mês do atendimento ou do pagamento (1.17.0), e cada nota vale para um atendimento só.
-        Devolve {"por_id": {id: {...}}, "notas_lidas": bool, "valores": {número: centavos},
-        "competencias": {número: "AAAA-MM-DD"}}.
+        Devolve {"por_id": {id: {...}}, "notas_lidas": bool, "nota_presa": o PDF que não abriu,
+        "valores": {número: centavos}, "competencias": {número: "AAAA-MM-DD"}}.
         """
-        notas = self._servico_notas.todas()
+        leitura = self._servico_notas.completa()
+        notas = None if leitura is None else leitura.notas
         nomes = ct.nomes(self._armazem.ler(esquema.CONTATOS)["contatos"])
         anos_com_notas = {n.competencia.year for n in notas or []}
         ligadas = fc.ligar_notas(atendimentos, {a["id"]: nomes.get(a["contato_id"], "") for a in atendimentos},
@@ -41,7 +42,9 @@ class AtendimentosApi(ApiBase):
             pendente = fc.pendencia(a, nota, int(a["data"][:4]) in anos_com_notas)
             por_id[a["id"]] = {"nota_numero": numero, "nota_situacao": nota, "pendente": pendente,
                                "mes": fc.mes_na_ficha(a, pendente, hoje)}
-        return {"por_id": por_id, "notas_lidas": notas is not None,
+        ultima = self._servico_notas.ultima()
+        presos = ultima.sem_acesso if notas is None and self._cfg["pasta_notas"] and ultima else []
+        return {"por_id": por_id, "notas_lidas": notas is not None, "nota_presa": presos[0] if presos else "",
                 "valores": {n.numero: int(round(n.valor * 100)) for n in notas or []},
                 "competencias": {n.numero: n.competencia.isoformat() for n in notas or []}}
 
@@ -116,6 +119,7 @@ class AtendimentosApi(ApiBase):
             "orto": {nomes[t["contato_id"]]: t["valor_centavos"] for t in tratamentos
                      if t["contato_id"] in nomes and orto.situacao(t) == orto.ATIVO},
             "notas_lidas": org["notas_lidas"],
+            "nota_presa": org["nota_presa"],
             "sem_nota_por_padrao": sorted(fc.SEM_NOTA_POR_PADRAO),
         }
 

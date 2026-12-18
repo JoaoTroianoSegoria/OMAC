@@ -95,6 +95,9 @@ class ExtratoApi(ApiBase):
         if not itens:
             return {"erro": "Não há lançamentos neste mês para exportar."}
 
+        if self._servico_notas.ou_nada() is not None and self._servico_notas.completa() is None:
+            return {"erro": "Não consegui abrir um dos PDFs da pasta das notas, e a planilha sairia incompleta. Feche o "
+                            "PDF se ele estiver aberto e exporte de novo."}
         notas = self._servico_notas.do_mes(ano, mes)
 
         destino = self._dialogo_salvar(

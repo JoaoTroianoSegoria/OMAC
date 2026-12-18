@@ -132,6 +132,7 @@ function aplicarFicha(r) {
   ficha.totais = r.totais;
   ficha.meses = r.meses;
   ficha.notasLidas = r.notas_lidas;
+  ficha.notaPresa = r.nota_presa || "";
   ficha.foramPara = r.foram_para || [];
   ficha.semData = r.sem_data || { qtd: 0, com_nota: 0 };
   desenharSeMudou("ficha", r, desenharFicha);
@@ -220,6 +221,10 @@ function desenharFicha() {
   else $("#pg-vazio-titulo").textContent = "Nenhum atendimento neste mês";
   $("#pg-exportar").disabled = vazio;
   $("#pg-sem-pasta").hidden = vazio || ficha.notasLidas;
+  $("#pg-sem-pasta-texto").textContent = ficha.notaPresa
+    ? `Não consegui abrir “${ficha.notaPresa}” na pasta das notas, então as notas não estão marcadas aqui. Feche o PDF se ele estiver aberto.`
+    : "Escolha a pasta das notas para o OMAC marcar sozinho as notas já emitidas.";
+  $("#pg-sem-pasta .btn").hidden = !!ficha.notaPresa;
   desenharForam();
   desenharSemData();
   $$("#pg-filtros .escolha").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filtro === ficha.filtro)));

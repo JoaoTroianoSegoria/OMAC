@@ -223,8 +223,8 @@ class ContatosApi(ApiBase):
     # --- CPF e a janela "Emitir nota" -------------------------------------------------------
 
     def _notas_lidas(self) -> list:
-        """As notas da pasta (do cache), para sugerir o CPF. Sem pasta, nenhuma."""
-        v = self._servico_notas.ou_nada()
+        """As notas da pasta (do cache), para sugerir o CPF. Sem pasta ou com PDF que não abre, nenhuma."""
+        v = self._servico_notas.completa()
         return v.notas if v is not None else []
 
     def _sugestao_cpf(self, pessoa: dict, notas: list) -> dict | None:

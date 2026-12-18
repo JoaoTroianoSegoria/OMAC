@@ -121,10 +121,24 @@ class ServicoNotas:
             traceback.print_exc()
             return None
 
+    def completa(self) -> Varredura | None:
+        """Como `ou_nada`, mas None se algum PDF não abriu (tenta de novo antes). Para o que tira
+        conclusões das notas (o CPF de alguém, a nota de um atendimento, o próximo número): o PDF
+        que falta pode ser justamente o que muda a resposta (1.21.0)."""
+        v = self.ou_nada()
+        if v is None or not v.sem_acesso:
+            return v
+        try:
+            v = self.ler(avisar=False)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+            return None
+        return None if v.sem_acesso else v
+
     def proximo_numero(self) -> int | None:
         """O maior número de nota da pasta + 1 (as canceladas da subpasta contam, pelo nome do
-        arquivo). Pasta vazia ou sem pasta: None, porque não dá para saber."""
-        v = self.ou_nada()
+        arquivo). Pasta vazia, sem pasta ou com PDF que não abre: None, porque não dá para saber."""
+        v = self.completa()
         if v is None:
             return None
         numeros = [n.numero for n in v.notas]

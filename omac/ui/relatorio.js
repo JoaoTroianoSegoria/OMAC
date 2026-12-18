@@ -185,12 +185,13 @@ async function marcarNotasEnviadas(numeros, { daEscolha = false, proxima = false
   numeros.forEach((n) => notasEstado.enviadas.add(n));
   if (daEscolha) limparSelecao();
   if (notasEstado.dados) desenharNotas();
-  await carregarAEnviar();
+  // Sem a lista nova, não oferece a próxima: poderia ser esta mesma, que já foi.
+  const atualizou = await carregarAEnviar();
   if (registro === false) {  // na janela, o mesmo botão tenta de novo
     return erroDaJanela(op, `${numeros.length === 1 ? "A nota foi marcada" : "As notas foram marcadas"} como enviada${numeros.length === 1 ? "" : "s"}, mas não consegui guardar no histórico de mensagens.`);
   }
   const naJanela = janelaAtual(op);  // fechou ou abriu outra enquanto gravava: não mexe nela
-  if (naJanela && proxima && whats.notas.length) {
+  if (naJanela && proxima && atualizou && whats.notas.length) {
     return abrirEnvioDeNotas([whats.notas[0].numero], {
       umaPorVez: true,
       seFalhar: (erro) => {  // esta já foi: fecha, para não sobrar o "Já enviei" dela

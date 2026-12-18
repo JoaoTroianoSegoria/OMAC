@@ -437,3 +437,44 @@ def test_pdf_que_volta_a_abrir_nao_e_nota_nova(com_notas, monkeypatch):
         assert api.notas_do_mes(2026, 12)["notas"] == []
     r = api.notas_do_mes(2026, 12)
     assert len(r["notas"]) == 1 and r["novas"] == []
+
+
+# --- 7ª rodada do Codex ----------------------------------------------------------------------
+
+
+def test_leitura_incompleta_nao_tira_conclusoes(com_notas, monkeypatch):
+    api = com_notas
+    api.nota_pdf(901, "ANA EXEMPLO", CPF_A, "100")
+    bia = api.nota_pdf(902, "ANA EXEMPLO", CPF_B, "345")
+    ana = api.contatos_salvar({"nome": "Ana Exemplo"})["salvo"]["id"]
+    atendimento = {"nome": "Ana Exemplo", "data": "2026-12-02", "valor": "100", "pago_em": "2026-12-02"}
+    api.atendimentos_salvar(atendimento)
+
+    def retrato():
+        v = api._vista_cpf(ana)
+        ligadas = [i["nota_numero"] for i in api._organizar(api._atendimentos(), date(2026, 12, 18))["por_id"].values()]
+        return v["proximo_numero"], [p.get("sugestao") for p in v["pessoas"]], ligadas
+
+    assert retrato() == (903, [None], [901])
+    api.notas_do_mes(2026, 12)
+    bia.touch()
+    with monkeypatch.context() as m:
+        _falhar_assinatura(m, bia, None)
+        api.notas_do_mes(2026, 12)
+        assert "incompleta" in api.exportar(2026, 12, "csv")["erro"]
+        assert retrato() == (None, [None], [None])
+        assert api._lista_ficha(2026, 12, "")["nota_presa"] == bia.name  # a ficha diz qual é
+    assert retrato() == (903, [None], [901])  # abriu de novo: volta sozinho
+
+
+def test_cpf_nao_e_sugerido_com_homonimo_sem_acesso(com_notas, monkeypatch):
+    api = com_notas
+    api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    outra = api.nota_pdf(902, "ANA EXEMPLO", CPF_B)
+    assert cpf.sugestao("Ana Exemplo", api._notas_lidas()) is None
+    outra.touch()
+    with monkeypatch.context() as m:
+        _falhar_assinatura(m, outra, None)
+        api.notas_do_mes(2026, 12)
+        assert cpf.sugestao("Ana Exemplo", api._servico_notas.ultima().notas)  # sozinha, sugeriria a errada
+        assert cpf.sugestao("Ana Exemplo", api._notas_lidas()) is None
