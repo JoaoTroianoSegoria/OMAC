@@ -62,6 +62,7 @@ function atualizarRoda() {
 
 /* Gira já e só pede o mês quando a pessoa para: passar por cinco meses não lê os cinco. */
 function girarPara(indice, v, esperar = 160) {
+  roda.mola.amort = v ? 0.84 : 1; // só quica se a mão jogou
   roda.mola.para(indice, v);
   clearTimeout(roda.espera);
   roda.espera = setTimeout(() => {

@@ -18,7 +18,7 @@
   --escala: 1;
   --fonte: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif;
   --mola: linear(0, .36 12%, .82 28%, 1.06 48%, 1.02 66%, .995 82%, 1);
-  --mola-calma: linear(0, .3 12%, .78 28%, 1.02 50%, 1);
+  --mola-calma: linear(0, .19 10%, .475 20%, .69 30%, .83 40%, .91 50%, .95 60%, .985 76%, 1); /* sem quique: o que não veio de um empurrão da mão */
 
   --raio: 1.25rem;
   --raio-m: .85rem;
@@ -222,7 +222,7 @@ button { cursor: pointer; }
   transition: background-color .16s, scale .28s var(--mola);
 }
 .menu-item:not([aria-current]):hover { background: var(--passar); }
-.menu-item:active { scale: .96; }
+.menu-item:active { scale: .97; transition-duration: .08s; }
 .menu-item[aria-current="page"] { font-weight: 600; }
 .menu-item .rotulo { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 /* A gota: o fundo da tela aberta, que desliza de um item para o outro (visual.js põe as medidas). */
@@ -275,7 +275,7 @@ button { cursor: pointer; }
   transition: scale .28s var(--mola), background-color .15s, color .15s;
 }
 .btn:hover { background: color-mix(in srgb, var(--texto) 15%, transparent); }
-.btn:active, .btn-linha:active, .escolha:active { scale: .95; }
+.btn:active, .btn-linha:active, .escolha:active { scale: .96; transition-duration: .08s; } /* responde ao apertar; a volta é que tem mola */
 .btn:disabled { opacity: .45; cursor: not-allowed; scale: 1; }
 .topo-acoes .btn:not(.btn-primario) { background: transparent; font-weight: 500; padding-inline: .7rem; }
 .topo-acoes .btn:not(.btn-primario):hover, .topo-acoes .btn[aria-pressed="true"]:not(.olho) { background: var(--campo); }
@@ -327,7 +327,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); opacity: 1; }
   background: transparent center / 0 no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.6 4 4L18.2 8'/%3E%3C/svg%3E");
   transition: background-size .32s var(--mola), background-color .15s, scale .28s var(--mola);
 }
-.confere:active { scale: .88; }
+.confere:active { scale: .9; transition-duration: .08s; }
 .confere:checked, .modal input[type="checkbox"]:checked { background-color: #0d7d6c; background-size: 92%; box-shadow: none; }
 .confere:indeterminate { background-color: color-mix(in srgb, var(--texto-2) 45%, transparent); }
 
@@ -495,7 +495,7 @@ input[type="range"]:active::-webkit-slider-thumb { scale: 1.14; }
 
 /* ---------- Avisos e bolhas ---------- */
 .avisos-flutuantes { position: fixed; right: 1.6rem; bottom: 1.6rem; z-index: 10; display: flex; flex-direction: column; gap: .6rem; align-items: flex-end; max-width: min(32rem, calc(100vw - 3rem)); }
-.toast { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; padding: .6rem .65rem .6rem 1rem; border-radius: 1.5rem; animation: entrar .42s var(--mola); }
+.toast { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; padding: .6rem .65rem .6rem 1rem; border-radius: 1.5rem; animation: entrar .36s var(--mola-calma); }
 .toast .ic { color: var(--ok); }
 .toast .btn .ic { color: inherit; }
 .toast.erro > .ic { color: var(--erro); }
@@ -503,12 +503,15 @@ input[type="range"]:active::-webkit-slider-thumb { scale: 1.14; }
 .toast-acoes { display: flex; gap: .35rem; }
 @keyframes entrar { from { opacity: 0; transform: translateY(1.2rem) scale(.94); } }
 .bolha { position: fixed; inset: auto; margin: 0; padding: .6rem; border: 0; border-radius: 1.4rem; color: var(--texto); max-width: min(24rem, calc(100vw - 1.5rem)); }
-.bolha:popover-open { animation: bolha .32s var(--mola); }
-@keyframes bolha { from { opacity: 0; scale: .8; } }
+.bolha { opacity: 0; scale: .9; transition: opacity .13s, scale .13s ease-in, overlay .13s allow-discrete, display .13s allow-discrete; }
+.bolha:popover-open { opacity: 1; scale: 1; transition: opacity .12s, scale .3s var(--mola-calma), overlay .3s allow-discrete, display .3s allow-discrete; }
+@starting-style { .bolha:popover-open { opacity: 0; scale: .8; } }
+.bolha:not(:popover-open) { pointer-events: none; }
 .bolha p { padding: .5rem .6rem; font-size: .9rem; }
 
-.view-entrando { animation: aparecer .24s ease-out; }
-@keyframes aparecer { from { opacity: 0; translate: 0 .5rem; } }
+/* A tela vem do lado em que ela está no menu (--vem: 1 = mais embaixo, -1 = mais em cima). */
+.view-entrando { animation: aparecer .18s ease-out; }
+@keyframes aparecer { from { opacity: 0; translate: 0 calc(var(--vem, 1) * .6rem); } }
 
 /* ---------- Barra de rolagem da folha ---------- */
 .rolagem { position: absolute; right: .2rem; top: calc(var(--topo) + .5rem); bottom: .8rem; width: 1.1rem; z-index: 6; }
