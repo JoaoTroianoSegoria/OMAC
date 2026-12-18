@@ -14,6 +14,11 @@ modulos.textos = {
   aoMostrar: carregarComandos,
   carregar: carregarComandos,
   ligar() {
+    $("#lb-comandos").addEventListener("click", (e) => {
+      const cartao = e.target.closest(".lb-comando");
+      if (!cartao || e.target.closest("button") || !window.getSelection().isCollapsed) return;
+      cartao.querySelector('[data-acao="lb-copiar"]').click();
+    });
     $("#form-lb-comando").addEventListener("submit", salvarComando);
     $("#form-lb-categoria").addEventListener("submit", salvarCategoria);
   },
@@ -31,7 +36,12 @@ Object.assign(acoes, {
   "lb-comando-fechar": () => $("#lb-comando").close(),
   "lb-comando-apagar": apagarComando,
   "lb-comando-mover": (alvo) => moverComando(alvo.dataset.id, Number(alvo.dataset.passo)),
-  "lb-copiar": (alvo) => copiarComando(alvo.dataset.id),
+  "lb-copiar": (alvo) => copiarComando(alvo.dataset.id, alvo),
+  "lb-ver-tudo": (alvo) => {
+    const aberto = alvo.previousElementSibling.classList.toggle("aberto");
+    alvo.setAttribute("aria-expanded", String(aberto));
+    alvo.textContent = aberto ? "Ver menos" : "Ver tudo";
+  },
 });
 
 async function carregarComandos() {
@@ -48,7 +58,15 @@ function aplicarComandos(r) {
 const categoriaAtual = () => textos.categorias.find((c) => c.id === textos.categoria) || null;
 const comandoPorId = (id) => (categoriaAtual() ? categoriaAtual().comandos.find((c) => c.id === id) : null);
 
+// A largura da coluna e o tamanho da letra mudam quantas linhas cabem.
+const medirTextos = new ResizeObserver((entradas) => {
+  for (const { target } of entradas) {
+    if (!target.classList.contains("aberto")) target.nextElementSibling.hidden = target.scrollHeight <= target.clientHeight;
+  }
+});
+
 function desenharComandos() {
+  medirTextos.disconnect();
   const cat = categoriaAtual();
   $("#lb-categorias").replaceChildren(...textos.categorias.map((c) => {
     const b = Object.assign(document.createElement("button"), { type: "button", className: "escolha" });
@@ -86,14 +104,17 @@ function desenharComandos() {
     botaoIcone("lb-categoria-apagar", "i-lixeira", `Apagar a categoria “${cat.nome}”`, {}));
   $("#lb-comandos").replaceChildren(...cat.comandos.map((c, n) => {
     const li = Object.assign(document.createElement("li"), { className: "lb-comando vidro" });
-    const cab = Object.assign(document.createElement("div"), { className: "lb-comando-cab" });
-    cab.append(Object.assign(document.createElement("strong"), { textContent: c.nome }));
-    const botoes = Object.assign(document.createElement("div"), { className: "lb-livre-botoes" });
+    const corpo = texto("p", c.texto, "lb-comando-texto");
+    const ver = Object.assign(texto("button", "Ver tudo", "lb-ver-tudo"), { type: "button", hidden: true });
+    ver.dataset.acao = "lb-ver-tudo";
+    ver.setAttribute("aria-expanded", "false");
+    medirTextos.observe(corpo);
+    const botoes = texto("div", "", "lb-comando-ferramentas");
     const cima = botaoIcone("lb-comando-mover", "i-cima", `Subir “${c.nome}”`, { id: c.id, passo: -1 });
     cima.disabled = n === 0;
     const baixo = botaoIcone("lb-comando-mover", "i-seta", `Descer “${c.nome}”`, { id: c.id, passo: 1 });
     baixo.disabled = n === cat.comandos.length - 1;
-    const copiar = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-primario btn-peq" });
+    const copiar = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-peq" });
     copiar.dataset.acao = "lb-copiar";
     copiar.dataset.id = c.id;
     copiar.innerHTML = '<svg class="ic"><use href="#i-copiar"/></svg><span>Copiar</span>';
@@ -101,17 +122,28 @@ function desenharComandos() {
     botoes.append(cima, baixo, botaoIcone("lb-comando-editar", "i-lapis", `Alterar “${c.nome}”`, { id: c.id }));
     const rodapeDele = Object.assign(document.createElement("div"), { className: "lb-comando-rodape" });
     rodapeDele.append(botoes, copiar);
-    li.append(cab, Object.assign(document.createElement("p"), { className: "lb-comando-texto", textContent: c.texto }), rodapeDele);
+    li.append(texto("strong", c.nome), corpo, ver, rodapeDele);
     return li;
   }));
 }
 
 
-async function copiarComando(id) {
+async function copiarComando(id, botao) {
   const c = comandoPorId(id);
   if (!c) return;
-  if (await copiarTexto(c.texto)) mostrarToast(`Copiado: ${c.nome}`);
-  else mostrarToast("Não consegui copiar. Selecione o texto e use Ctrl + C.", { erro: true });
+  if (!await copiarTexto(c.texto)) return mostrarToast("Não consegui copiar. Selecione o texto e use Ctrl + C.", { erro: true });
+  if (!botao?.isConnected) return;
+  $("#lb-copia-aviso").textContent = `Copiado: ${c.nome}`;
+  const cartao = botao.closest(".lb-comando");
+  const mostrar = (copiado) => {
+    cartao.classList.toggle("copiado", copiado);
+    botao.querySelector("use").setAttribute("href", copiado ? "#i-ok" : "#i-copiar");
+    botao.querySelector("span").textContent = copiado ? "Copiado" : "Copiar";
+    botao.setAttribute("aria-label", `${copiado ? "Copiado" : "Copiar"} “${c.nome}”`);
+  };
+  clearTimeout(botao.voltar);
+  mostrar(true);
+  botao.voltar = setTimeout(() => mostrar(false), 1500);
 }
 
 function abrirComando(c) {

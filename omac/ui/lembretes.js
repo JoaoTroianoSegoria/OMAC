@@ -27,6 +27,15 @@ modulos.lembretes = {
   ligar() {
     $("#form-conta").addEventListener("submit", salvarConta);
     $("#form-livre").addEventListener("submit", salvarLivre);
+    for (const evento of ["focus", "input", "click"]) {
+      $("#livre-titulo").addEventListener(evento, () => detalhesDoLivre(true));
+    }
+    $("#form-livre").addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || $("#lb-detalhes").hidden) return;
+      e.preventDefault();
+      $("#livre-titulo").focus();
+      detalhesDoLivre(false);
+    });
     $("#form-destinatario").addEventListener("submit", (e) => { e.preventDefault(); definirDestinatario(); });
     $("#cfg-destinatario").addEventListener("change", definirDestinatario);
     $("#conta-dia").replaceChildren(...diasDoMes().map((d) => new Option(`Dia ${d}`, String(d))));
@@ -41,7 +50,10 @@ modulos.lembretes = {
       if (hoje === whats.diaVisto) return;
       whats.diaVisto = hoje;
       verLembretesDoDia();
-      if (estado.view === "lembretes") carregarLivres();
+      if (estado.view === "lembretes") {
+        carregarLivres();
+        carregarContas();
+      }
     }, 5 * 60000);
   },
   aoIniciar() {
@@ -62,6 +74,10 @@ Object.assign(acoes, {
   "whats-conta-apagar": (alvo) => apagarConta(whats.contas[Number(alvo.dataset.indice)]),
   "whats-conta-paga": marcarContaPaga,
   "whats-lembrete-paga": marcarPagaNoLembrete,
+  "lb-nova-conta": () => {
+    mostrarFormularioConta(true);
+    $("#conta-nome").focus();
+  },
   "whats-conta-cancelar": limparFormularioConta,
   "whats-ver-lembretes": () => verLembretesDoDia(true),
   "lb-lembrar": (alvo) => abrirEnvioDeContas(whats.contas[Number(alvo.dataset.indice)].nome),
@@ -99,19 +115,67 @@ async function carregarWhats() {
 
 /* ---------- Notas a enviar ---------- */
 
+let pedidoDeNotas = 0;
+let ultimaListaDeNotas = 0;
+
 /* Devolve false se não conseguiu (a lista continua a de antes). */
 async function carregarAEnviar() {
+  const pedido = ++pedidoDeNotas;
   const r = await api().notas_a_enviar();
+  if (pedido !== pedidoDeNotas) return false;
   if (r.erro) {
     mostrarToast(r.erro, { erro: true });
     return false;
   }
-  whats.notas = r.notas ?? [];
-  desenharSeMudou("lb-enviar", r, () => desenharAEnviar(r));
+  const notas = r.notas ?? [];
+  ultimaListaDeNotas = pedido;
+  const presentes = new Set(notas.map((n) => n.numero));
+  const animar = !semAnimacao() && $("#whats-corpo").offsetWidth > 0;
+  const saidas = [];
+  // Dois envios rápidos podem aparecer na mesma leitura. Cada linha sai uma vez, pelo número.
+  for (const linha of $$("#whats-corpo .lb-nota")) {
+    if (!animar || presentes.has(Number(linha.dataset.numero))) {
+      linha.saida?.cancel();
+      linha.saida = null;
+      linha.inert = false;
+      continue;
+    }
+    linha.inert = true;
+    linha.saida ??= linha.animate([
+      { transform: "translateX(0)", opacity: 1 },
+      { transform: "translateX(35%)", opacity: 0 },
+    ], { duration: 220, easing: "ease-in", fill: "forwards" });
+    saidas.push(linha.saida.finished);
+  }
+  if (saidas.length) {
+    await Promise.allSettled(saidas);
+    if (pedido !== ultimaListaDeNotas) return false;
+  }
+  whats.notas = notas;
+  desenharSeMudou("lb-enviar", r, () => desenharAEnviar(r, saidas.length > 0));
   return true;
 }
 
-function desenharAEnviar(r) {
+function linhaDaNotaAEnviar(n) {
+  const linha = texto("li", "", "lb-nota");
+  linha.dataset.numero = n.numero;
+  linha.dataset.chave = n.numero;
+  const dados = texto("div", "", "lb-dados");
+  const dia = dataBR(n.competencia).slice(0, 5);
+  dados.append(texto("strong", n.responsavel),
+    texto("span", `nota ${n.numero} · dia ${dia}${n.dependente ? " · de " + n.dependente : ""}`, "dica"));
+  const enviar = Object.assign(texto("button", "Enviar", "btn btn-peq"), { type: "button" });
+  enviar.dataset.acao = "whats-enviar";
+  enviar.dataset.numero = n.numero;
+  enviar.setAttribute("aria-label", `Enviar a nota ${n.numero}`);
+  linha.append(dados, dinheiro(n.valor_centavos), enviar,
+    botaoIcone("whats-ja-enviada", "i-ok", `Marcar a nota ${n.numero} como já enviada`, { numero: n.numero }));
+  return linha;
+}
+
+function desenharAEnviar(r, subir = false) {
+  const linhas = () => $$("#whats-corpo [data-chave]");
+  const antes = new Map(subir ? linhas().map((el) => [el.dataset.chave, el.getBoundingClientRect().top]) : []);
   const vazio = whats.notas.length === 0;
   $("#whats-qtd").textContent = vazio ? "" : `(${whats.notas.length})`;
   $("#whats-tabela").hidden = vazio;
@@ -127,36 +191,32 @@ function desenharAEnviar(r) {
     ? `Aqui entram as notas emitidas desde ${dataBR(r.inicio)}. Para enviar uma mais antiga, use o botão na tela de Notas fiscais.`
     : "";
 
-  $("#whats-corpo").replaceChildren(...whats.notas.map((n) => {
-    const tr = document.createElement("tr");
-    const tdNum = Object.assign(document.createElement("td"), { className: "c-num", textContent: n.numero });
-
-    const tdNome = document.createElement("td");
-    const caixa = Object.assign(document.createElement("div"), { className: "paciente" });
-    caixa.append(Object.assign(document.createElement("span"), { textContent: n.responsavel }));
-    if (n.dependente) {
-      caixa.append(Object.assign(document.createElement("span"), {
-        className: "etiqueta", textContent: `dependente: ${n.dependente}`,
-      }));
-    }
-    tdNome.append(caixa);
-
-    const tdValor = celula(dinheiro(n.valor_centavos), "c-valor");
-    const tdData = Object.assign(document.createElement("td"), { className: "c-data", textContent: dataBR(n.competencia) });
-
-    const tdAcoes = document.createElement("td");
-    tdAcoes.className = "c-acoes-envio";
-    const caixaAcoes = Object.assign(document.createElement("div"), { className: "envio-acoes" });
-    const enviar = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-peq", textContent: "Enviar" });
-    enviar.dataset.acao = "whats-enviar";
-    enviar.dataset.numero = n.numero;
-    enviar.setAttribute("aria-label", `Enviar a nota ${n.numero}`);
-    caixaAcoes.append(enviar, botaoIcone("whats-ja-enviada", "i-ok", `Marcar a nota ${n.numero} como já enviada`, { numero: n.numero }));
-    tdAcoes.append(caixaAcoes);
-
-    tr.append(tdNum, tdNome, tdValor, tdData, tdAcoes);
-    return tr;
+  const foco = document.activeElement.closest("#whats-corpo button")?.dataset;
+  const meses = new Map();
+  for (const n of whats.notas) {
+    const mes = n.competencia.slice(0, 7);
+    if (!meses.has(mes)) meses.set(mes, []);
+    meses.get(mes).push(n);
+  }
+  $("#whats-corpo").replaceChildren(...[...meses.keys()].sort().map((mes) => {
+    const notas = meses.get(mes);
+    const [ano, m] = mes.split("-");
+    const grupo = document.createElement("section");
+    const h = texto("h2", `${MESES[m - 1]} de ${ano}`);
+    h.dataset.chave = mes;
+    h.append(texto("span", plural(notas.length, "nota", "notas"), "dica"));
+    const lista = document.createElement("ul");
+    lista.append(...notas.map(linhaDaNotaAEnviar));
+    grupo.append(h, lista);
+    return grupo;
   }));
+  if (foco) $(`#whats-corpo [data-acao="${foco.acao}"][data-numero="${foco.numero}"]`)?.focus({ preventScroll: true });
+  if (!subir || semAnimacao()) return;
+  for (const el of linhas()) {
+    const y = antes.get(el.dataset.chave) - el.getBoundingClientRect().top;
+    if (y > 0) el.animate([{ transform: `translateY(${y}px)` }, { transform: "none" }],
+      { duration: 150, easing: "ease-out" });
+  }
 }
 
 /* ---------- Enviar uma nota ----------
@@ -184,70 +244,138 @@ async function marcarSemEnviar(numero) {
 
 /* ---------- Contas ---------- */
 
+let pedidoDeContas = 0;
 async function carregarContas() {
+  const pedido = ++pedidoDeContas;
   const r = await api().lembretes_contas();
+  if (pedido !== pedidoDeContas) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   desenharContas(r);
 }
 
-const SITUACAO_DA_CONTA = { paga: "Paga", nao_paga: "Não paga", em_aberto: "Em aberto", "": "—" };
+function situacaoDaConta(c) {
+  if (c.este_mes === "paga") return ["Paga", "pago", "cor-pago", "✓"];
+  return c.venceu ? ["Vencida", "nao_pago", "cor-nao", "!"] : ["Em aberto", "aguardando", "cor-receber", "·"];
+}
+
+function vencimentoDaConta(c, hoje) {
+  const dias = Math.round((Date.parse(c.vencimento) - Date.parse(hoje)) / 86400000);
+  const dia = Number(c.vencimento.slice(-2));
+  if (c.este_mes === "paga") return `vencimento dia ${dia}`;
+  if (dias < 0) return `venceu há ${plural(-dias, "dia", "dias")}`;
+  if (!dias) return "vence hoje";
+  return `vence dia ${dia}, daqui a ${plural(dias, "dia", "dias")}`;
+}
+
+function reguaDasContas(mes, contas, hoje) {
+  const [ano, numero] = mes.split("-").map(Number);
+  const dias = diasDoMes(new Date(ano, numero, 0).getDate());
+  $("#lb-regua").replaceChildren(...dias.map((d) => {
+    const data = `${mes}-${String(d).padStart(2, "0")}`;
+    const dia = texto("div", "", "rg-dia");
+    dia.setAttribute("role", "listitem");
+    if (data === hoje) {
+      dia.classList.add("rg-hoje");
+      dia.setAttribute("aria-current", "date");
+    }
+    const coluna = texto("div", "", "rg-coluna");
+    for (const c of contas.filter((x) => x.vencimento === data)) {
+      const [estado, , cor, sinal] = situacaoDaConta(c);
+      const ponto = texto("span", sinal, `lb-ponto ${cor}`);
+      ponto.tabIndex = 0;
+      ponto.setAttribute("role", "img");
+      ponto.setAttribute("aria-label", `${c.nome}, dia ${d}, ${estado.toLowerCase()}`);
+      coluna.append(ponto);
+    }
+    dia.append(coluna, texto("small", d));
+    return dia;
+  }));
+}
+
+function linhaDaConta(c, i, passado, hoje) {
+  const linha = texto("li", "", "lb-conta");
+  const dados = texto("div", "", "lb-dados");
+  dados.append(texto("strong", c.nome), texto("span", vencimentoDaConta(c, hoje), "dica"));
+  if (c.mes_passado === "nao_paga") {
+    const anterior = texto("button", `${passado.toLowerCase()} sem marcar`, "lb-passado");
+    anterior.type = "button";
+    anterior.dataset.acao = "whats-conta-paga";
+    anterior.dataset.indice = i;
+    anterior.dataset.mes = new Date(Date.parse(`${whats.mesContas}-01`) - 86400000).toISOString().slice(0, 7);
+    anterior.setAttribute("aria-label", `${anterior.textContent}. Marcar ${c.nome} como paga em ${passado}`);
+    dados.append(anterior);
+  }
+  const [estado, classe] = situacaoDaConta(c);
+  const rotulo = texto("label", "", `sit sit-${classe}`);
+  const caixa = Object.assign(document.createElement("input"), {
+    type: "checkbox", className: "sit-caixa", checked: c.este_mes === "paga",
+  });
+  caixa.dataset.acao = "whats-conta-paga";
+  caixa.dataset.indice = i;
+  caixa.setAttribute("aria-label", `${c.nome} paga neste mês`);
+  if (caixa.checked) rotulo.innerHTML = '<svg class="ic"><use href="#i-ok"/></svg>';
+  rotulo.prepend(caixa);
+  rotulo.append(estado);
+  const botoes = texto("div", "", "lb-livre-botoes");
+  if (c.em_aberto) botoes.append(botaoIcone("lb-lembrar", "i-whats", `Enviar lembrete de ${c.nome}`, { indice: i }));
+  botoes.append(botaoIcone("whats-conta-editar", "i-lapis", `Alterar ${c.nome}`, { indice: i }),
+    botaoIcone("whats-conta-apagar", "i-lixeira", `Apagar ${c.nome}`, { indice: i }));
+  linha.append(dados, rotulo, botoes);
+  return linha;
+}
 
 function desenharContas(r) {
-  const contas = r.contas;
+  pedidoDeContas++;
+  const hoje = hojeISO();
+  const contas = [...r.contas].sort((a, b) =>
+    Number(a.este_mes === "paga") - Number(b.este_mes === "paga") || a.vencimento.localeCompare(b.vencimento));
   whats.contas = contas;
   whats.mesContas = r.mes;
-  $("#contas-tabela").hidden = contas.length === 0;
+  $("#contas-tabela").hidden = $("#lb-mes").hidden = contas.length === 0;
   $("#contas-th-mes").textContent = r.nome_mes;
-  $("#contas-th-passado").textContent = r.nome_mes_passado;
+  $("#contas-th-passado").textContent = contas.some((c) => c.mes_passado === "nao_paga") ? r.nome_mes_passado : "";
+  reguaDasContas(r.mes, contas, hoje);
+  if (!contas.length) mostrarFormularioConta(true);
+  else if (!$("#form-conta").hidden) $("#form-conta-cancelar").hidden = false;
   const abertas = contas.filter((c) => c.em_aberto).length;
   $("#lb-qtd-contas").textContent = abertas ? `(${abertas})` : "";
   $("#lb-barra-contas").hidden = abertas === 0;
   $("#lb-barra-texto").textContent = `${plural(abertas, "conta tem", "contas têm")} pagamento em aberto${r.destinatario ? `. O lembrete vai para ${r.destinatario}.` : "."}`;
   desenharDicaDoDestinatario();
-  $("#contas-corpo").replaceChildren(...contas.map((c, i) => {
-    const tr = document.createElement("tr");
-    const tdNome = Object.assign(document.createElement("td"), { textContent: c.nome });
-    const tdDia = Object.assign(document.createElement("td"), { className: "c-data", textContent: `Dia ${c.dia}` });
-
-    // Este mês: a caixa marca como paga; sem marcar e já vencida, ganha a etiqueta.
-    const tdMes = document.createElement("td");
-    tdMes.className = "c-paga";
-    const rotulo = Object.assign(document.createElement("label"), { className: "paga-caixa" });
-    const caixa = Object.assign(document.createElement("input"), { type: "checkbox", className: "confere", checked: c.este_mes === "paga" });
-    caixa.dataset.acao = "whats-conta-paga";
-    caixa.dataset.indice = i;
-    rotulo.append(caixa, Object.assign(document.createElement("span"), { textContent: "Paga" }));
-    tdMes.append(rotulo);
-    if (c.este_mes !== "paga" && c.venceu) {
-      tdMes.append(Object.assign(document.createElement("span"), {
-        className: "etiqueta etiqueta-aviso", textContent: `venceu ${dataBR(c.vencimento).slice(0, 5)}`,
-      }));
-    }
-
-    const tdPassado = Object.assign(document.createElement("td"), { className: "c-paga" });
-    tdPassado.append(Object.assign(document.createElement("span"), {
-      className: c.mes_passado === "nao_paga" ? "etiqueta etiqueta-erro" : (c.mes_passado ? "" : "ag-sem-dado"),
-      textContent: SITUACAO_DA_CONTA[c.mes_passado],
-    }));
-
-    const tdAcoes = document.createElement("td");
-    tdAcoes.className = "c-acoes-alta";
-    if (c.em_aberto) tdAcoes.append(botaoIcone("lb-lembrar", "i-whats", `Enviar lembrete de ${c.nome}`, { indice: i }));
-    tdAcoes.append(botaoIcone("whats-conta-editar", "i-lapis", `Alterar ${c.nome}`, { indice: i }),
-      botaoIcone("whats-conta-apagar", "i-lixeira", `Apagar ${c.nome}`, { indice: i }));
-    tr.append(tdNome, tdDia, tdMes, tdPassado, tdAcoes);
-    return tr;
-  }));
+  $("#contas-corpo").replaceChildren(...contas.map((c, i) => linhaDaConta(c, i, r.nome_mes_passado, hoje)));
 }
 
 async function marcarContaPaga(caixa) {
+  const pedido = ++pedidoDeContas;
   const conta = whats.contas[Number(caixa.dataset.indice)];
-  const r = await api().lembretes_marcar_paga(conta.nome, whats.mesContas, caixa.checked);
+  const anterior = caixa.dataset.mes;
+  const mes = anterior || whats.mesContas;
+  const r = await api().lembretes_marcar_paga(conta.nome, mes, anterior ? true : caixa.checked);
   if (r.erro) {
-    caixa.checked = !caixa.checked;
+    if (!anterior) caixa.checked = !caixa.checked;
     return mostrarToast(r.erro, { erro: true });
   }
-  desenharContas(r);
+  const focada = document.activeElement === caixa;
+  if (pedido === pedidoDeContas) desenharContas(r);
+  else await carregarContas();
+  if (focada) {
+    const i = whats.contas.findIndex((c) => c.nome === conta.nome);
+    $(`#contas-corpo input[data-indice="${i}"]`)?.focus({ preventScroll: true });
+  }
+  if (anterior) mostrarToast(`${conta.nome} marcada como paga em ${r.nome_mes_passado.toLowerCase()}.`, {
+    acoes: [["Desfazer", async () => {
+      const volta = await api().lembretes_marcar_paga(conta.nome, mes, false);
+      if (volta.erro) return mostrarToast(volta.erro, { erro: true });
+      desenharContas(volta);
+    }]],
+  });
+}
+
+function mostrarFormularioConta(aberto) {
+  $("#form-conta").hidden = !aberto;
+  $("#lb-nova-conta").hidden = aberto;
+  $("#lb-nova-conta").setAttribute("aria-expanded", String(aberto));
+  $("#form-conta-cancelar").hidden = !whats.contas.length;
 }
 
 function limparFormularioConta() {
@@ -256,7 +384,7 @@ function limparFormularioConta() {
   $("#conta-dia").value = "1";
   $("#form-conta-titulo").textContent = "Nova conta";
   $("#form-conta-salvar").textContent = "Adicionar conta";
-  $("#form-conta-cancelar").hidden = true;
+  mostrarFormularioConta(false);
 }
 
 function editarConta(conta) {
@@ -265,7 +393,7 @@ function editarConta(conta) {
   $("#conta-dia").value = String(conta.dia);
   $("#form-conta-titulo").textContent = "Alterar conta";
   $("#form-conta-salvar").textContent = "Salvar alteração";
-  $("#form-conta-cancelar").hidden = false;
+  mostrarFormularioConta(true);
   $("#conteudo").scrollTop = 0;
   $("#conta-nome").focus();
 }
@@ -378,37 +506,45 @@ function botaoEnviarLivre(l) {
 }
 
 function itemDoLembreteAoAbrir(l) {
-  const li = Object.assign(document.createElement("li"), { className: "lb-livre vidro" });
-  const corpo = Object.assign(document.createElement("div"), { className: "lb-livre-corpo" });
-  corpo.append(texto("strong", l.titulo));
-  if (l.observacao) corpo.append(texto("p", l.observacao, "lb-livre-obs"));
-  if (l.quando) corpo.append(texto("small", l.quando, "dica"));
-  const botoes = Object.assign(document.createElement("div"), { className: "lb-livre-botoes" });
-  const feito = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-peq btn-feito" });
-  feito.dataset.acao = "lb-pop-feito";
-  feito.dataset.id = l.id;
-  feito.setAttribute("aria-pressed", "false");
-  feito.setAttribute("aria-label", `“${l.titulo}”: feito`);
-  feito.innerHTML = '<svg class="ic"><use href="#i-ok"/></svg><span>Feito</span>';
-  botoes.append(feito, botaoEnviarLivre(l));
-  li.append(corpo, botoes);
+  const li = Object.assign(document.createElement("li"), { className: "lb-livre" });
+  li.append(circuloDoLivre(l, "lb-pop-feito"), corpoDoLivre(l, false, l.quando),
+    texto("div", botaoEnviarLivre(l), "lb-livre-botoes"));
   return li;
 }
 
-/* O Feito verde (1.18.0): o botão cheio e o bloco com fundo e borda verdes. Com animação, espera
- * um instante antes de a lista mudar; sem animação (otimizado ou reduzir), muda logo. */
+function circuloDoLivre(l, acao) {
+  const circulo = texto("label", "", "lb-circulo");
+  const ok = Object.assign(document.createElement("input"), { type: "checkbox" });
+  ok.dataset.acao = acao;
+  ok.dataset.id = l.id;
+  ok.setAttribute("aria-label", `“${l.titulo}”: feito`);
+  circulo.append(ok, texto("span", "", "lb-visto"));
+  return circulo;
+}
+
+function corpoDoLivre(l, feito, quando) {
+  const corpo = texto("div", "", "lb-livre-corpo");
+  corpo.append(texto("strong", l.titulo));
+  if (l.observacao) corpo.append(texto("p", l.observacao, "lb-livre-obs"));
+  if (feito) corpo.append(texto("small", `feito em ${dataBR(l.feito_em)}`, "dica"));
+  else if (quando) corpo.append(texto("small", quando, "dica"));
+  return corpo;
+}
+
 function mostrarFeito(botao) {
-  botao.setAttribute("aria-pressed", "true");
+  if (botao.type !== "checkbox") botao.setAttribute("aria-pressed", "true");
   botao.closest("li")?.classList.add("lb-feito");
-  return new Promise((pronto) => setTimeout(pronto, semAnimacao() ? 0 : 900));
+  if (!semAnimacao()) return new Promise((pronto) => setTimeout(pronto, 400));
 }
 
 /* Feito na janela: some até a próxima vez. Clicar de novo desfaz. */
 async function marcarLivreNoLembrete(botao) {
-  const feito = botao.getAttribute("aria-pressed") !== "true";
+  const feito = botao.checked;
   const r = await api().lembretes_marcar_feito(botao.dataset.id, feito);
-  if (r.erro) return mostrarToast(r.erro, { erro: true });
-  botao.setAttribute("aria-pressed", String(feito));
+  if (r.erro) {
+    botao.checked = !feito;
+    return mostrarToast(r.erro, { erro: true });
+  }
   botao.closest("li").classList.toggle("lb-feito", feito);
   aplicarLivres(r);
   atualizarInicioSeAberto();
@@ -594,11 +730,15 @@ function abrirEnvioDeLembrete(r, titulo, itens, para, tipo) {
 
 /* ---------- Lembretes livres ---------- */
 
+let pedidoDeLivres = 0;
 async function carregarLivres() {
-  aplicarLivres(await api().lembretes_livres());
+  const pedido = ++pedidoDeLivres;
+  const r = await api().lembretes_livres();
+  if (pedido === pedidoDeLivres) aplicarLivres(r);
 }
 
 function aplicarLivres(r) {
+  pedidoDeLivres++;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   whats.livres = { em_aberto: r.em_aberto, programados: r.programados || [], feitos: r.feitos,
     padrao: r.padrao || "", nomes: r.nomes || [] };
@@ -617,7 +757,7 @@ function mostrarDicaDoDestinatario() {
 /* "toda segunda · próximo: 24/11 · para Fulana" */
 function quandoDoLivre(l, programado) {
   const partes = [];
-  if (l.quando) partes.push(l.quando);
+  if (l.quando) partes.push(l.quando.replace(/^todo dia (\d+) do mês/, "todo mês, dia $1"));
   if (programado && l.proxima && l.repetir !== "data") partes.push(`próximo: ${dataBR(l.proxima).slice(0, 5)}`);
   if (l.destinatario_nome) partes.push(`para ${l.destinatario_nome}`);
   else if (l.destinatario_apagado) partes.push("para um contato apagado: altere para escolher");
@@ -625,13 +765,8 @@ function quandoDoLivre(l, programado) {
 }
 
 function itemDeLivre(l, feito, programado = false) {
-  const li = Object.assign(document.createElement("li"), { className: `lb-livre vidro${feito ? " lb-feito" : ""}` });
-  const corpo = Object.assign(document.createElement("div"), { className: "lb-livre-corpo" });
-  corpo.append(Object.assign(document.createElement("strong"), { textContent: l.titulo }));
-  if (l.observacao) corpo.append(Object.assign(document.createElement("p"), { className: "lb-livre-obs", textContent: l.observacao }));
-  const quando = quandoDoLivre(l, programado);
-  if (quando && !feito) corpo.append(texto("small", quando, "dica lb-livre-quando"));
-  if (feito) corpo.append(Object.assign(document.createElement("small"), { className: "dica", textContent: `feito em ${dataBR(l.feito_em)}` }));
+  const li = Object.assign(document.createElement("li"), { className: `lb-livre${feito ? " lb-feito" : ""}` });
+  const corpo = corpoDoLivre(l, feito, quandoDoLivre(l, programado));
   const botoes = Object.assign(document.createElement("div"), { className: "lb-livre-botoes" });
   if (feito) {
     const volta = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-peq" });
@@ -641,14 +776,7 @@ function itemDeLivre(l, feito, programado = false) {
     volta.setAttribute("aria-label", `Voltar “${l.titulo}” para em aberto`);
     botoes.append(volta);
   } else {
-    if (!programado) {
-      const ok = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-peq btn-feito" });
-      ok.dataset.acao = "lb-livre-feito";
-      ok.dataset.id = l.id;
-      ok.innerHTML = '<svg class="ic"><use href="#i-ok"/></svg><span>Feito</span>';
-      ok.setAttribute("aria-label", `“${l.titulo}”: feito`);
-      botoes.append(ok);
-    }
+    if (!programado) li.append(circuloDoLivre(l, "lb-livre-feito"));
     botoes.append(botaoEnviarLivre(l),
       botaoIcone("lb-livre-editar", "i-lapis", `Alterar “${l.titulo}”`, { id: l.id }));
   }
@@ -697,7 +825,23 @@ function escolherTermina(termina) {
   $("#livre-repetir-dica").hidden = !dica;
 }
 
+function detalhesDoLivre(abrir) {
+  const painel = $("#lb-detalhes");
+  if (abrir === (!painel.hidden && !painel.inert)) return;
+  painel.inert = !abrir;
+  painel.getAnimations().forEach((a) => a.cancel());
+  if (semAnimacao()) {
+    painel.hidden = !abrir;
+    return;
+  }
+  painel.hidden = false;
+  const movimento = painel.animate([{ clipPath: "inset(0 0 100%)" }, { clipPath: "inset(-.4rem)" }],
+    { duration: 150, direction: abrir ? "normal" : "reverse", easing: "ease-out" });
+  movimento.onfinish = () => { if (painel.inert) painel.hidden = true; };
+}
+
 function limparFormularioLivre() {
+  detalhesDoLivre(false);
   whats.livreEditando = null;
   $("#livre-titulo").value = "";
   $("#livre-obs").value = "";
@@ -735,6 +879,7 @@ function editarLivre(id) {
   $("#form-livre-salvar").textContent = "Salvar alteração";
   $("#form-livre-cancelar").hidden = false;
   $("#conteudo").scrollTop = 0;
+  detalhesDoLivre(true);
   $("#livre-titulo").focus();
 }
 
@@ -760,14 +905,23 @@ async function salvarLivre(e) {
 }
 
 async function marcarLivre(id, feito, botao = null) {
+  const pedido = ++pedidoDeLivres;
+  if (botao) botao.disabled = true;
+  const espera = botao && mostrarFeito(botao);
   const r = await api().lembretes_marcar_feito(id, feito);
-  if (r.erro) return mostrarToast(r.erro, { erro: true });
-  // 1.18.0: o bloco fica verde um instante antes de ir para Feitos/Próximos, para dar para ver o que aconteceu.
-  if (feito && botao) await mostrarFeito(botao);
-  aplicarLivres(r);
+  if (r.erro) {
+    if (botao) {
+      botao.disabled = botao.checked = false;
+      botao.closest("li").classList.remove("lb-feito");
+    }
+    return mostrarToast(r.erro, { erro: true });
+  }
+  if (espera) await espera;
+  if (pedido === pedidoDeLivres) aplicarLivres(r);
+  else await carregarLivres();
   if (feito) {
     mostrarToast("Lembrete feito.", {
-      acoes: [["Desfazer", async () => aplicarLivres(await api().lembretes_marcar_feito(id, false))]],
+      acoes: [["Desfazer", () => marcarLivre(id, false)]],
     });
   }
 }

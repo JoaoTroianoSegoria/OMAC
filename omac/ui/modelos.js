@@ -27,7 +27,7 @@ Object.assign(acoes, {
   "md-escolher-arquivo": escolherArquivoDoModelo,
   "md-fechar": () => $("#md-modelo").close(),
   "md-apagar": apagarModelo,
-  "md-imprimir": (alvo) => imprimirModelo(alvo.dataset.id),
+  "md-imprimir": (alvo) => imprimirModelo(alvo.dataset.id, alvo.closest(".md-cartao")),
   "md-abrir": (alvo) => abrirCopiaDoModelo(alvo.dataset.id),
   "md-baixar": (alvo) => baixarModelo(alvo.dataset.id),
 });
@@ -50,6 +50,10 @@ function desenharModelos() {
   $("#md-barra").hidden = todos.length < 6 && !pesquisa.ativa();
   $("#md-dica").hidden = todos.length === 0;
   $("#md-lista").replaceChildren(...lista.map(cartaoDeModelo));
+  if (lista.length) {
+    const adicionar = botaoDeModelo("md-novo", "", "i-mais", "Adicionar modelo", "md-adicionar");
+    $("#md-lista").append(texto("li", adicionar, "md-cartao"));
+  }
   $("#md-vazio").hidden = lista.length > 0;
   $("#md-vazio-acoes").hidden = todos.length > 0;
   if (!todos.length) {
@@ -72,29 +76,38 @@ function botaoDeModelo(acao, id, icone, rotulo, classe = "btn btn-peq") {
 }
 
 function cartaoDeModelo(m) {
-  const li = Object.assign(document.createElement("li"), { className: "md-cartao vidro" });
-  const topo = Object.assign(document.createElement("div"), { className: "md-topo" });
-  const tipo = texto("span", m.extensao.toUpperCase(), `md-tipo md-tipo-${m.tipo === "PDF" ? "pdf" : m.tipo === "Word" ? "word" : m.tipo === "Imagem" ? "imagem" : "outro"}`);
+  const li = texto("li", "", "md-cartao");
+  const abrir = Object.assign(texto("button", "", "md-folha"), { type: "button" });
+  abrir.dataset.acao = "md-abrir";
+  abrir.dataset.id = m.id;
+  abrir.setAttribute("aria-label", `Abrir uma cópia de ${m.titulo} (${m.extensao.toUpperCase()})`);
+  abrir.title = "Abrir uma cópia";
+  const papel = texto("span", "", "md-papel");
+  papel.setAttribute("aria-hidden", "true");
+  // A mesma folha mantém o desenho quando a pesquisa muda a ordem.
+  const desenho = [...m.id].reduce((n, letra) => n + letra.charCodeAt(0), 0);
+  for (let i = 0; i < 10; i++) {
+    const linha = document.createElement("i");
+    linha.style.width = `${i % 4 === 0 ? 35 + desenho % 24 : 72 + (desenho * (i + 1)) % 29}%`;
+    papel.append(linha);
+  }
+  const tipo = texto("span", m.extensao.toUpperCase(), "md-tipo");
+  if (m.tipo === "PDF") tipo.classList.add("md-pdf");
   tipo.title = m.tipo;
-  const titulo = texto("h2", m.titulo, "md-titulo");
-  topo.append(tipo, titulo, botaoIcone("md-editar", "i-lapis", `Alterar o modelo ${m.titulo}`, { id: m.id }));
-  li.append(topo);
+  papel.append(tipo);
+  abrir.append(papel);
+  li.append(abrir, texto("h2", m.titulo, "md-titulo"));
   if (m.existe) {
-    li.append(texto("p", m.nome_original ? `Arquivo: ${m.nome_original}` : "", "md-original"));
+    if (m.nome_original) li.append(Object.assign(texto("p", m.nome_original, "md-original"), { title: m.nome_original }));
   } else {
     li.append(texto("p", "O arquivo sumiu da pasta do OMAC. Clique no lápis e troque o arquivo.", "md-sumiu"));
   }
   const acoesDoCartao = Object.assign(document.createElement("div"), { className: "md-acoes" });
-  const imprimir = botaoDeModelo("md-imprimir", m.id, "i-impressora", "Imprimir", "btn btn-primario btn-peq");
+  const imprimir = botaoDeModelo("md-imprimir", m.id, "i-impressora", "Imprimir");
   imprimir.setAttribute("aria-label", `Imprimir ${m.titulo}`);
-  const abrir = botaoDeModelo("md-abrir", m.id, "i-abrir", "Abrir");
-  abrir.setAttribute("aria-label", `Abrir uma cópia de ${m.titulo}`);
-  abrir.title = "Abre uma cópia: o que você escrever nela não muda o modelo";
-  const baixar = botaoDeModelo("md-baixar", m.id, "i-baixar", "Baixar");
-  baixar.setAttribute("aria-label", `Salvar uma cópia de ${m.titulo}`);
-  baixar.title = "Salvar uma cópia onde você escolher";
+  const baixar = botaoIcone("md-baixar", "i-baixar", `Baixar uma cópia de ${m.titulo}`, { id: m.id });
   for (const b of [imprimir, abrir, baixar]) b.disabled = !m.existe;
-  acoesDoCartao.append(imprimir, abrir, baixar);
+  acoesDoCartao.append(imprimir, baixar, botaoIcone("md-editar", "i-lapis", `Alterar o modelo ${m.titulo}`, { id: m.id }));
   li.append(acoesDoCartao);
   return li;
 }
@@ -176,7 +189,13 @@ async function apagarModelo() {
 
 /* ---------- Imprimir, abrir, baixar ---------- */
 
-async function imprimirModelo(id) {
+async function imprimirModelo(id, cartao) {
+  if (cartao && !semAnimacao()) {
+    const papel = cartao.querySelector(".md-papel");
+    papel.getAnimations().forEach((a) => a.cancel());
+    papel.animate([{ transform: "none" }, { transform: "translateY(.35rem)" }, { transform: "none" }],
+      { duration: 300, easing: "ease-in-out" });
+  }
   const r = await api().modelos_imprimir(id);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   mostrarToast(r.impresso
