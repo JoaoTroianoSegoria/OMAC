@@ -877,18 +877,19 @@
           </div>
 
           <div class="resumo" id="ag-resumo">
-            <div class="cartao vidro">
-              <span class="cartao-rotulo">Já agendados no mês</span>
-              <strong class="cartao-valor" id="ag-feitos">0</strong>
-            </div>
-            <div class="cartao vidro">
-              <span class="cartao-rotulo">Falta agendar</span>
-              <strong class="cartao-valor" id="ag-faltam">0</strong>
-            </div>
-            <div class="cartao vidro">
-              <span class="cartao-rotulo">Atendidos no mês</span>
+            <div class="cartao">
+              <span class="cartao-rotulo"><i class="marca-cor cor-pago"></i>Atendidos</span>
               <strong class="cartao-valor" id="ag-atendidos">0</strong>
             </div>
+            <div class="cartao">
+              <span class="cartao-rotulo" title="Agendados que ainda não vieram"><i class="marca-cor cor-receber"></i>Agendados <span class="so-leitor">que ainda não vieram</span></span>
+              <strong class="cartao-valor" id="ag-feitos">0</strong>
+            </div>
+            <div class="cartao">
+              <span class="cartao-rotulo"><i class="marca-cor cor-nao"></i>Falta agendar</span>
+              <strong class="cartao-valor" id="ag-faltam">0</strong>
+            </div>
+            <div class="prop" id="ag-prop" aria-hidden="true"><i class="cor-pago"></i><i class="cor-receber"></i><i class="cor-nao"></i></div>
           </div>
 
           <div class="escolhas ag-filtros" id="ag-filtros">
@@ -903,9 +904,8 @@
               <caption class="so-leitor">Pacientes em tratamento</caption>
               <thead>
                 <tr>
-                  <th scope="col" class="c-confere" title="Marque quando a manutenção do mês já estiver agendada. Recomeça todo dia 1.">Agendado</th>
-                  <th scope="col" class="c-confere" title="Marque quando o paciente for atendido no mês. Fica guardado no histórico.">Atendido</th>
                   <th scope="col">Paciente</th>
+                  <th scope="col" class="ag-etapas">Agendamento e atendimento</th>
                   <th scope="col" class="c-telefone">Telefone</th>
                   <th scope="col" class="c-valor">Manutenção</th>
                   <th scope="col" class="c-acoes-regra"><span class="so-leitor">Ações</span></th>
@@ -925,9 +925,8 @@
                 <caption class="so-leitor">Pacientes já agendados e atendidos neste mês</caption>
                 <thead>
                   <tr>
-                    <th scope="col" class="c-confere">Agendado</th>
-                    <th scope="col" class="c-confere">Atendido</th>
                     <th scope="col">Paciente</th>
+                    <th scope="col" class="ag-etapas">Agendamento e atendimento</th>
                     <th scope="col" class="c-valor">Manutenção</th>
                     <th scope="col" id="ag-th-proximo">Próximo mês</th>
                     <th scope="col" class="c-acoes-regra"><span class="so-leitor">Ações</span></th>
@@ -942,7 +941,7 @@
             <span class="vazio-icone"><svg class="ic"><use href="#i-agenda"/></svg></span>
             <h2>Nenhum paciente em tratamento</h2>
             <p>Adicione os pacientes de ortodontia, ou ligue <strong>Em tratamento de orto</strong> num contato. Eles ficam só neste computador.</p>
-            <button class="btn btn-primario" data-acao="ag-novo"><svg class="ic"><use href="#i-mais"/></svg><span>Novo paciente</span></button>
+            <button class="btn" data-acao="ag-novo"><svg class="ic"><use href="#i-mais"/></svg><span>Novo paciente</span></button>
           </div>
         </div>
 
@@ -1010,8 +1009,8 @@
           </div>
           <p class="dica" id="ag-hist-dica">Clique num mês para marcar ou desmarcar se o paciente veio. Clique no nome para ver todos os meses dele.</p>
           <ul class="ag-legenda" aria-label="Legenda">
-            <li><span class="ag-marca ag-veio"><svg class="ic"><use href="#i-ok"/></svg></span>veio</li>
-            <li><span class="ag-marca ag-nao_veio"><svg class="ic"><use href="#i-x"/></svg></span>não veio</li>
+            <li><span class="ag-marca ag-veio"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></span>veio</li>
+            <li><span class="ag-marca ag-nao_veio"><svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg></span>não veio</li>
             <li><span class="ag-marca ag-falta_vir">…</span>ainda não veio neste mês</li>
             <li><span class="ag-marca ag-alta">alta</span>de alta temporária</li>
             <li><span class="ag-marca ag-fora">—</span>ainda não era (ou não é mais) paciente</li>
@@ -1150,45 +1149,46 @@
           </div>
         </header>
 
-        <section class="grupo vidro ct-conferir" id="ct-conferir" aria-labelledby="ct-conferir-titulo" hidden>
-          <h2 id="ct-conferir-titulo"><svg class="ic"><use href="#i-juntar"/></svg>Conferir contatos</h2>
-          <p class="dica">Na passagem para a versão 1.6.0, estes nomes ficaram parecidos ou com dois telefones. Decida um por um: nada muda sem você clicar.</p>
-          <ul class="ct-conferir-lista" id="ct-conferir-lista"></ul>
-        </section>
+        <div class="ct-agenda">
+          <div class="painel-coluna">
+            <section class="ct-conferir" id="ct-conferir" aria-labelledby="ct-conferir-titulo" hidden>
+              <div class="ct-conferir-topo">
+                <h2 id="ct-conferir-titulo"><svg class="ic"><use href="#i-juntar"/></svg>Conferir contatos</h2>
+                <button type="button" class="btn-linha" id="ct-anterior" aria-label="Pergunta anterior"><svg class="ic ag-seta-esq"><use href="#i-seta"/></svg></button>
+                <span id="ct-posicao"></span>
+                <button type="button" class="btn-linha" id="ct-proxima" aria-label="Próxima pergunta"><svg class="ic ag-seta-dir"><use href="#i-seta"/></svg></button>
+              </div>
+              <p class="dica">Use as setas para pular uma pergunta. Nada muda até você escolher uma resposta.</p>
+              <ul class="ct-conferir-lista" id="ct-conferir-lista" aria-live="polite" aria-atomic="true"></ul>
+            </section>
 
-        <div class="barra vidro ct-barra">
-          <div class="campo campo-texto ct-busca">
-            <label class="rotulo-campo" for="ct-busca">Pesquisar</label>
-            <span class="ct-busca-caixa"><svg class="ic"><use href="#i-busca"/></svg><input id="ct-busca" type="search" autocomplete="off" placeholder="Nome ou telefone"></span>
+            <div class="barra vidro ct-barra">
+              <div class="campo campo-texto ct-busca">
+                <label class="rotulo-campo" for="ct-busca">Pesquisar</label>
+                <span class="ct-busca-caixa"><svg class="ic"><use href="#i-busca"/></svg><input id="ct-busca" type="search" autocomplete="off" placeholder="Nome ou telefone"></span>
+              </div>
+              <div class="escolhas ct-filtros" id="ct-filtros">
+                <button class="escolha" data-acao="ct-filtro" data-filtro="todos">Todos</button>
+                <button class="escolha" data-acao="ct-filtro" data-filtro="orto">Em ortodontia</button>
+                <button class="escolha" data-acao="ct-filtro" data-filtro="sem_telefone">Sem telefone</button>
+              </div>
+            </div>
           </div>
-          <div class="escolhas ct-filtros" id="ct-filtros">
-            <button class="escolha" data-acao="ct-filtro" data-filtro="todos">Todos</button>
-            <button class="escolha" data-acao="ct-filtro" data-filtro="orto">Em ortodontia</button>
-            <button class="escolha" data-acao="ct-filtro" data-filtro="sem_telefone">Sem telefone</button>
+          <div id="ct-indice" role="group" aria-label="Ir à letra nos contatos. Use as setas para percorrer as letras disponíveis." hidden>
+            <span class="flutua" id="ct-bolha" aria-hidden="true" hidden></span>
+          </div>
+          <div id="ct-caixa">
+            <div id="ct-corpo"></div>
+            <p class="ag-nada" id="ct-sem-resultado" hidden>Nenhum contato com essa pesquisa.</p>
+            <p class="dica" id="ct-qtd" role="status"></p>
           </div>
         </div>
-
-        <div class="tabela-caixa vidro" id="ct-caixa">
-          <table class="tabela">
-            <caption class="so-leitor">Contatos</caption>
-            <thead>
-              <tr>
-                <th scope="col">Nome</th>
-                <th scope="col" class="c-telefone">Telefone</th>
-                <th scope="col">Ligações</th>
-                <th scope="col" class="c-acao"><span class="so-leitor">Alterar</span></th>
-              </tr>
-            </thead>
-            <tbody id="ct-corpo"></tbody>
-          </table>
-        </div>
-        <p class="dica" id="ct-qtd"></p>
 
         <div class="vazio vidro" id="ct-vazio" hidden>
           <span class="vazio-icone"><svg class="ic"><use href="#i-pessoas"/></svg></span>
           <h2>Nenhum contato ainda</h2>
           <p>Os contatos entram aqui quando você cadastra alguém, lança um atendimento ou envia uma nota. Eles ficam só neste computador.</p>
-          <button class="btn btn-primario" data-acao="ct-novo"><svg class="ic"><use href="#i-mais"/></svg><span>Novo contato</span></button>
+          <button class="btn" data-acao="ct-novo"><svg class="ic"><use href="#i-mais"/></svg><span>Novo contato</span></button>
         </div>
       </section>
 
@@ -1952,67 +1952,75 @@
     <form id="form-contato" class="modal-corpo">
       <h2 id="ct-contato-titulo"></h2>
       <p class="faixa faixa-info ct-carregado" id="ct-carregado" hidden><svg class="ic"><use href="#i-pessoas"/></svg><span id="ct-carregado-texto"></span></p>
-      <div class="form-conta-campos">
-        <div class="campo campo-texto">
-          <label class="rotulo-campo" for="ct-nome">Nome</label>
-          <input id="ct-nome" class="campo-nome" type="text" autocomplete="off" list="ct-nomes" required>
-        </div>
-        <div class="campo campo-texto">
-          <label class="rotulo-campo" for="ct-telefone">Telefone com DDD</label>
-          <input id="ct-telefone" type="tel" autocomplete="off" placeholder="(61) 90000-0000">
-        </div>
-        <div class="campo campo-texto">
-          <label class="rotulo-campo" for="ct-cpf">CPF</label>
-          <input id="ct-cpf" class="campo-cpf" maxlength="14" type="text" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00">
-        </div>
-        <div class="campo campo-texto">
-          <label class="rotulo-campo" for="ct-nascimento">Data de nascimento</label>
-          <input id="ct-nascimento" type="date">
-        </div>
-      </div>
-      <p class="faixa faixa-info ct-cpf-sugestao" id="ct-cpf-sugestao" hidden><svg class="ic"><use href="#i-notas"/></svg><span id="ct-cpf-sugestao-texto"></span><button class="btn btn-peq" type="button" data-acao="ct-usar-cpf">Usar este CPF</button></p>
-      <datalist id="ct-nomes"></datalist>
-
-      <label class="ag-caixa">
-        <input type="checkbox" class="confere" id="ct-tem-responsaveis">
-        <span>Tem responsáveis</span>
-      </label>
-      <div class="ag-bloco" id="ct-responsaveis" hidden>
-        <p class="dica">Escolha da lista de contatos ou escreva um nome novo (ele vira contato). Para quem vai cada mensagem você escolhe na hora de enviar.</p>
-        <ul class="ct-resp-lista" id="ct-resp-lista"></ul>
-        <div><button class="btn btn-peq" type="button" data-acao="ct-mais-responsavel"><svg class="ic"><use href="#i-mais"/></svg><span>Adicionar responsável</span></button></div>
-      </div>
-
-      <div class="opcao opcao-chave ct-orto-chave">
-        <svg class="ic ic-suave"><use href="#i-agenda"/></svg>
-        <span class="opcao-texto"><strong id="l-ct-orto">Em tratamento de orto</strong><small>Aparece em Tratamentos, com a manutenção do mês e o histórico</small></span>
-        <button class="chave" type="button" role="switch" aria-checked="false" aria-labelledby="l-ct-orto" id="ct-orto" data-acao="ct-orto"><span></span></button>
-      </div>
-      <div class="ag-bloco" id="ct-orto-campos" hidden>
-        <div class="campo campo-texto pg-campo-curto">
-          <label class="rotulo-campo" for="ag-valor">Valor da manutenção</label>
-          <input id="ag-valor" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
-        </div>
-        <fieldset class="opcao">
-          <legend>Situação</legend>
-          <div class="escolhas ag-situacoes">
-            <button class="escolha" type="button" data-acao="ag-situacao" data-situacao="ativo">Em tratamento</button>
-            <button class="escolha" type="button" data-acao="ag-situacao" data-situacao="alta">Alta temporária</button>
-            <button class="escolha" type="button" data-acao="ag-situacao" data-situacao="finalizado">Finalizado</button>
-          </div>
-        </fieldset>
-        <div class="form-conta-campos" id="ag-alta-campos" hidden>
+      <section class="ct-bloco">
+        <h3>Quem é</h3>
+        <div class="ct-grade">
           <div class="campo campo-texto">
-            <label class="rotulo-campo" for="ag-alta-inicio">Alta dada em</label>
-            <input id="ag-alta-inicio" type="date">
+            <label class="rotulo-campo" for="ct-nome">Nome</label>
+            <input id="ct-nome" class="campo-nome" type="text" autocomplete="off" list="ct-nomes" required>
           </div>
           <div class="campo campo-texto">
-            <label class="rotulo-campo" for="ag-alta-fim">Acaba em</label>
-            <input id="ag-alta-fim" type="date">
+            <label class="rotulo-campo" for="ct-telefone">Telefone com DDD</label>
+            <input id="ct-telefone" type="tel" autocomplete="off" placeholder="(61) 90000-0000">
+          </div>
+          <div class="campo campo-texto">
+            <label class="rotulo-campo" for="ct-cpf">CPF</label>
+            <input id="ct-cpf" class="campo-cpf" maxlength="14" type="text" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00">
+          </div>
+          <div class="campo campo-texto">
+            <label class="rotulo-campo" for="ct-nascimento">Data de nascimento</label>
+            <input id="ct-nascimento" type="date">
           </div>
         </div>
-      </div>
-      <p class="faixa faixa-aviso ct-orto-desligar" id="ct-orto-desligar" hidden><svg class="ic"><use href="#i-alerta"/></svg><span>Ao salvar, o paciente sai de Tratamentos (o contato continua, e dá para desfazer logo depois). Para só pausar, use <strong>Alta temporária</strong> ou <strong>Finalizado</strong>.</span></p>
+        <p class="faixa faixa-info ct-cpf-sugestao" id="ct-cpf-sugestao" hidden><svg class="ic"><use href="#i-notas"/></svg><span id="ct-cpf-sugestao-texto"></span><button class="btn btn-peq" type="button" data-acao="ct-usar-cpf">Usar este CPF</button></p>
+        <datalist id="ct-nomes"></datalist>
+      </section>
+
+      <section class="ct-bloco">
+        <h3>Responsáveis</h3>
+        <div class="opcao opcao-chave">
+          <label class="opcao-texto" for="ct-tem-responsaveis"><strong>Tem responsáveis</strong></label>
+          <button class="chave" type="button" role="switch" aria-checked="false" aria-controls="ct-responsaveis" id="ct-tem-responsaveis"><span></span></button>
+        </div>
+        <div class="painel-coluna" id="ct-responsaveis" hidden>
+          <p class="dica">Escolha da lista de contatos ou escreva um nome novo (ele vira contato). Para quem vai cada mensagem você escolhe na hora de enviar.</p>
+          <ul class="ct-resp-lista" id="ct-resp-lista"></ul>
+          <div><button class="btn btn-peq" type="button" data-acao="ct-mais-responsavel"><svg class="ic"><use href="#i-mais"/></svg><span>Adicionar responsável</span></button></div>
+        </div>
+      </section>
+
+      <section class="ct-bloco">
+        <h3>Ortodontia</h3>
+        <div class="opcao opcao-chave">
+          <label class="opcao-texto" for="ct-orto"><strong id="l-ct-orto">Em tratamento de orto</strong><small>Aparece em Tratamentos, com a manutenção do mês e o histórico</small></label>
+          <button class="chave" type="button" role="switch" aria-checked="false" aria-labelledby="l-ct-orto" aria-controls="ct-orto-campos" id="ct-orto" data-acao="ct-orto"><span></span></button>
+        </div>
+        <div class="ct-grade" id="ct-orto-campos" hidden>
+          <div class="campo campo-texto">
+            <label class="rotulo-campo" for="ag-valor">Valor da manutenção</label>
+            <input id="ag-valor" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+          </div>
+          <fieldset class="opcao">
+            <legend>Situação</legend>
+            <div class="escolhas ag-situacoes">
+              <button class="escolha" type="button" data-acao="ag-situacao" data-situacao="ativo">Em tratamento</button>
+              <button class="escolha" type="button" data-acao="ag-situacao" data-situacao="alta">Alta temporária</button>
+              <button class="escolha" type="button" data-acao="ag-situacao" data-situacao="finalizado">Finalizado</button>
+            </div>
+          </fieldset>
+          <div class="ct-grade" id="ag-alta-campos" hidden>
+            <div class="campo campo-texto">
+              <label class="rotulo-campo" for="ag-alta-inicio">Alta dada em</label>
+              <input id="ag-alta-inicio" type="date">
+            </div>
+            <div class="campo campo-texto">
+              <label class="rotulo-campo" for="ag-alta-fim">Acaba em</label>
+              <input id="ag-alta-fim" type="date">
+            </div>
+          </div>
+        </div>
+        <p class="faixa faixa-aviso ct-orto-desligar" id="ct-orto-desligar" hidden><svg class="ic"><use href="#i-alerta"/></svg><span>Ao salvar, o paciente sai de Tratamentos (o contato continua, e dá para desfazer logo depois). Para só pausar, use <strong>Alta temporária</strong> ou <strong>Finalizado</strong>.</span></p>
+      </section>
 
       <p class="modal-erro" id="ct-contato-erro" role="alert" hidden></p>
       <div class="modal-acoes">
@@ -2029,7 +2037,7 @@
     <div class="modal-corpo">
       <h2 id="ag-hist-titulo"></h2>
       <p class="ag-hist-conta" id="ag-hist-conta"></p>
-      <ul class="ag-hist-lista" id="ag-hist-lista"></ul>
+      <ul class="ag-hist-lista" id="ag-hist-lista" tabindex="0" aria-label="Meses do tratamento"></ul>
       <div class="modal-acoes">
         <button class="btn" type="button" data-acao="ag-fechar-hist" autofocus>Fechar</button>
       </div>

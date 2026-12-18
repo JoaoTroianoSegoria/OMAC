@@ -5,7 +5,57 @@
 .ag-filtros { align-self: flex-start; flex-wrap: wrap; }
 .ag-filtros .escolha { flex: 0 1 auto; min-height: 2.2rem; padding: .3rem .9rem; }
 
-.c-confere { width: 5.5rem; text-align: center !important; }
+#ag-resumo .prop { flex-basis: 100%; }
+#ag-resumo .cartao-valor { font-size: 1.55rem; }
+#view-tratamentos .paciente { flex-direction: column; align-items: flex-start; gap: .15rem; overflow-wrap: anywhere; }
+#view-tratamentos .ag-nome { font-weight: 600; }
+.ag-atendido .ag-nome, .ag-resp, .ag-veio-antes { color: var(--texto-2); }
+.ag-resp, .ag-veio-antes { font-size: .8rem; }
+.ag-recebe { color: var(--acento); font-weight: 600; }
+.ag-recebe .ic { width: .9rem; height: .9rem; vertical-align: -.14rem; margin-right: .2rem; }
+
+.ag-etapas { width: 21rem; text-align: center !important; }
+.ag-caminho { display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.ag-caminho .sit {
+  width: 9.15rem; height: 2rem; white-space: nowrap; transition: transform .14s var(--mola);
+}
+.ag-caminho .sit:active { scale: none; transform: scale(.96); }
+.ag-caminho .ag-falta { border: 1px dashed var(--texto-3); color: var(--texto-2); }
+.ag-caminho .ag-falta:hover { background: var(--campo); }
+.ag-agendada { background: color-mix(in srgb, var(--a-receber) 26%, transparent); }
+.ag-caminho i { width: 1.25rem; height: .15rem; background: var(--linha); }
+.ag-caminho .ag-cheio { background: var(--pago); }
+[data-contraste="alto"] .ag-caminho .ag-falta { border-width: 2px; }
+
+/* Na folha estreita, as etapas ficam sob o nome e as ações continuam à direita. */
+@container folha (max-width: 59rem) {
+  #ag-ativos .tabela, #ag-ativos tbody { display: block; }
+  #ag-ativos thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  #ag-ativos tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "nome telefone acoes" "etapas valor valor";
+    align-items: center; padding: .65rem .25rem; gap: .45rem .6rem; border-bottom: 1px solid var(--linha);
+  }
+  #ag-ativos #ag-concluidos tr { grid-template-areas: "nome valor acoes" "etapas proximo proximo"; }
+  #ag-ativos tbody td { width: auto; height: auto; padding: 0 !important; border: 0; }
+  #ag-ativos .ag-nada { grid-column: 1 / -1; }
+  #ag-ativos .ag-etapas { grid-area: etapas; }
+  #ag-ativos .ag-caminho { justify-content: flex-start; }
+  #ag-ativos .c-telefone { grid-area: telefone; }
+  #ag-ativos .c-valor { grid-area: valor; }
+  #ag-ativos .c-acoes-regra { grid-area: acoes; }
+  #ag-ativos .ag-c-proximo { grid-area: proximo; text-align: right; }
+}
+@container folha (max-width: 36rem) {
+  #ag-resumo { column-gap: 1rem; }
+  #ag-ativos tbody tr, #ag-ativos #ag-concluidos tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "nome acoes" "etapas etapas" "telefone valor";
+  }
+  #ag-ativos #ag-concluidos tbody tr { grid-template-areas: "nome acoes" "etapas etapas" "valor proximo"; }
+  #ag-ativos #ag-concluidos .c-valor { text-align: left !important; }
+  #ag-ativos .c-telefone, #ag-ativos .c-valor { font-size: .86rem; }
+}
 .ag-sem-dado { color: var(--texto-3); }
 .ag-nada { text-align: center !important; color: var(--texto-2); padding: 2rem 1rem !important; }
 
@@ -17,12 +67,8 @@
 .ag-caixa { display: flex; align-items: center; gap: .6rem; font-weight: 600; cursor: pointer; }
 .ag-bloco { display: flex; flex-wrap: wrap; flex-direction: column; gap: .85rem; padding: .9rem 1rem; background: var(--campo); border-radius: var(--raio-m); }
 .ag-bloco > .campo-texto { flex: none !important; } /* em coluna, a medida do campo curto viraria altura */
-#ag-alta-campos { flex-direction: row; }
-/* Nome e telefone lado a lado: o 16rem padrão não cabe duas vezes na janela. */
-#ag-alta-campos .campo-texto { flex: 1 1 11rem; }
 .ag-envia-para { align-self: flex-start; }
 .ag-envia-para .escolha { min-width: 5rem; }
-.ag-situacoes .escolha { flex: 1 1 auto; }
 [data-tema="escuro"] .modal input[type="date"] { color-scheme: dark; }
 
 .ag-tipos { flex-wrap: wrap; }
@@ -37,43 +83,65 @@
 .ag-hist-periodo { flex: 1 1 12rem; text-align: center; }
 .ag-seta-esq { transform: rotate(90deg); }
 .ag-seta-dir { transform: rotate(-90deg); }
-.ag-hist th[scope="row"] { font-weight: 500; text-align: left; }
+.ag-hist { table-layout: fixed; }
+.ag-hist th[scope="row"] { font-weight: 500; text-align: left; overflow-wrap: anywhere; }
 .ag-hist th[scope="row"] .etiqueta { margin-left: .4rem; }
 .ag-hist-nome {
   border: 0; background: none; padding: .2rem 0; font: inherit; color: inherit; cursor: pointer;
   text-align: left; text-decoration: underline; text-decoration-color: var(--linha); text-underline-offset: .2em;
 }
 .ag-hist-nome:hover { text-decoration-color: currentColor; }
-.ag-hist-mes { width: 5.2rem; text-align: center !important; line-height: 1.2; }
+.ag-hist .ag-hist-mes { width: 5.2rem; text-align: center; line-height: 1.25; padding-inline: .15rem; }
 .ag-hist-mes span { display: block; text-transform: capitalize; }
 .ag-hist-mes small { display: block; font-weight: 500; color: var(--texto-3); font-size: .72rem; }
-.ag-hist-celula { text-align: center !important; padding-block: .35rem !important; }
+.ag-hist-prop { display: block; width: 75%; height: .22rem; margin: .25rem auto 0; border-radius: 99px; background: var(--campo); overflow: hidden; }
+.ag-hist-prop::before { content: ""; display: block; height: 100%; transform: scaleX(var(--fracao)); transform-origin: left; background: var(--pago); }
+.ag-hist .ag-hist-celula { position: relative; text-align: center; padding: .25rem 0; }
+.ag-hist :is(th[aria-current], .ag-atual) { background: color-mix(in srgb, var(--pago) 9%, var(--folha)); }
+.ag-hist thead th[aria-current] { border-bottom: 2px solid var(--pago); }
 .ag-hist-botao {
-  display: inline-grid; place-items: center; min-width: 2.6rem; min-height: 2.4rem;
-  border: 0; border-radius: var(--raio-p); background: none; cursor: pointer; color: inherit;
+  display: inline-grid; place-items: center; min-width: 2.4rem; min-height: 2.2rem;
+  padding: 0; border: 0; border-radius: var(--raio-p); background: none; vertical-align: middle;
 }
 .ag-hist-botao:hover { background: var(--acento-suave); }
+.ag-hist-botao:focus-visible { outline-offset: -2px; }
+@container folha (max-width: 45rem) {
+  .ag-hist .ag-hist-mes { width: clamp(3.25rem, 11cqi, 4.6rem); }
+  .ag-hist th[scope="row"] { padding-right: .25rem; }
+}
 
 .ag-marca {
-  display: inline-grid; place-items: center; min-width: 1.6rem; height: 1.6rem;
-  font-size: .72rem; font-weight: 700; border-radius: 99px;
+  display: inline-grid; place-items: center; flex: none; width: 1.55rem; height: 1.55rem;
+  font-size: .9rem; font-weight: 700; border-radius: 50%;
 }
-.ag-marca .ic { width: 1.15rem; height: 1.15rem; }
-.ag-veio { color: var(--ok); }
-.ag-nao_veio { color: var(--erro); }
-.ag-falta_vir, .ag-fora { color: var(--texto-3); }
-.ag-alta { color: var(--aviso-texto); background: var(--aviso-fundo); padding-inline: .45rem; }
+.ag-marca .ic { width: 1rem; height: 1rem; stroke-width: 2.6; }
+.ag-veio { background: var(--ok); color: var(--ok-texto); }
+.ag-nao_veio { color: var(--erro); border: 1px solid var(--nao-pago); }
+.ag-falta_vir { color: var(--texto-2); border: 1px dotted currentColor; padding-bottom: .35rem; line-height: 1; }
+.ag-fora { color: var(--texto-3); }
+.ag-alta { color: var(--aviso-texto); background: var(--aviso-fundo); border: 1px solid var(--aviso-borda); font-size: .64rem; }
+
+/* Cada mês desenha a sua metade do traço, até o limite da célula. */
+.ag-em-tratamento:has(+ .ag-em-tratamento)::after,
+.ag-em-tratamento + .ag-em-tratamento::before {
+  content: ""; position: absolute; pointer-events: none;
+  top: 50%; right: 0; height: 1px; width: calc(50% - .775rem); background: var(--a-receber);
+}
+.ag-em-tratamento + .ag-em-tratamento::before { right: auto; left: 0; }
 
 .ag-legenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; color: var(--texto-2); font-size: .85rem; }
 .ag-legenda li { display: inline-flex; align-items: center; gap: .35rem; }
 
 .ag-hist-conta { font-weight: 600; }
 .ag-hist-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 50vh; overflow-y: auto; }
-.ag-hist-lista li { display: flex; align-items: center; gap: .6rem; padding: .45rem .25rem; border-bottom: 1px solid var(--linha); }
-.ag-hist-lista li:last-child { border-bottom: 0; }
+.ag-hist-lista li { position: relative; display: flex; align-items: center; gap: .6rem; padding: .55rem 0; }
+.ag-hist-lista .ag-em-tratamento::before, .ag-hist-lista .ag-em-tratamento::after {
+  left: .775rem; top: 0; width: 1px; height: calc(50% - .775rem);
+}
+.ag-hist-lista .ag-em-tratamento::after { top: auto; bottom: 0; }
 .ag-hist-texto { margin-left: auto; color: var(--texto-2); }
 
-[data-contraste="alto"] .ag-veio,
+[data-contraste="alto"] .ag-veio { background: var(--acento); color: var(--acento-texto); }
 [data-contraste="alto"] .ag-nao_veio,
 [data-contraste="alto"] .ag-alta { color: var(--texto); }
 [data-contraste="alto"] .ag-alta { border: 1px solid currentColor; background: none; }
@@ -84,15 +152,9 @@
 .ag-destinos { flex-wrap: wrap; }
 .ag-destinos .escolha { flex: 1 1 auto; }
 
-/* Responsáveis na lista: todos aparecem; quem recebe as mensagens leva o ícone do WhatsApp. */
-.ag-resp:not(.ag-recebe) { color: var(--texto-2); background: var(--vidro-forte); }
-.ag-recebe { display: inline-flex; align-items: center; gap: .25rem; }
-.ag-recebe .ic { width: .85rem; height: .85rem; }
-
 /* ---------- Feitos no mês e o "agendar o próximo mês" (1.12.0) ---------- */
 .ag-concluidos { display: flex; flex-direction: column; gap: .6rem; margin-top: .75rem; }
 .ag-concluidos-titulo { font-size: 1.1rem; }
 .ag-c-proximo { white-space: nowrap; }
 .ag-proximo-feito { color: var(--ok); background: var(--ok-fundo); }
 .ag-proximo-feito .ic { width: 1rem; height: 1rem; }
-.ag-consulta, .ag-veio-antes { font-variant-numeric: tabular-nums; }
