@@ -244,14 +244,16 @@ function preencherTelefoneDoResponsavel(campoNome) {
   const agora = existente ? existente.id : "";
   const nome = normalizarNome(campoNome.value);
   const palavras = (n) => n.split(" ").filter(Boolean);
-  const [curto, longo] = [palavras(li.dataset.nome || ""), palavras(nome)].sort((a, b) => a.length - b.length);
+  const antes = li.dataset.nome || "";
+  const [curto, longo] = [palavras(antes), palavras(nome)].sort((a, b) => a.length - b.length);
   // Dois nomes novos: completar o nome ("Ana" → "Ana Souza") continua sendo a mesma pessoa.
-  const outroNome = !anterior && !agora && !curto.every((p) => longo.includes(p));
+  // Apagar o nome também limpa: senão os dados ficariam para o próximo nome digitado.
+  const outroNome = !anterior && !agora && antes && (!nome || !curto.every((p) => longo.includes(p)));
   if (anterior !== agora || outroNome) {
     // 1.21.0: era outra pessoa nesta linha (já cadastrada ou digitada agora): o telefone e o CPF
     // eram dela.
     if (!existente && (tel.value.trim() || cpf.value.trim())) {
-      mostrarToast("O nome mudou para outra pessoa: limpei o telefone e o CPF de antes.");
+      mostrarToast("O nome mudou: limpei o telefone e o CPF, que eram da pessoa de antes.");
     }
     tel.value = existente && existente.telefone ? telefoneBR(existente.telefone) : "";
     cpf.value = existente && existente.cpf ? cpfBR(existente.cpf) : "";

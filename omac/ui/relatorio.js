@@ -94,7 +94,8 @@ function abrirLote() {
 /* `daEscolha`: veio da ilha (limpa a escolha depois). `umaPorVez`: veio da lista de notas a
  * enviar (oferece a próxima). */
 async function abrirEnvioDeNotas(numeros, { daEscolha = false, umaPorVez = false } = {}) {
-  const r = await api().notas_preparar_lote(numeros);
+  const r = await prepararJanela(api().notas_preparar_lote(numeros));
+  if (!r) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   let lote = r;
   let trocas = 0;  // quantas vezes o contato foi trocado (só a resposta da mais nova vale)
@@ -177,16 +178,18 @@ function acoesDepoisDoEnvio(numeros, { daEscolha, umaPorVez, conferencia }) {
 
 async function marcarNotasEnviadas(numeros, { daEscolha = false, proxima = false, conferencia }) {
   const op = janelaMsg.op;
-  const enviado = janelaMsg.enviado;
   const r = await api().notas_marcar_enviadas(numeros, true, conferencia);
   if (r.erro) return erroDaJanela(op, r.erro);
-  const registro = await registrarEnvioDaJanela(enviado);
+  const registro = await registrarEnvioDaJanela(op);
   if (registro) document.dispatchEvent(new CustomEvent("omac-historico-mudou"));
   numeros.forEach((n) => notasEstado.enviadas.add(n));
   if (daEscolha) limparSelecao();
   if (notasEstado.dados) desenharNotas();
   await carregarAEnviar();
-  const naJanela = janelaMsg.op === op;  // fechou ou abriu outra enquanto gravava: não mexe nela
+  if (registro === false) {  // na janela, o mesmo botão tenta de novo
+    return erroDaJanela(op, `${numeros.length === 1 ? "A nota foi marcada" : "As notas foram marcadas"} como enviada${numeros.length === 1 ? "" : "s"}, mas não consegui guardar no histórico de mensagens.`);
+  }
+  const naJanela = janelaAtual(op);  // fechou ou abriu outra enquanto gravava: não mexe nela
   if (naJanela && proxima && whats.notas.length) return abrirEnvioDeNotas([whats.notas[0].numero], { umaPorVez: true });
   if (naJanela) $("#msg").close();
   mostrarToast(numeros.length === 1 ? "Nota marcada como enviada." : `${numeros.length} notas marcadas como enviadas.`, {

@@ -58,8 +58,10 @@ class ServicoNotas:
                                   regras=regras)
             self._pasta_lida = str(pasta)
             self._regras_lidas = regras.assinatura()
-            # As canceladas que a leitura levou para a subpasta não são mudança de quem usa.
-            self._impressao = _impressao(pasta) if self._ultima.canceladas_movidas else impressao
+            # As canceladas que a leitura levou para a subpasta não são mudança de quem usa. Só elas
+            # saem da conta: outro PDF trocado durante a leitura continua contando (1.21.0).
+            movidas = set(self._ultima.canceladas_movidas)
+            self._impressao = tuple(i for i in impressao if i[0] not in movidas)
             self.lida_em = datetime.now()
             self.novas = [n for n in self._ultima.notas if n.numero not in self._vistas] if antes else []
             if avisar or not antes:  # a releitura silenciosa não "gasta" o aviso de nota nova (1.21.0)

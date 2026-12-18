@@ -304,3 +304,61 @@ def test_marcar_confere_os_pdfs_que_foram_enviados(com_notas):
     arquivo.unlink()
     assert "Não encontrei" in api.notas_marcar_enviadas([901])["erro"]
     assert api.notas_marcar_enviadas([901], False) == {}
+
+
+# --- 5ª rodada do Codex ----------------------------------------------------------------------
+
+
+def _trocar_durante_a_leitura(monkeypatch, gatilho, trocar):
+    """Depois de ler o PDF `gatilho` (e antes de guardar o resultado), chama `trocar` uma vez."""
+    from omac.notas import pasta
+    original, feito = pasta.ler_nota, []
+
+    def ler(caminho, regras):
+        nota = original(caminho, regras)
+        if caminho.name == gatilho.name and not feito:
+            feito.append(1)
+            trocar()
+        return nota
+
+    monkeypatch.setattr(pasta, "ler_nota", ler)
+    return feito
+
+
+def test_pdf_trocado_durante_a_leitura_nao_fica_no_cache(com_notas, monkeypatch):
+    api = com_notas
+    dia = date(2026, 12, 2)
+    arquivo = api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    feito = _trocar_durante_a_leitura(monkeypatch, arquivo, lambda: criar_nota(
+        arquivo, 901, dia, dia, "345", tomador="BIA EXEMPLO", cpf_tomador=CPF_B))
+    previa = api.notas_preparar_lote([901])
+    assert feito
+    assert previa["outro_tomador"]["tomador"] == "BIA EXEMPLO" and previa["destinos"] == []
+    assert previa["notas"][0]["valor_centavos"] == 34500
+
+
+def test_cancelada_movida_nao_esconde_outro_pdf_trocado(com_notas, monkeypatch):
+    api = com_notas
+    dia = date(2026, 12, 2)
+    ana = api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    cancelada = criar_nota(api.pasta_notas / nome_arquivo(902, "CAIO EXEMPLO", dia), 902, dia, dia, "100",
+                           tomador="CAIO EXEMPLO", situacao="NFS-e Cancelada")
+    feito = _trocar_durante_a_leitura(monkeypatch, cancelada, lambda: criar_nota(
+        ana, 901, dia, dia, "345", tomador="BIA EXEMPLO", cpf_tomador=CPF_B))
+    r = api.notas_do_mes(2026, 12)
+    assert feito and r["canceladas_movidas"] == [cancelada.name]
+    assert api.notas_conferir() == {"mudou": True}
+    assert api.notas_do_mes(2026, 12)["total_centavos"] == 34500
+    assert api.notas_conferir() == {"mudou": False}  # a cancelada movida, sozinha, não conta
+
+
+def test_cancelada_trocada_durante_a_leitura_nao_e_movida(com_notas, monkeypatch):
+    api = com_notas
+    dia = date(2026, 12, 2)
+    arquivo = criar_nota(api.pasta_notas / nome_arquivo(901, "ANA EXEMPLO", dia), 901, dia, dia, "100",
+                         tomador="ANA EXEMPLO", situacao="NFS-e Cancelada")
+    _trocar_durante_a_leitura(monkeypatch, arquivo, lambda: criar_nota(
+        arquivo, 901, dia, dia, "345", tomador="ANA EXEMPLO", cpf_tomador=CPF_A))
+    assert api.notas_do_mes(2026, 12)["canceladas_movidas"] == []
+    assert arquivo.exists()
+    assert api.notas_do_mes(2026, 12)["total_centavos"] == 34500

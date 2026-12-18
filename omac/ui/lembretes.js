@@ -531,7 +531,8 @@ registrarWidget("lembretes", {
 
 /* `nome`: uma conta só; null: todas as que estão em aberto. */
 async function abrirEnvioDeContas(nome) {
-  const r = await api().lembretes_preparar_contas(nome);
+  const r = await prepararJanela(api().lembretes_preparar_contas(nome));
+  if (!r) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   if (!r.contas.length) return mostrarToast("Nenhuma conta em aberto para lembrar.");
   abrirEnvioDeLembrete(r, r.destinatario ? `Lembrete para ${r.destinatario}` : "Lembrete de pagamento",
@@ -544,7 +545,8 @@ async function abrirEnvioDeContas(nome) {
 
 /* Um lembrete livre pelo WhatsApp: a mesma janela das contas, com a mensagem do lembrete. */
 async function abrirEnvioDeLivre(id) {
-  const r = await api().lembretes_preparar_livre(id);
+  const r = await prepararJanela(api().lembretes_preparar_livre(id));
+  if (!r) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   abrirEnvioDeLembrete(r, r.destinatario ? `Lembrete para ${r.destinatario}` : "Enviar lembrete",
     [texto("li", r.titulo)], r.contato_id, "lembrete_livre");

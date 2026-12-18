@@ -459,7 +459,8 @@ function desenharSemData() {
 /* ---------- Cobrar pelo WhatsApp ---------- */
 
 async function abrirCobranca(id) {
-  const r = await api().atendimentos_preparar_cobranca(id);
+  const r = await prepararJanela(api().atendimentos_preparar_cobranca(id));
+  if (!r) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   const sobre = `${dataBR(r.data).slice(0, 5)}${r.tratamento ? ` · ${r.tratamento}` : ""}`;
   abrirJanelaMensagem({
@@ -480,7 +481,8 @@ async function abrirCobranca(id) {
 /* ---------- Pedir avaliação no Google (1.18.0) ---------- */
 
 async function abrirAvaliacao(id) {
-  const r = await api().atendimentos_preparar_avaliacao(id);
+  const r = await prepararJanela(api().atendimentos_preparar_avaliacao(id));
+  if (!r) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   abrirJanelaMensagem({
     titulo: (d) => (d && d.papel ? `Pedir avaliação a ${d.nome} (${d.papel} de ${r.nome})` : `Pedir avaliação a ${r.nome}`),

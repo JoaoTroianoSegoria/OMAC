@@ -72,9 +72,11 @@ class Cache:
             return Nota.de_dict(item["nota"])
         return None
 
-    def guardar(self, arquivo: Path, nota: Nota) -> None:
+    def guardar(self, arquivo: Path, nota: Nota, assinatura: list) -> None:
+        """`assinatura`: a do arquivo antes de ler. Quem chama só guarda se ela continua igual depois
+        de ler: se o PDF foi trocado no meio, a nota pode ser do anterior (1.21.0)."""
         self.itens[self._chave(arquivo)] = {
-            "assinatura": self._assinatura(arquivo),
+            "assinatura": assinatura,
             "nota": nota.para_dict(),
         }
         self._alterado = True
@@ -115,23 +117,24 @@ def varrer(
     ultimo_aviso = 0.0
 
     for i, arquivo in enumerate(arquivos, 1):
-        nota = cache.obter(arquivo)
-        if nota is None:
-            try:
+        nota, igual = None, True
+        try:
+            nota = cache.obter(arquivo)
+            if nota is None:
+                assinatura = cache._assinatura(arquivo)
                 nota = ler_nota(arquivo, regras)
-            except NotaIlegivel as e:
-                resultado.avisos.append({"arquivo": arquivo.name, "mensagem": f"Nota ignorada: {e}."})
-                nota = None
-            except OSError as e:
-                resultado.avisos.append(
-                    {"arquivo": arquivo.name, "mensagem": f"Não consegui ler o arquivo ({e.strerror or e})."}
-                )
-                nota = None
-            if nota and not nota.cancelada:
-                cache.guardar(arquivo, nota)
+                igual = cache._assinatura(arquivo) == assinatura
+                if igual and not nota.cancelada:
+                    cache.guardar(arquivo, nota, assinatura)
+        except NotaIlegivel as e:
+            resultado.avisos.append({"arquivo": arquivo.name, "mensagem": f"Nota ignorada: {e}."})
+        except OSError as e:
+            resultado.avisos.append(
+                {"arquivo": arquivo.name, "mensagem": f"Não consegui ler o arquivo ({e.strerror or e})."}
+            )
 
         if nota and nota.cancelada:
-            if mover_canceladas:
+            if mover_canceladas and igual:  # trocado durante a leitura: o de agora pode não ser o cancelado
                 _mover_cancelada(arquivo, pasta, resultado)
         elif nota:
             presentes.add(Cache._chave(arquivo))
