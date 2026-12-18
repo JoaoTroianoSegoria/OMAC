@@ -44,6 +44,7 @@ async function carregarExtrato() {
   btn.classList.add("girando");
   try {
     const r = await api().extrato_do_mes(estado.ano, estado.mes);
+    if (extrato.chave !== chaveExtrato()) return;
     if (r.sem_pasta) return mostrarSemPasta();
     if (r.erro) return mostrarToast(r.erro, { erro: true });
     extrato.dados = r;
@@ -53,14 +54,23 @@ async function carregarExtrato() {
     btn.disabled = false;
     btn.classList.remove("girando");
     extrato.carregando = false;
+    if (extrato.chave !== chaveExtrato()) await carregarExtrato(); // a roda girou enquanto lia
   }
-  if (extrato.chave !== chaveExtrato()) return carregarExtrato(); // a roda girou enquanto lia
 }
 
 function mostrarSemPasta() {
   $("#ext-sem-pasta").hidden = false;
   $("#ext-painel").hidden = true;
   $("#ext-exportar").disabled = true;
+}
+
+function desenharFluxos(d) {
+  $("#ext-entradas").replaceChildren(dinheiro(d.entradas_centavos));
+  $("#ext-saidas").replaceChildren(dinheiro(d.saidas_centavos));
+  const fluxos = [d.entradas_centavos, Math.abs(d.saidas_centavos)];
+  const maior = Math.max(1, ...fluxos);
+  $$(".ext-trilho i").forEach((barra, i) => { barra.style.width = `${100 * fluxos[i] / maior}%`; });
+  $("#ext-saldo").replaceChildren(d.saldo_final_centavos === null ? "—" : dinheiro(d.saldo_final_centavos));
 }
 
 function desenharExtrato() {
@@ -70,17 +80,14 @@ function desenharExtrato() {
   $("#ext-sem-pasta").hidden = true;
   $("#ext-painel").hidden = false;
 
-  $("#ext-entradas").replaceChildren(dinheiro(d.entradas_centavos));
-  $("#ext-saidas").replaceChildren(dinheiro(d.saidas_centavos));
-  $("#ext-saldo").replaceChildren(d.saldo_final_centavos === null ? "—" : dinheiro(d.saldo_final_centavos));
+  desenharFluxos(d);
   $("#ext-preencher").textContent = String(d.a_preencher);
-  $("#ext-preencher-cartao").classList.toggle("tem", d.a_preencher > 0);
+  $("#ext-preencher-cartao").hidden = !d.a_preencher;
   $("#ext-legenda").textContent = `Lançamentos de ${nomeMes}`;
   $("#ext-exportar").disabled = vazio;
 
   const itens = d.avisos.map((a) => [a.arquivo, a.mensagem]);
-  $("#ext-avisos").replaceChildren(...listaDeAvisos(itens));
-  mostrarQtdAvisos($("#ext-faixa-avisos"), itens.length);
+  desenharAvisos($("#ext-faixa-avisos"), itens);
 
   $("#ext-resumo").hidden = vazio;
   $("#ext-filtros").hidden = vazio;
@@ -108,51 +115,65 @@ function desenharVazioExtrato(nomeMes) {
   $("#ext-vazio-meses").replaceChildren(...botoesDeMeses(d.meses, "lançamento", "lançamentos"));
 }
 
+const dataExtrato = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+
+function diasDoExtrato(lancamentos, filtro) {
+  const dias = new Map();
+  lancamentos.forEach((l, indice) => {
+    if (!dias.has(l.data)) dias.set(l.data, { data: l.data, indices: [] });
+    const dia = dias.get(l.data);
+    // O fechamento considera também os lançamentos escondidos pelo filtro.
+    dia.saldo = l.saldo_centavos;
+    if (filtro === "todos" || (filtro === "preencher" ? !l.operacao : l.sentido === filtro)) {
+      dia.indices.push(indice);
+    }
+  });
+  return [...dias.values()].filter((dia) => dia.indices.length);
+}
+
 function desenharLancamentos() {
   const d = extrato.dados;
   if (!d) return;
-  $$("#ext-filtros .escolha").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filtro === extrato.filtro)));
-
-  const visivel = (l) => extrato.filtro === "todos"
-    || (extrato.filtro === "preencher" ? !l.operacao : l.sentido === extrato.filtro);
+  $$("#ext-filtros .escolha, #ext-preencher-cartao").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.filtro === extrato.filtro));
+  });
 
   const corpo = document.createDocumentFragment();
-  d.lancamentos.forEach((l, indice) => {
-    if (!visivel(l)) return;
-    const tr = document.createElement("tr");
-
-    const tdData = Object.assign(document.createElement("td"), { className: "c-data", textContent: dataBR(l.data) });
-
-    const tdOp = document.createElement("td");
-    if (l.operacao) {
-      tdOp.textContent = l.operacao;
-    } else {
-      const caixa = Object.assign(document.createElement("div"), { className: "paciente" });
-      const et = Object.assign(document.createElement("span"), { className: "etiqueta etiqueta-aviso", textContent: "a preencher" });
-      const b = Object.assign(document.createElement("button"), { className: "btn btn-peq", textContent: "Criar regra" });
-      b.dataset.acao = "ext-criar-regra";
-      b.dataset.indice = indice;
-      caixa.append(et, b);
-      tdOp.append(caixa);
-    }
-
-    const tdDesc = document.createElement("td");
-    tdDesc.className = "c-desc";
-    tdDesc.textContent = l.descricao ? `${l.tipo}: ${l.descricao}` : l.tipo;
-
-    const tdValor = celula(dinheiro(l.valor_centavos), `c-valor ${l.sentido === "saida" ? "valor-saida" : "valor-entrada"}`);
-    const tdSaldo = celula(dinheiro(l.saldo_centavos), "c-valor c-saldo");
-
-    tr.append(tdData, tdOp, tdDesc, tdValor, tdSaldo);
-    corpo.append(tr);
-  });
-  if (!corpo.childElementCount) {
-    const tr = document.createElement("tr");
-    const td = Object.assign(document.createElement("td"), { colSpan: 5, className: "ext-nada", textContent: "Nada por aqui neste filtro." });
-    tr.append(td);
-    corpo.append(tr);
+  for (const dia of diasDoExtrato(d.lancamentos, extrato.filtro)) {
+    const grupo = texto("section", "", "ext-dia");
+    const data = dataExtrato.format(new Date(dia.data + "T12:00:00")).replace("-feira", "");
+    const titulo = texto("h3", data);
+    const saldo = texto("span", "Saldo ");
+    saldo.append(dinheiro(dia.saldo));
+    titulo.append(saldo);
+    const lista = document.createElement("ul");
+    for (const i of dia.indices) lista.append(linhaDoExtrato(d.lancamentos[i], i));
+    grupo.append(titulo, lista);
+    corpo.append(grupo);
   }
+  if (!corpo.childElementCount) corpo.append(texto("p", "Nada por aqui neste filtro.", "ext-nada"));
   $("#ext-corpo").replaceChildren(corpo);
+}
+
+function linhaDoExtrato(l, indice) {
+  const item = document.createElement("li");
+  const op = document.createElement("div");
+  if (l.operacao) {
+    op.append(texto("strong", l.operacao));
+  } else {
+    const criar = texto("button", "Criar regra", "btn btn-peq");
+    criar.dataset.acao = "ext-criar-regra";
+    criar.dataset.indice = indice;
+    const pendente = texto("div", criar, "ext-pendente");
+    pendente.append(texto("span", "a preencher"));
+    op.append(pendente);
+  }
+  op.append(texto("small", l.descricao ? `${l.tipo}: ${l.descricao}` : l.tipo));
+  const saida = l.sentido === "saida";
+  const valor = texto("strong", saida ? "− " : "+ ", saida ? "valor-saida" : "valor-entrada");
+  valor.append(dinheiro(Math.abs(l.valor_centavos)));
+  item.append(op, valor);
+  return item;
 }
 
 async function exportarFechamento() {
@@ -169,41 +190,32 @@ async function exportarFechamento() {
 
 function desenharRegras() {
   const regras = extrato.dados.regras;
-  const ordem = [...regras.keys()].sort((a, b) =>
-    regras[a].sentido.localeCompare(regras[b].sentido) || regras[a].quando.localeCompare(regras[b].quando, "pt-BR"));
-
-  $("#regras-corpo").replaceChildren(...ordem.map((i) => {
-    const r = regras[i];
-    const tr = document.createElement("tr");
-    const tdSentido = document.createElement("td");
-    tdSentido.className = "c-sentido";
-    tdSentido.append(Object.assign(document.createElement("span"), {
-      className: "etiqueta", textContent: r.sentido === "entrada" ? "entrada" : "saída",
-    }));
-    const tdQuando = Object.assign(document.createElement("td"), { textContent: r.quando });
-    const tdOp = Object.assign(document.createElement("td"), { textContent: r.operacao });
-    const tdAcoes = document.createElement("td");
-    tdAcoes.className = "c-acoes-regra";
-    tdAcoes.append(botaoDeRegra("ext-regra-editar", i, "i-lapis", `Alterar a regra de ${r.quando}`),
-      botaoDeRegra("ext-regra-apagar", i, "i-lixeira", `Apagar a regra de ${r.quando}`));
-    tr.append(tdSentido, tdQuando, tdOp, tdAcoes);
-    return tr;
-  }));
+  const grupos = ["entrada", "saida"].map((sentido) => {
+    const grupo = document.createElement("section");
+    const indices = [...regras.keys()].filter((i) => regras[i].sentido === sentido)
+      .sort((a, b) => regras[a].quando.localeCompare(regras[b].quando, "pt-BR"));
+    grupo.append(texto("h2", sentido === "entrada" ? "Entradas" : "Saídas"));
+    const lista = document.createElement("ul");
+    for (const i of indices) {
+      const r = regras[i];
+      const item = document.createElement("li");
+      const acoes = document.createElement("div");
+      acoes.append(botaoDeRegra("ext-regra-editar", i, "i-lapis", `Alterar a regra de ${r.quando}`),
+        botaoDeRegra("ext-regra-apagar", i, "i-lixeira", `Apagar a regra de ${r.quando}`));
+      item.append(texto("span", r.quando), texto("span", "→", "regra-seta"), texto("strong", r.operacao), acoes);
+      lista.append(item);
+    }
+    grupo.append(indices.length ? lista : texto("p", "Nenhuma regra neste grupo.", "dica"));
+    return grupo;
+  });
+  $("#regras-corpo").replaceChildren(...grupos);
 
   const nomes = [...new Set(regras.map((r) => r.operacao))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   $("#regra-sugestoes").replaceChildren(...nomes.map((n) => Object.assign(document.createElement("option"), { value: n })));
 }
 
 function botaoDeRegra(acao, indice, icone, rotulo) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "btn-linha";
-  b.dataset.acao = acao;
-  b.dataset.indice = indice;
-  b.title = rotulo;
-  b.setAttribute("aria-label", rotulo);
-  b.innerHTML = `<svg class="ic"><use href="#${icone}"/></svg>`;
-  return b;
+  return botaoIcone(acao, icone, rotulo, { indice });
 }
 
 function preencherFormulario(regra, editando) {
