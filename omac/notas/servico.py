@@ -98,6 +98,16 @@ class ServicoNotas:
         """A última leitura feita, de qualquer pasta, sem ler nada."""
         return self._ultima
 
+    def preso(self) -> str:
+        """O PDF que não abriu na última leitura; "" se não houver ou se a pasta inteira sumiu."""
+        try:
+            pasta = str(self.pasta())
+        except SemPasta:
+            return ""
+        if self._ultima is None or self._pasta_lida != pasta:
+            return ""
+        return self._ultima.sem_acesso[0] if self._ultima.sem_acesso else ""
+
     def atual(self) -> Varredura:
         """A última leitura da pasta escolhida, ou uma nova."""
         pasta = str(self.pasta())

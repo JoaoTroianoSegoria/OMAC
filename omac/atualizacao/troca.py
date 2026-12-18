@@ -139,8 +139,15 @@ def conferir_permissao(pasta: Path) -> None:
             "seu (por exemplo C:\\OMAC) e tente de novo.") from e
 
 
+SEM_SOMA = ("O GitHub não informou a conferência (SHA-256) desse arquivo, então o OMAC não instala sozinho. Baixe pelo "
+            "navegador ou tente mais tarde.")
+
+
 def baixar(arquivo: Arquivo, destino: Path, progresso=lambda feito, total: None) -> Path:
-    """Baixa para `destino` (via um .part) e confere tamanho e, se o GitHub informou, o SHA-256."""
+    """Baixa para `destino` (via um .part) e confere o tamanho e o SHA-256 informado pelo GitHub.
+    Sem o SHA-256, não baixa: o programa seria trocado sem saber se é o publicado (1.21.1)."""
+    if not arquivo.sha256:
+        raise ErroDeAtualizacao(SEM_SOMA)
     parcial = destino.with_name(destino.name + ".part")
     soma = hashlib.sha256()
     feito = 0
@@ -155,7 +162,7 @@ def baixar(arquivo: Arquivo, destino: Path, progresso=lambda feito, total: None)
     except (URLError, OSError) as e:
         parcial.unlink(missing_ok=True)
         raise ErroDeAtualizacao("O download parou no meio. Confira a internet e tente de novo.") from e
-    if (arquivo.tamanho and feito != arquivo.tamanho) or (arquivo.sha256 and soma.hexdigest() != arquivo.sha256):
+    if (arquivo.tamanho and feito != arquivo.tamanho) or soma.hexdigest() != arquivo.sha256.lower():
         parcial.unlink(missing_ok=True)
         raise ErroDeAtualizacao("O arquivo baixado veio diferente do publicado. Nada foi trocado; tente de novo.")
     os.replace(parcial, destino)

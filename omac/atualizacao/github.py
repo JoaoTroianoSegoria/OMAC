@@ -37,7 +37,7 @@ class ErroDeAtualizacao(Exception):
 class Arquivo:
     url: str
     tamanho: int
-    sha256: str = ""  # o GitHub informa o "digest" dos arquivos novos; vazio = confere só o tamanho
+    sha256: str = ""  # o GitHub informa o "digest" dos arquivos novos; vazio = não dá para instalar daqui (1.21.1)
 
 
 @dataclass(frozen=True)

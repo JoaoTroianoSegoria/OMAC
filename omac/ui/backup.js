@@ -5,7 +5,7 @@
  */
 "use strict";
 
-const backup = { situacao: null, restaurando: null };
+const backup = { situacao: null, restaurando: null, avisado: "" };
 const UMA_HORA = 60 * 60 * 1000;
 
 modulos.backup = {
@@ -47,6 +47,11 @@ function desenharSituacaoDoBackup() {
   else if (!s.pasta) el.textContent = "Escolha a pasta onde os backups vão ficar.";
   else if (!s.ultimo) el.textContent = "Nenhum backup feito ainda.";
   else el.textContent = `Último backup: ${quandoFoi(s.ultimo)}${s.dias > 0 ? ` (há ${plural(s.dias, "dia", "dias")})` : ""}.`;
+  if (s.ultimo && s.arquivos_erro) {
+    el.classList.add("bk-erro");
+    el.append(` A cópia das notas e dos extratos não foi completa. ${s.arquivos_erro}.`
+      + (s.arquivos_ultimo ? ` A última completa foi em ${quandoFoi(s.arquivos_ultimo)}.` : ""));
+  }
   $("#bk-agora").disabled = !s.pasta;
 }
 
@@ -83,6 +88,7 @@ async function fazerBackupAgora() {
   }
   aplicarBackup(r);
   const extra = r.copiados ? ` e ${plural(r.copiados, "arquivo copiado", "arquivos copiados")} das notas e extratos` : "";
+  if (r.arquivos_erro) return mostrarToast(`Backup dos dados feito, mas faltou copiar notas ou extratos. ${r.arquivos_erro}`, { erro: true });
   toastDeArquivo(`Backup feito${extra}.`, r.arquivo);
 }
 
@@ -91,8 +97,19 @@ async function verificarBackup() {
   // Só um erro da chamada para aqui. A resposta de um backup que falhou também traz "erro" (o motivo,
   // para o aviso abaixo): antes da 1.20.2 ela parava aqui e o aviso nunca aparecia.
   if (r.erro && !("feito" in r)) return;
+  const avisado = backup.avisado;
   aplicarBackup(r);
-  if (r.feito) {
+  if (r.feito && r.arquivos_erro) {
+    // Tenta de novo a cada hora, mas o mesmo motivo só avisa uma vez (o Início e as Configurações continuam mostrando).
+    backup.avisado = r.arquivos_erro;
+    if (avisado !== r.arquivos_erro) {
+      mostrarToast(`Backup dos dados feito, mas faltou copiar notas ou extratos. ${r.arquivos_erro}`, {
+        erro: true, acoes: [["Abrir Configurações", () => irPara("config", "backup")]],
+      });
+    }
+    atualizarInicioSeAberto();
+  } else if (r.feito) {
+    backup.avisado = "";
     mostrarToast("Backup automático feito.");
     atualizarInicioSeAberto();
   } else if (r.falhou) {

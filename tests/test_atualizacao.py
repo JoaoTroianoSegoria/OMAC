@@ -214,3 +214,11 @@ def test_abrir_a_pagina_de_download(api, monkeypatch):
     monkeypatch.setattr(sistema, "abrir_link", abertos.append)
     api.atualizacao_abrir_pagina()
     assert abertos == [gh.PAGINA_RELEASES]
+
+
+def test_preparar_recusa_versao_sem_sha256(api, monkeypatch):
+    sem_soma = gh.VersaoNova("99.0.0", tag="v99.0.0", arquivos={64: gh.Arquivo("https://exemplo/a.zip", 10)})
+    monkeypatch.setattr(gh, "procurar", lambda: sem_soma)
+    api.atualizacao_procurar(True)
+    assert "SHA-256" in api.atualizacao_preparar("v99.0.0", 64)["erro"]
+    assert not api.atualizacao_progresso()  # não chegou a começar

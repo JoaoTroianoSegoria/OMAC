@@ -237,6 +237,16 @@ def dependentes(contatos: list[dict], contato_id: str) -> list[dict]:
     return [c for c in contatos if any(r["contato_id"] == contato_id for r in c["responsaveis"])]
 
 
+def nomes_dos_dependentes(contatos: list[dict]) -> dict[str, list[str]]:
+    """{contato_id: [nomes dos dependentes]} de todos de uma vez (a lista de Contatos perguntava
+    um por um, e o tempo crescia com o quadrado da quantidade)."""
+    indice: dict[str, list[str]] = {}
+    for c in contatos:
+        for responsavel_id in dict.fromkeys(r["contato_id"] for r in c["responsaveis"]):
+            indice.setdefault(responsavel_id, []).append(c["nome"])
+    return indice
+
+
 def tirar_vinculos(contatos: list[dict], contato_id: str) -> list[dict]:
     """Tira o contato da lista de responsáveis dos outros. Devolve o que tirou, para desfazer."""
     tirados = []

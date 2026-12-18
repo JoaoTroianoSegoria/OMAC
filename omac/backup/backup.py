@@ -63,16 +63,20 @@ def ultima_data_marcada(cfg: dict, hoje: date) -> date:
 
 
 def esta_na_hora(cfg: dict, agora: datetime) -> bool:
-    """Se o dia marcado caiu com o computador desligado, faz na próxima abertura."""
+    """Se o dia marcado caiu com o computador desligado, faz na próxima abertura. A cópia das notas
+    e dos extratos, se ligada, também precisa estar em dia (1.21.1)."""
     if not cfg["backup_automatico"] or not cfg["backup_pasta"]:
         return False
-    if not cfg["backup_ultimo"]:
-        return True
+    marcada = ultima_data_marcada(cfg, agora.date())
+    feitos = [cfg["backup_ultimo"]] + ([cfg["backup_arquivos_ultimo"]] if cfg["backup_arquivos"] else [])
+    return any(_antes_de(feito, marcada) for feito in feitos)
+
+
+def _antes_de(feito: str, marcada: date) -> bool:
     try:
-        ultimo = datetime.fromisoformat(cfg["backup_ultimo"]).date()
-    except ValueError:
+        return datetime.fromisoformat(feito).date() < marcada
+    except ValueError:  # nunca feito
         return True
-    return ultimo < ultima_data_marcada(cfg, agora.date())
 
 
 def dias_desde(cfg: dict, hoje: date) -> int | None:
@@ -143,25 +147,82 @@ def limpar_antigos(pasta: Path, guardar: int = GUARDAR) -> list[str]:
     return apagados
 
 
-def espelhar(origem: str, destino: Path) -> int:
-    """Copia para `destino` o que é novo ou mudou em `origem` (com as subpastas). Nunca apaga."""
-    if not origem or not Path(origem).is_dir():
+class CopiaIncompleta(Exception):
+    """A cópia das notas ou dos extratos não foi completa. `copiados`: quantos arquivos foram."""
+
+    def __init__(self, motivo: str, copiados: int = 0):
+        super().__init__(motivo)
+        self.copiados = copiados
+
+
+# Arquivos que o Windows e o Office criam sozinhos (o "~$" é a trava de uma planilha aberta).
+_SOBRAS = re.compile(r"^(~\$.*|thumbs\.db|desktop\.ini)$", re.IGNORECASE)
+MAX_FALHAS = 20  # o pendrive saiu no meio: não insiste em milhares de arquivos
+
+
+def espelhar(origem: str, destino: Path, pasta_backup: Path | None = None) -> int:
+    """Copia para `destino` o que é novo ou mudou em `origem` (com as subpastas). Nunca apaga.
+    Copia o que der; se algo ficou de fora, termina com CopiaIncompleta (1.21.1)."""
+    if not origem:
         return 0
-    copiados = 0
     raiz = Path(origem)
-    for arquivo in raiz.rglob("*"):
-        if not arquivo.is_file():
-            continue
-        alvo = destino / arquivo.relative_to(raiz)
-        st = arquivo.stat()
-        if alvo.exists():
-            at = alvo.stat()
-            if at.st_size == st.st_size and int(at.st_mtime) == int(st.st_mtime):
+    if not raiz.is_dir():
+        raise CopiaIncompleta(f"não encontrei a pasta “{origem}”")
+    _conferir_separadas(raiz, destino, pasta_backup or destino)
+    copiados, falhas = 0, []
+
+    def falhou(e: OSError):
+        falhas.append(e)
+
+    for pasta, _, nomes in os.walk(raiz, onerror=falhou):
+        for nome in nomes:
+            if _SOBRAS.match(nome):
                 continue
-        alvo.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(arquivo, alvo)
-        copiados += 1
+            arquivo = Path(pasta) / nome
+            try:
+                copiados += _copiar_se_mudou(arquivo, destino / arquivo.relative_to(raiz))
+            except OSError as e:
+                falhou(e)
+            if len(falhas) >= MAX_FALHAS:
+                break
+        if len(falhas) >= MAX_FALHAS:
+            break
+    if falhas:
+        qual = Path(str(falhas[0].filename or "")).name
+        quantos = "1 item" if len(falhas) == 1 else f"{len(falhas)} itens ou mais" if len(falhas) >= MAX_FALHAS \
+            else f"{len(falhas)} itens"
+        raise CopiaIncompleta(f"não consegui copiar {quantos}" + (f" (“{qual}”: " if qual else " (")
+                              + f"{falhas[0].strerror or falhas[0]})", copiados)
     return copiados
+
+
+def _conferir_separadas(origem: Path, destino: Path, pasta_backup: Path) -> None:
+    """Uma dentro da outra, a cópia copiaria a si mesma (e cresceria a cada vez)."""
+    origem, destino, pasta_backup = origem.resolve(), destino.resolve(), pasta_backup.resolve()
+    if pasta_backup.is_relative_to(origem) or destino.is_relative_to(origem):
+        raise CopiaIncompleta(f"a pasta do backup fica dentro de “{origem}”; escolha outra pasta para o backup")
+    if origem.is_relative_to(destino):
+        raise CopiaIncompleta(f"a pasta “{origem}” já é a cópia do backup; escolha a pasta original")
+
+
+def _copiar_se_mudou(arquivo: Path, alvo: Path) -> bool:
+    st = arquivo.stat()
+    if alvo.exists():
+        at = alvo.stat()
+        if at.st_size == st.st_size and int(at.st_mtime) == int(st.st_mtime):
+            return False
+    alvo.parent.mkdir(parents=True, exist_ok=True)
+    parcial = alvo.with_name(alvo.name + ".tmp")  # parou no meio: a cópia boa de antes continua lá
+    try:
+        shutil.copy2(arquivo, parcial)
+        os.replace(parcial, alvo)
+    except OSError:
+        try:
+            parcial.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    return True
 
 
 # --- Restaurar ----------------------------------------------------------------------------

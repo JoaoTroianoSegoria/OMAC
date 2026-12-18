@@ -57,8 +57,10 @@ PADRAO = {
     "backup_dia_semana": 0,  # 0 = segunda ... 6 = domingo
     "backup_dia_mes": 1,  # 1 a 28
     "backup_arquivos": False,  # guardar também as notas e os extratos
-    "backup_ultimo": "",  # data e hora do último backup que deu certo
+    "backup_ultimo": "",  # data e hora do último backup (o .zip dos dados) que deu certo
     "backup_erro": "",  # o que deu errado na última tentativa automática
+    "backup_arquivos_ultimo": "",  # a última cópia completa das notas e dos extratos (1.21.1)
+    "backup_arquivos_erro": "",  # por que a última cópia das notas e dos extratos não foi completa
 }
 
 _VALIDOS = {
@@ -128,7 +130,8 @@ def normalizar(cfg: dict) -> dict:
                   "assistente_nome", "chave_pix", "atualizacao_adiada_em", "site_nota",
                   "formato_arquivo", "servico_esperado", "servico_dependente",
                   "emissao_categoria",
-                  "backup_pasta", "backup_ultimo", "backup_erro"):
+                  "backup_pasta", "backup_ultimo", "backup_erro",
+                  "backup_arquivos_ultimo", "backup_arquivos_erro"):
         limpo[chave] = str(limpo[chave] or "")
     try:
         limpo["lembrete_fechamento_dia"] = min(28, max(0, int(limpo["lembrete_fechamento_dia"])))

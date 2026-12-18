@@ -8,8 +8,9 @@ on:
     types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
+# Só leitura para todos; quem publica ou apaga versões pede a escrita no próprio job (1.21.1).
 permissions:
-  contents: write  # para publicar a Release quando o número da versão mudar
+  contents: read
 
 jobs:
   windows:
@@ -149,6 +150,8 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: windows
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # publica a Release
     steps:
       - uses: actions/checkout@v4
 
@@ -192,6 +195,8 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     needs: windows
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # troca a pre-release do PR
     concurrency:
       group: teste-pr-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -230,6 +235,8 @@ jobs:
     name: Apagar a versão de teste do PR
     if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # apaga a pre-release do PR
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}

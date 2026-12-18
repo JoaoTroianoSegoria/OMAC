@@ -27,7 +27,28 @@ class BackupApi(ApiBase):
             "ultimo": cfg["backup_ultimo"],
             "dias": bk.dias_desde(cfg, datetime.now().date()),
             "erro": cfg["backup_erro"],
+            "arquivos": cfg["backup_arquivos"],
+            "arquivos_ultimo": cfg["backup_arquivos_ultimo"],
+            "arquivos_erro": cfg["backup_arquivos_erro"] if cfg["backup_arquivos"] else "",
         }
+
+    def _copiar_arquivos(self, agora: datetime) -> tuple[int, dict]:
+        """As notas e os extratos, cada um por si: um que falha não impede o outro nem desfaz o
+        backup dos dados. Devolve (quantos copiou, o que guardar na configuração)."""
+        base = Path(self._cfg["backup_pasta"])
+        copiados, erros = 0, []
+        for nome, chave in (("Notas", "pasta_notas"), ("Extratos", "pasta_extratos")):
+            try:
+                copiados += bk.espelhar(self._cfg[chave], base / nome, base)
+            except bk.CopiaIncompleta as e:
+                copiados += e.copiados
+                erros.append(f"{nome}: {e}")
+            except OSError as e:
+                traceback.print_exc()
+                erros.append(f"{nome}: {e.strerror or e}")
+        if erros:
+            return copiados, {"backup_arquivos_erro": "; ".join(erros)}
+        return copiados, {"backup_arquivos_erro": "", "backup_arquivos_ultimo": agora.isoformat(timespec="seconds")}
 
     def _fazer_backup(self) -> dict:
         with self._trava_backup:
@@ -40,18 +61,16 @@ class BackupApi(ApiBase):
                         raise bk.BackupInvalido("Os dados estão com um problema; o backup não foi feito para não "
                                                 "guardar uma cópia com defeito. " + self._armazem.bloqueio)
                     zip_feito = bk.fazer(pasta_dados, self._cfg["backup_pasta"], agora)
-                copiados = 0
-                if self._cfg["backup_arquivos"]:
-                    destino = Path(self._cfg["backup_pasta"])
-                    copiados += bk.espelhar(self._cfg["pasta_notas"], destino / "Notas")
-                    copiados += bk.espelhar(self._cfg["pasta_extratos"], destino / "Extratos")
             except (OSError, bk.BackupInvalido) as e:
                 traceback.print_exc()
                 if not self._armazem.bloqueio:  # só leitura: nem o aviso é gravado
                     self._mudar_cfg({"backup_erro": str(e) or e.__class__.__name__})
                 raise
-            self._mudar_cfg({"backup_ultimo": agora.isoformat(timespec="seconds"),
-                             "backup_erro": ""})
+            self._mudar_cfg({"backup_ultimo": agora.isoformat(timespec="seconds"), "backup_erro": ""})
+            copiados = 0
+            if self._cfg["backup_arquivos"]:
+                copiados, situacao = self._copiar_arquivos(agora)
+                self._mudar_cfg(situacao)
             return {"arquivo": str(zip_feito), "copiados": copiados}
 
     @seguro
@@ -66,7 +85,9 @@ class BackupApi(ApiBase):
         escolha = self._janela.create_file_dialog(webview.FileDialog.FOLDER, directory=inicial)
         if not escolha:
             return {"cancelado": True}
-        self._mudar_cfg({"backup_pasta": caminho_unico(escolha), "backup_erro": ""})
+        # Na pasta nova ainda não há cópia das notas e dos extratos.
+        self._mudar_cfg({"backup_pasta": caminho_unico(escolha), "backup_erro": "",
+                         "backup_arquivos_ultimo": "", "backup_arquivos_erro": ""})
         return {"config": self._cfg, **self._situacao_backup()}
 
     @seguro

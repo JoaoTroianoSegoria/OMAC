@@ -185,6 +185,7 @@ function avisoDoBackup(b) {
   if (!b.pasta) return b.atrasado ? ["Você ainda não tem backup. Escolha uma pasta em Configurações", "config", "backup"] : null;
   if (b.dias == null) return ["Ainda não foi feito nenhum backup", "config", "backup"];
   if (b.atrasado) return [`Último backup há ${b.dias} dias`, "config", "backup"];
+  if (b.arquivos_erro) return [`O backup não copiou todas as notas e extratos. ${b.arquivos_erro}`, "config", "backup"];
   return null;
 }
 
@@ -201,6 +202,7 @@ function pendenciasDeHoje(w) {
     if (contas.length) itens.push([`${plural(contas.length, "conta vence", "contas vencem")} até amanhã ou já venceu`, "lembretes", "contas"]);
     const notas = w.lembretes.notas_enviar;
     if (notas && notas.qtd) itens.push([`${plural(notas.qtd, "nota", "notas")} para enviar no WhatsApp`, "lembretes", "enviar"]);
+    else if (notas && notas.sem_acesso) itens.push([`Não consegui abrir “${notas.sem_acesso}”: confira se falta nota para enviar`, "lembretes", "enviar"]);
     const livres = w.lembretes.livres || [];
     if (livres.length) itens.push([`${plural(livres.length, "lembrete em aberto", "lembretes em aberto")}`, "lembretes", "livres"]);
   }

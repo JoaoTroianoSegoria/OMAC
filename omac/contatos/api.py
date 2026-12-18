@@ -37,6 +37,7 @@ class ContatosApi(ApiBase):
             qtd_atendimentos[a["contato_id"]] = qtd_atendimentos.get(a["contato_id"], 0) + 1
         destinatario = self._armazem.ler(esquema.LEMBRETES)["destinatario"]
         por_id = {c["id"]: c for c in contatos}
+        dependentes = ct.nomes_dos_dependentes(contatos)
 
         lista = []
         for c in sorted(contatos, key=lambda c: normalizar(c["nome"])):
@@ -48,7 +49,7 @@ class ContatosApi(ApiBase):
                                   "cpf": por_id.get(r["contato_id"], {}).get("cpf", ""),
                                   "papel_texto": ct.PAPEIS.get(r["papel"], "responsável")}
                                  for r in c["responsaveis"] if r["contato_id"] in nomes],
-                "dependentes": [d["nome"] for d in ct.dependentes(contatos, c["id"])],
+                "dependentes": dependentes.get(c["id"], []),
                 "tratamento": None if t is None else {
                     "id": t["id"], "situacao": orto.situacao(t), "valor_centavos": t["valor_centavos"],
                     "alta_inicio": t["alta_inicio"], "alta_fim": t["alta_fim"]},
