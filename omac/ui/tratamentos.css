@@ -81,54 +81,69 @@
 
 .btn-perigo { color: var(--erro); margin-right: auto; }
 
-/* Histórico: uma coluna por mês */
-.ag-hist-barra { align-items: center; justify-content: space-between; }
-.ag-hist-periodo { flex: 1 1 12rem; text-align: center; }
 .ag-seta-esq { transform: rotate(90deg); }
 .ag-seta-dir { transform: rotate(-90deg); }
-.ag-hist { table-layout: fixed; }
-.ag-hist th[scope="row"] { font-weight: 500; text-align: left; overflow-wrap: anywhere; }
-.ag-hist th[scope="row"] .etiqueta { margin-left: .4rem; }
+
+/* Histórico: a situação no mês da roda e a trilha dos últimos meses */
+#ag-hist-resumo .prop { flex-basis: 100%; }
+#ag-hist-resumo .cartao-valor { font-size: 1.55rem; line-height: 1.25; }
+.ag-hist-fora { margin-left: auto; }
+.ag-hist-fora, .ag-hist-fora + .cartao { text-align: right; }
+.ag-hist-fora .cartao-rotulo, .ag-hist-fora + .cartao .cartao-rotulo { justify-content: flex-end; }
+.ag-hist th[scope="row"] { font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.ag-hist th[scope="row"] small { display: inline-block; font-size: .8rem; font-weight: 500; color: var(--texto-2); white-space: nowrap; }
 .ag-hist-nome {
-  border: 0; background: none; padding: .2rem 0; font: inherit; color: inherit; cursor: pointer;
-  text-align: left; text-decoration: underline; text-decoration-color: var(--linha); text-underline-offset: .2em;
+  border: 0; background: none; padding: .2rem 0; margin-right: .6rem; font: inherit; color: inherit; cursor: pointer;
+  text-align: left; text-decoration: underline transparent; text-underline-offset: .2em;
 }
 .ag-hist-nome:hover { text-decoration-color: currentColor; }
-.ag-hist .ag-hist-mes { width: 5.2rem; text-align: center; line-height: 1.25; padding-inline: .15rem; }
-.ag-hist-mes span { display: block; text-transform: capitalize; }
-.ag-hist-mes small { display: block; font-weight: 500; color: var(--texto-3); font-size: .72rem; }
-.ag-hist-prop { display: block; width: 75%; height: .22rem; margin: .25rem auto 0; border-radius: 99px; background: var(--campo); overflow: hidden; }
-.ag-hist-prop::before { content: ""; display: block; height: 100%; transform: scaleX(var(--fracao)); transform-origin: left; background: var(--pago); }
-.ag-hist .ag-hist-celula { position: relative; text-align: center; padding: .25rem 0; }
-.ag-hist :is(th[aria-current], .ag-atual) { background: color-mix(in srgb, var(--pago) 9%, var(--folha)); }
-.ag-hist thead th[aria-current] { border-bottom: 2px solid var(--pago); }
-.ag-hist-botao {
-  display: inline-grid; place-items: center; min-width: 2.4rem; min-height: 2.2rem;
-  padding: 0; border: 0; border-radius: var(--raio-p); background: none; vertical-align: middle;
+.ag-hist .ag-hist-c-sit { width: 11rem; }
+.ag-hist .ag-hist-c-trilha { width: 16rem; padding-right: 0; }
+.ag-hist .ag-hist-sit { border: 0; width: 9.4rem; height: 2rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+span.ag-hist-sit { cursor: default; }
+span.ag-hist-sit:active { scale: none; }
+.ag-hist .ag-hist-sit.ag-falta { border: 1px dashed var(--texto-3); color: var(--texto-2); background: none; }
+.ag-hist-sit.ag-falta:hover { background: var(--campo); }
+.ag-sit-alta { color: var(--aviso-texto); background: var(--aviso-fundo); }
+.ag-sit-fim { color: var(--ok); background: color-mix(in srgb, var(--pago) 15%, transparent); }
+.ag-hist-fim > * { background: color-mix(in srgb, var(--pago) 9%, var(--folha)); }
+[data-contraste="alto"] .ag-hist .ag-hist-sit { border: 2px solid currentColor; background: none; color: var(--texto); }
+[data-contraste="alto"] .ag-hist-fim > * { background: none; }
+[data-contraste="alto"] .ag-hist-fim > :first-child { box-shadow: inset .2rem 0 var(--pago); padding-left: .75rem !important; }
+
+.ag-trilha { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ag-trilha > span { position: relative; display: grid; place-items: center; }
+.ag-trilha > button { height: 1.7rem; padding: 0; border: 0; border-radius: 99px; background: none; font: inherit; color: var(--texto-2); }
+.ag-trilha > button:hover { background: var(--campo); }
+.ag-trilha > [aria-current] { color: var(--texto); font-weight: 700; box-shadow: inset 0 -.15rem var(--pago); border-radius: 0; }
+@container folha (max-width: 40rem) {
+  .ag-hist .ag-hist-c-trilha { width: 10.5rem; }
+  .ag-hist .ag-hist-c-sit { width: 9.6rem; }
+  .ag-hist .ag-hist-sit { width: 8.6rem; }
 }
-.ag-hist-botao:hover { background: var(--acento-suave); }
-.ag-hist-botao:focus-visible { outline-offset: -2px; }
-@container folha (max-width: 45rem) {
-  .ag-hist .ag-hist-mes { width: clamp(3.25rem, 11cqi, 4.6rem); }
-  .ag-hist th[scope="row"] { padding-right: .25rem; }
+/* Folha estreita: a trilha desce para baixo do nome. */
+@container folha (max-width: 33rem) {
+  .ag-hist, .ag-hist :is(thead, tbody) { display: block; }
+  .ag-hist tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--linha); }
+  .ag-hist thead th:not(.ag-hist-c-trilha) { display: none; }
+  .ag-hist :is(td, th) { width: auto !important; height: auto !important; border: 0 !important; }
+  .ag-hist .ag-hist-c-trilha { grid-column: 1 / -1; }
 }
 
-.ag-marca {
-  display: inline-grid; place-items: center; flex: none; width: 1.55rem; height: 1.55rem;
-  font-size: .9rem; font-weight: 700; border-radius: 50%;
-}
-.ag-marca .ic { width: 1rem; height: 1rem; stroke-width: 2.6; }
+.ag-marca { display: inline-grid; place-items: center; flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; }
+.ag-marca .ic { width: .95rem; height: .95rem; stroke-width: 2.6; }
 .ag-veio { background: var(--ok); color: var(--ok-texto); }
-.ag-nao_veio { color: var(--erro); border: 1px solid var(--nao-pago); }
-.ag-falta_vir { color: var(--texto-2); border: 1px dotted currentColor; padding-bottom: .35rem; line-height: 1; }
-.ag-fora { color: var(--texto-3); }
-.ag-alta { color: var(--aviso-texto); background: var(--aviso-fundo); border: 1px solid var(--aviso-borda); font-size: .64rem; }
+.ag-nao_veio { color: var(--erro); box-shadow: inset 0 0 0 1.5px var(--nao-pago); }
+.ag-falta_vir { box-shadow: inset 0 0 0 1.5px var(--a-receber); }
+.ag-fora::before { content: ""; width: .6rem; height: .15rem; border-radius: 99px; background: var(--texto-3); opacity: .5; }
+.ag-alta { color: var(--aviso-texto); background: var(--aviso-fundo); box-shadow: inset 0 0 0 1px var(--aviso-borda); }
+.ag-finalizado { color: var(--ok); background: color-mix(in srgb, var(--pago) 22%, var(--folha)); }
 
-/* Cada mês desenha a sua metade do traço, até o limite da célula. */
+/* Cada mês desenha a sua metade do traço, até o limite dele. */
 .ag-em-tratamento:has(+ .ag-em-tratamento)::after,
 .ag-em-tratamento + .ag-em-tratamento::before {
   content: ""; position: absolute; pointer-events: none;
-  top: 50%; right: 0; height: 1px; width: calc(50% - .775rem); background: var(--a-receber);
+  top: calc(50% - .5px); right: 0; height: 1px; width: calc(50% - .7rem); background: var(--a-receber);
 }
 .ag-em-tratamento + .ag-em-tratamento::before { right: auto; left: 0; }
 
@@ -139,7 +154,7 @@
 .ag-hist-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 50vh; overflow-y: auto; }
 .ag-hist-lista li { position: relative; display: flex; align-items: center; gap: .6rem; padding: .55rem 0; }
 .ag-hist-lista .ag-em-tratamento::before, .ag-hist-lista .ag-em-tratamento::after {
-  left: .775rem; top: 0; width: 1px; height: calc(50% - .775rem);
+  left: .7rem; top: 0; width: 1px; height: calc(50% - .7rem);
 }
 .ag-hist-lista .ag-em-tratamento::after { top: auto; bottom: 0; }
 .ag-hist-texto { margin-left: auto; color: var(--texto-2); }
@@ -147,7 +162,7 @@
 [data-contraste="alto"] .ag-veio { background: var(--acento); color: var(--acento-texto); }
 [data-contraste="alto"] .ag-nao_veio,
 [data-contraste="alto"] .ag-alta { color: var(--texto); }
-[data-contraste="alto"] .ag-alta { border: 1px solid currentColor; background: none; }
+[data-contraste="alto"] :is(.ag-alta, .ag-finalizado) { box-shadow: inset 0 0 0 1px currentColor; background: none; }
 
 [data-contraste="alto"] .btn-perigo,
 [data-contraste="alto"] .ag-qtd { color: inherit; }

@@ -351,18 +351,23 @@ input::placeholder, textarea::placeholder { color: var(--texto-3); opacity: 1; }
 .cartao-avisos { cursor: default; }
 .cartao-avisos.tem { cursor: pointer; }
 .cartao-avisos.tem .cartao-valor { color: var(--aviso-texto); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .18em; }
-.prop { display: flex; gap: 3px; height: .65rem; }
+/* Quem arredonda as pontas é a barra: a parte zerada some e a última continua redonda. */
+.prop { display: flex; gap: 3px; height: .65rem; border-radius: 99px; overflow: hidden; }
 .prop i { flex: 0 1 0; border-radius: 4px; background: var(--cor); transition: flex-grow .5s var(--mola-calma); }
-.prop i:first-child { border-radius: 99px 4px 4px 99px; }
-.prop i:last-child { border-radius: 4px 99px 99px 4px; }
 .cor-pago { --cor: var(--pago); } .cor-receber { --cor: var(--a-receber); } .cor-nao { --cor: var(--nao-pago); }
 .marca-cor { width: .62rem; height: .62rem; border-radius: .25rem; background: var(--cor); flex: none; }
 
 /* ---------- Valores escondidos (o olho) ----------
  * Sem <html data-valores="visiveis">, todo valor aparece como "R$ ----" (o app abre assim). */
-.dinheiro .d-real { display: none; }
-[data-valores="visiveis"] .dinheiro .d-real { display: inline; }
-[data-valores="visiveis"] .dinheiro .d-oculto { display: none; }
+.dinheiro { display: inline-grid; white-space: nowrap; }
+.dinheiro > * { grid-area: 1 / 1; }
+.dinheiro .d-real { visibility: hidden; }
+[data-valores="visiveis"] .dinheiro .d-real { visibility: visible; }
+[data-valores="visiveis"] .dinheiro .d-oculto { visibility: hidden; }
+.c-valor .dinheiro { min-width: 6rem; justify-items: end; }
+[data-balao] { text-decoration: underline dotted; text-underline-offset: .2em; }
+/* Texto comprido numa linha só: inteiro no balão (visual.js). */
+.corta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dinheiro .d-oculto { letter-spacing: .04em; }
 .olho[aria-pressed="true"] .ic { color: var(--acento); }
 
@@ -507,6 +512,7 @@ input[type="range"]:active::-webkit-slider-thumb { scale: 1.14; }
 .bolha:popover-open { opacity: 1; scale: 1; transition: opacity .12s, scale .3s var(--mola-calma), overlay .3s allow-discrete, display .3s allow-discrete; }
 @starting-style { .bolha:popover-open { opacity: 0; scale: .8; } }
 .bolha:not(:popover-open) { pointer-events: none; }
+.balao { padding: .55rem .85rem; border-radius: .95rem; font-size: .92rem; line-height: 1.4; pointer-events: none; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .bolha p { padding: .5rem .6rem; font-size: .9rem; }
 
 /* A tela vem do lado em que ela está no menu (--vem: 1 = mais embaixo, -1 = mais em cima). */

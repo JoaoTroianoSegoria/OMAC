@@ -308,6 +308,8 @@ function escolherSituacao(situacao) {
   contatos.situacao = situacao;
   $$(".ag-situacoes .escolha").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.situacao === situacao)));
   $("#ag-alta-campos").hidden = situacao !== "alta";
+  $("#ag-fim-campo").hidden = situacao !== "finalizado";
+  if (situacao === "finalizado" && !$("#ag-finalizado-em").value) $("#ag-finalizado-em").value = hojeISO();
 }
 
 function ligarOrto(ligado) {
@@ -399,6 +401,8 @@ function preencherContato(c) {
   $("#ag-valor").value = t ? valorParaCampo(t.valor_centavos) : "";
   $("#ag-alta-inicio").value = t ? t.alta_inicio : "";
   $("#ag-alta-fim").value = t ? t.alta_fim : "";
+  $("#ag-finalizado-em").max = hojeISO();
+  $("#ag-finalizado-em").value = t ? t.finalizado_em || "" : "";
   escolherSituacao(t ? t.situacao : "ativo");
   $("#ct-apagar").hidden = !c;
   $("#ag-ver-historico").hidden = !t;
@@ -486,6 +490,7 @@ async function salvarContato(e) {
     situacao,
     alta_inicio: $("#ag-alta-inicio").value,
     alta_fim: $("#ag-alta-fim").value,
+    finalizado_em: $("#ag-finalizado-em").value,
   }, anterior ? anterior.id : null);
   if (r.erro) {
     // Um aviso comum ficaria escondido atrás da janela.

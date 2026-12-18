@@ -19,7 +19,6 @@
 }
 #rel-entrega .prop { flex-basis: 100%; }
 #rel-entrega .prop i { transition: none; }
-#rel-entrega .prop:has([hidden]) i { border-radius: 99px; }
 
 /* ---------- Avisos ---------- */
 .rel-alerta {

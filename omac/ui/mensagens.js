@@ -106,6 +106,7 @@ const rotulosMn = {
   "nome-do-responsavel": "nome de quem recebe",
   "primeiro-nome-do-responsavel": "primeiro nome de quem recebe",
   "mes-atual": "mês atual",
+  "mes-seguinte": "mês seguinte",
   "dia-da-consulta": "dia da consulta",
   assinatura: "assinatura",
 };

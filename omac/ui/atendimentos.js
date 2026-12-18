@@ -218,9 +218,9 @@ function desenharFicha() {
   const vazio = ficha.atendimentos.length === 0;
   seletoresDaFicha();
   $("#pg-mes-nome").textContent = `${MESES[ficha.mes - 1]} de ${ficha.ano}`;
-  $("#pg-recebido").replaceChildren(dinheiro(t.recebido_centavos));
-  $("#pg-a-receber").replaceChildren(dinheiro(t.a_receber_centavos));
-  $("#pg-nao-pago").replaceChildren(dinheiro(t.nao_pago_centavos));
+  $("#pg-recebido").replaceChildren(dinheiroCurto(t.recebido_centavos));
+  $("#pg-a-receber").replaceChildren(dinheiroCurto(t.a_receber_centavos));
+  $("#pg-nao-pago").replaceChildren(dinheiroCurto(t.nao_pago_centavos));
   $("#pg-sem-nota").textContent = String(t.sem_nota);
   [t.recebido_centavos, t.a_receber_centavos, t.nao_pago_centavos].forEach((v, i) => {
     const parte = $("#pg-prop").children[i];
@@ -323,7 +323,7 @@ function linhaDoAtendimento(a) {
     usar.dataset.acao = "pg-usar-nota";
     usar.dataset.id = a.id;
     usar.dataset.dia = a.nota_outra_data;
-    usar.textContent = `nota ${dataBR(a.nota_outra_data).slice(0, 5)} · usar`;
+    usar.textContent = `usar ${dataBR(a.nota_outra_data).slice(0, 5)}`;
     usar.title = `A nota nº ${a.nota_numero} saiu com competência ${dataBR(a.nota_outra_data)}; o pagamento está ${dataBR(a.pago_em)}. Clique para usar ${dataBR(a.nota_outra_data)}.`;
     tdNota.append(document.createElement("br"), usar);
   }
@@ -348,9 +348,9 @@ function linhaDoAtendimento(a) {
   tr.append(
     tdPago,
     celula(nomeComFicha(a.nome, a.contato_id)),
-    a.tratamento ? celula(a.tratamento, "pg-c-tratamento") : celula("—", "pg-c-tratamento ag-sem-dado"),
+    a.tratamento ? celula(texto("span", a.tratamento, "corta"), "pg-c-tratamento") : celula("—", "pg-c-tratamento ag-sem-dado"),
     celulaDaData(a),
-    a.valor_centavos == null ? celula("Sem valor", "c-valor ag-sem-dado") : celula(dinheiro(a.valor_centavos), "c-valor"),
+    a.valor_centavos == null ? celula("Sem valor", "c-valor ag-sem-dado") : celula(dinheiroCurto(a.valor_centavos), "c-valor"),
     a.forma_texto ? celula(a.forma_texto, "pg-c-forma") : celula("—", "pg-c-forma ag-sem-dado"),
     tdNota,
     tdAcao,
@@ -907,7 +907,11 @@ function desenharRegua(corpo, f, w) {
       coluna.append(barra);
     }
     dia.append(coluna, texto("small", String(i + 1)));
-    if (vence.length) dia.append(document.createElement("em"));
+    // O lugar do traço existe em todos os dias: pagar a última conta não muda a altura da régua.
+    const conta = texto("span", "", "rg-vence");
+    if (vence.length) conta.append(document.createElement("i"));
+    if (vence.length > 1) conta.append(texto("b", String(vence.length)));
+    dia.append(conta);
     return dia;
   }));
   corpo.closest(".ini-cartao").classList.add("ini-regua");

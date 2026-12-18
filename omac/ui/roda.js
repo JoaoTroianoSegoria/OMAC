@@ -1,6 +1,7 @@
-/* OMAC — a roda dos meses, em cima da folha, nas telas que têm mês: Atendimentos (o mês da ficha)
- * e Relatório mensal (o mês do relatório). Gira com inércia e encaixa no mês; aceita rodinha do
- * mouse, setas, Page Up/Down (um ano) e clique. Clicar no mês do meio abre a bolha para pular anos.
+/* OMAC — a roda dos meses, em cima da folha, nas telas que têm mês: Atendimentos (o mês da ficha),
+ * Relatório mensal (o mês do relatório) e o Histórico de Tratamentos. Gira com inércia e encaixa no
+ * mês; aceita rodinha do mouse, setas, Page Up/Down (um ano) e clique. Clicar no mês do meio abre a
+ * bolha para pular anos.
  *
  * Quem manda no mês continua sendo cada módulo: a roda só lê (fonteDaRoda) e pede a troca.
  * O evento "omac-mes" avisa que o mês, os totais ou a tela mudaram. */
@@ -25,6 +26,11 @@ function fonteDaRoda() {
       nome: notas ? ["nota", "notas"] : ["lançamento", "lançamentos"], curto: notas ? null : ["lanç.", "lanç."],
       parada: notas && notasEstado.escopo !== "mes", // pesquisando no ano ou num período: o mês não vale
     };
+  }
+  if (estado.view === "tratamentos" && agenda.aba === "historico") {
+    const [ano, mes] = fimDoHistorico();
+    return { ano, mes, meses: agenda.historico?.contagem || [], nome: ["paciente veio", "pacientes vieram"], curto: ["veio", "vieram"],
+      ir: irParaMesDoHistorico, ate: agenda.ano * 12 + agenda.mes - 1 };
   }
   return null;
 }
@@ -63,6 +69,8 @@ function atualizarRoda() {
 
 /* Gira já e só pede o mês quando a pessoa para: passar por cinco meses não lê os cinco. */
 function girarPara(indice, v, esperar = 160) {
+  const { ate } = fonteDaRoda() || {};
+  if (ate != null) indice = Math.min(indice, ate); // depois do mês atual não há histórico: volta
   roda.mola.amort = v ? 0.84 : 1; // só quica se a mão jogou
   roda.mola.para(indice, v);
   clearTimeout(roda.espera);
@@ -186,6 +194,7 @@ function desenharBolhaDoMes() {
     b.setAttribute("aria-label", `${nome} de ${roda.ano}${n ? `, ${plural(n, ...roda.nome)}` : ""}`);
     b.dataset.indice = i;
     if (i === atual) b.setAttribute("aria-current", "true");
+    b.disabled = i > (fonteDaRoda()?.ate ?? Infinity);
     return b;
   }));
 }

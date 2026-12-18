@@ -6,6 +6,7 @@ o atendido de cada mês e o histórico. Criar, alterar e apagar é pela janela d
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date, timedelta
 
 from ..contatos import contatos as ct
@@ -89,23 +90,30 @@ class TratamentosApi(ApiBase):
 
     @seguro
     def tratamentos_historico(self, ano: int, mes: int, quantos: int = 6):
-        """Os `quantos` meses que terminam em (ano, mês): uma coluna por mês, uma linha por paciente."""
+        """O mês pedido e os anteriores (`quantos` ao todo): uma linha por paciente, com a situação em cada
+        mês, o dia em que veio no mês pedido e se já tinha finalizado nele. `contagem` é da roda dos meses."""
         hoje = date.today()
         meses = orto.meses_ate(int(ano), int(mes), max(1, min(int(quantos), 12)))
+        chave = orto.chave_do_mes(*meses[-1])
         tratamentos, contatos = self._tratamentos_e_contatos()
         linhas = []
         for t in sorted(tratamentos, key=lambda t: normalizar(contatos[t["contato_id"]]["nome"])):
             celulas = [orto.situacao_no_mes(t, a, m, hoje) for a, m in meses]
-            if any(celulas):  # quem não era paciente em nenhum desses meses fica de fora
+            # Fica de fora quem não era paciente em nenhum desses meses, ou já tinha finalizado em todos.
+            if any(c not in (orto.FORA, orto.TERMINOU) for c in celulas) or (
+                    t["finalizado_em"][:7] in [orto.chave_do_mes(a, m) for a, m in meses]):
                 linhas.append({"id": t["id"], "nome": contatos[t["contato_id"]]["nome"],
-                               "situacao": orto.situacao(t), "meses": celulas})
+                               "situacao": orto.situacao(t), "meses": celulas, "dia": orto.dia_que_veio(t, chave),
+                               "finalizado_em": t["finalizado_em"] if orto.finalizado_no_mes(t, chave) else ""})
         colunas = []
         for i, (a, m) in enumerate(meses):
             do_mes = [linha["meses"][i] for linha in linhas]
             colunas.append({"ano": a, "mes": m, "chave": orto.chave_do_mes(a, m),
                             "veio": do_mes.count(orto.VEIO),
                             "esperados": sum(c in (orto.VEIO, orto.NAO_VEIO, orto.FALTA_VIR) for c in do_mes)})
-        return {"meses": colunas, "pacientes": linhas, "hoje": orto.chave_do_mes(hoje.year, hoje.month)}
+        vieram = Counter(m for t in tratamentos for m in t["atendidos"])
+        return {"meses": colunas, "pacientes": linhas, "hoje": orto.chave_do_mes(hoje.year, hoje.month),
+                "contagem": [[int(m[:4]), int(m[5:7]), n] for m, n in sorted(vieram.items())]}
 
     @seguro
     def tratamentos_historico_paciente(self, tratamento_id: str):
@@ -118,21 +126,34 @@ class TratamentosApi(ApiBase):
 
     @seguro
     def tratamentos_preparar_mensagens(self, tratamento_id: str):
-        """Uma lista de destinos (o paciente e cada responsável), cada um com as três mensagens."""
+        """Uma lista de destinos (o paciente e cada responsável), cada um com as mensagens.
+
+        Quem já foi agendado ou atendido neste mês ganha duas opções de manutenção: a deste mês e a do
+        mês seguinte, que já vem escolhida (menos se a consulta deste mês ainda vai acontecer)."""
         tratamentos, contatos = self._tratamentos_e_contatos()
         t = orto.buscar(tratamentos, tratamento_id)
         paciente = contatos[t["contato_id"]]
         hoje = date.today()
+        proximo = orto.proximo_mes(hoje)
+        consulta, do_proximo = orto.proxima_consulta(t, hoje), orto.consulta_no_mes(t, proximo)
+        atendido = orto.atendido_no_mes(t, hoje)
+        duas = orto.situacao(t) != orto.FINALIZADO and (
+            atendido or orto.agendado_no_mes(t, hoje) or t["agendado_para"] == proximo)
+        if duas and do_proximo:
+            consulta = ""  # a consulta marcada é a do mês seguinte
         destinos = []
         for d in ct.destinos(list(contatos.values()), paciente):
             responsavel = d["nome"] if d["papel"] else ""
             destinos.append({**d, "mensagens": msg.todas(self._cfg, paciente["nome"], hoje, t["valor_centavos"],
-                                                         responsavel, consulta=orto.proxima_consulta(t, hoje))})
+                                                         responsavel, consulta, duas, do_proximo)})
         # Para o histórico (1.18.0): qual mensagem do catálogo cada botão manda.
-        chaves = {msg.AGENDAR: cat.CONFIRMAR if orto.proxima_consulta(t, hoje) else cat.AGENDAR,
+        chaves = {msg.AGENDAR: cat.CONFIRMAR if consulta else cat.AGENDAR,
                   msg.COBRAR: cat.PIX_MANUTENCAO, msg.RETORNO: cat.RETORNO}
+        if duas:
+            chaves[msg.AGENDAR_PROXIMO] = cat.CONFIRMAR if do_proximo else cat.AGENDAR_PROXIMO
         return {"id": t["id"], "contato_id": paciente["id"], "nome": paciente["nome"], "destinos": destinos,
-                "chaves": chaves,
+                "chaves": chaves, "tipos": msg.opcoes(hoje, duas),
+                "tipo": msg.AGENDAR_PROXIMO if duas and (atendido or not consulta) else msg.AGENDAR,
                 "escolhido": ct.destino_escolhido(list(contatos.values()), paciente)["contato_id"]}
 
     @seguro

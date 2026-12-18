@@ -221,6 +221,47 @@ function dataNoAltoDaLista() {
   return tr?.querySelector(".c-data")?.lastChild?.textContent.slice(0, 5) || "";
 }
 
+/* ---------- Balão: o texto inteiro por cima, sem mexer na lista ----------
+ *
+ * Aparece ao parar o mouse (ou chegar com o teclado) num texto cortado (.corta) ou num valor curto
+ * (data-balao). Passando de um para outro, o seguinte abre na hora. */
+modulos.balao = {
+  ligar() {
+    const el = $("#balao");
+    let alvo = null, espera = 0, fechouEm = 0;
+    const fechar = () => {
+      clearTimeout(espera);
+      alvo = null;
+      if (el.matches(":popover-open")) { el.hidePopover(); fechouEm = performance.now(); }
+    };
+    const abrir = () => {
+      if (!alvo?.isConnected) return;
+      el.textContent = alvo.dataset.balao || alvo.textContent;
+      const a = alvo.getBoundingClientRect();
+      el.showPopover();
+      const [w, h] = [el.offsetWidth, el.offsetHeight];
+      const emCima = a.top > h + 12;
+      const x = Math.max(12, Math.min(innerWidth - w - 12, alvo.dataset.balao ? a.right - w + 12 : a.left - 12));
+      Object.assign(el.style, { left: `${x}px`, top: `${emCima ? a.top - h - 6 : a.bottom + 6}px`, transformOrigin: `${a.left + Math.min(a.width, w) / 2 - x}px ${emCima ? h : 0}px` });
+    };
+    const ver = (e) => {
+      const novo = e.target.closest?.("[data-balao], .corta");
+      if (novo === alvo) return;
+      fechar();
+      if (!novo || (!novo.dataset.balao && novo.scrollWidth <= novo.clientWidth)) return;
+      alvo = novo;
+      if (performance.now() - fechouEm < 300) abrir();
+      else espera = setTimeout(abrir, 220);
+    };
+    document.addEventListener("pointerover", ver);
+    document.addEventListener("focusin", ver);
+    document.addEventListener("focusout", fechar);
+    document.documentElement.addEventListener("pointerleave", fechar);
+    for (const tipo of ["pointerdown", "scroll", "wheel"]) document.addEventListener(tipo, fechar, { capture: true, passive: true });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") fechar(); });
+  },
+};
+
 /* ---------- Bolha ---------- */
 
 /* `el`: um elemento com o atributo popover (o navegador fecha com Esc ou clicando fora). Abre

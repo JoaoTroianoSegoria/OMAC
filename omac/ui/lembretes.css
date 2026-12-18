@@ -33,6 +33,7 @@
   display: grid; place-items: center; width: min(100%, 1.2rem); aspect-ratio: 1; border-radius: 50%;
   background: var(--cor); color: var(--folha); font-weight: 800; font-size: .8rem; line-height: 1; cursor: help;
 }
+#lb-regua .lb-ponto.cor-nao { border: 0; background: var(--erro); color: var(--folha); }
 .lb-ponto.cor-pago { background: var(--ok); color: var(--ok-texto); }
 .lb-ponto.cor-receber { background: none; border: 2px solid var(--cor); color: var(--texto); } /* vazia, como o "Em aberto" */
 .lb-ponto:is(:hover, :focus)::after {

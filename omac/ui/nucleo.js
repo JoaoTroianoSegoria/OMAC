@@ -43,7 +43,7 @@ const api = () => window.pywebview.api;
 /* Um script vazio ou cortado não gera erro nenhum: sem esta conferência, a tela fica muda. */
 const MODULOS_ESPERADOS = ["inicio", "relatorio", "notas", "extrato", "lembretes", "modelos", "contatos", "tratamentos", "atendimentos",
   "backup", "resumo", "atualizacao", "configuracoes", "emitir", "menu", "mensagem", "textos",
-  "config", "cfgMenu", "visual", "roda"];
+  "config", "cfgMenu", "visual", "balao", "roda"];
 const ARQUIVO_DO_MODULO = { config: "cfg-menu", cfgMenu: "cfg-menu" };
 
 async function conferirModulos() {
@@ -348,7 +348,7 @@ function celula(conteudo, classe = "") {
 /* ---------- Valores escondidos (o olho) ----------
  *
  * Todo valor em reais da tela passa por dinheiro(): o valor de verdade e "R$ ----" ficam
- * os dois no elemento, e o CSS mostra um ou outro conforme <html data-valores>. Assim o
+ * os dois no mesmo lugar, e o CSS mostra um ou outro conforme <html data-valores>: nada anda. Assim o
  * olho troca tudo na hora, em todas as telas, sem desenhar nada de novo. O app sempre
  * abre com os valores escondidos; depois de alguns minutos parado, eles se escondem de novo.
  */
@@ -360,6 +360,22 @@ function dinheiro(centavos, formatar = (v) => real.format(v)) {
   const oculto = Object.assign(document.createElement("span"), { className: "d-oculto", textContent: OCULTO });
   oculto.setAttribute("aria-label", "valor escondido");
   span.append(Object.assign(document.createElement("span"), { className: "d-real", textContent: formatar(centavos / 100) }), oculto);
+  return span;
+}
+
+/* Nas listas e nos totais o valor tem lugar para "R$ 99.999,99". Acima disso aparece curto
+ * ("R$ 123,5 mil") e inteiro no balão (data-balao, visual.js) e para o leitor de tela. */
+const realCurto = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 });
+
+function dinheiroCurto(centavos) {
+  if (Math.abs(centavos) < 1e7) return dinheiro(centavos);
+  const span = dinheiro(centavos, (v) => realCurto.format(v));
+  const inteiro = real.format(centavos / 100);
+  const curto = span.querySelector(".d-real");
+  curto.dataset.balao = inteiro;
+  curto.tabIndex = 0;
+  curto.setAttribute("role", "img");
+  curto.setAttribute("aria-label", inteiro);
   return span;
 }
 

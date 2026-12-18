@@ -14,21 +14,27 @@ const agenda = {
   finalizados: [],
   proximoMes: "", // "AAAA-MM" do mês seguinte (o "agendar o próximo mês")
   agendando: null, // {id, qual} da janela de agendar
-  histFim: null, // [ano, mês] da última coluna do histórico (null = mês atual)
+  histFim: null, // [ano, mês] escolhido na roda do histórico (null = mês atual)
   historico: null,
   pedidoHistorico: 0,
 };
 
 const HIST_MESES = 6;
 const SITUACAO_NO_MES = {
-  veio: "veio", nao_veio: "não veio", falta_vir: "ainda não veio", alta: "de alta", "": "não era paciente",
+  veio: "veio", nao_veio: "não veio", falta_vir: "ainda não veio", alta: "de alta",
+  finalizado: "finalizado", "": "não era paciente",
 };
 const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 modulos.tratamentos = {
   aoMostrar: carregarAgenda,
   carregar: carregarAgenda,
-  antesDeMostrar(aba) { agenda.aba = aba; }, // a aba vale já no carregamento, que vem ao mostrar a tela
+  antesDeMostrar(aba) { // a aba vale já no carregamento, que vem ao mostrar a tela
+    agenda.aba = aba === "historico-anterior" ? "historico" : aba;
+    if (agenda.aba !== "historico") return;
+    const [a, m] = hojeISO().split("-").map(Number);
+    agenda.histFim = aba === "historico" ? null : m === 1 ? [a - 1, 12] : [a, m - 1];
+  },
   ligar() {
     // Uma barra para todas as abas; cada aba procura só nos pacientes dela.
     agenda.pesquisa = criarPesquisa("#ag-busca", {
@@ -48,7 +54,7 @@ const pacienteAgenda = (alvo) =>
 Object.assign(acoes, {
   "ag-aba": (alvo) => { agenda.aba = alvo.dataset.aba; desenharAgenda(); },
   "ag-atendido": marcarAtendido,
-  "ag-hist-mover": (alvo) => moverHistorico(Number(alvo.dataset.passo)),
+  "ag-hist-ir": (alvo) => { const [a, m] = alvo.dataset.mes.split("-").map(Number); irParaMesDoHistorico(a, m); },
   "ag-hist-marcar": marcarNoHistorico,
   "ag-hist-paciente": (alvo) => abrirHistoricoDoPaciente(alvo.dataset.id),
   "ag-ver-historico": () => { $("#ct-contato").close(); abrirHistoricoDoPaciente(contatos.editando.tratamento.id); },
@@ -98,8 +104,9 @@ function desenharAgenda() {
   $("#ag-altas").hidden = agenda.aba !== "altas";
   $("#ag-finalizados").hidden = agenda.aba !== "finalizados";
   $("#ag-historico").hidden = agenda.aba !== "historico";
-  if (agenda.aba === "historico") carregarHistorico();
-  $("#ag-mes").textContent = `${MESES[agenda.mes - 1]} de ${agenda.ano}`;
+  if (agenda.aba === "historico") carregarHistorico(); // o mês do título é o da roda
+  else $("#ag-mes").textContent = `${MESES[agenda.mes - 1]} de ${agenda.ano}`;
+  document.dispatchEvent(new Event("omac-mes")); // a roda só aparece no Histórico
   for (const lista of ["ativos", "altas", "finalizados"]) {
     $(`#ag-qtd-${lista}`).textContent = agenda[lista].length ? `(${agenda[lista].length})` : "";
   }
@@ -191,7 +198,7 @@ function linhaAtiva(p, comTelefone = true) {
   );
   tr.append(celulaPacienteDoMes(p), celula(caminho, "ag-etapas"));
   if (comTelefone) tr.append(celulaTelefone(p));
-  tr.append(p.valor_centavos == null ? celula("Sem valor", "c-valor ag-sem-dado") : celula(dinheiro(p.valor_centavos), "c-valor"));
+  tr.append(p.valor_centavos == null ? celula("Sem valor", "c-valor ag-sem-dado") : celula(dinheiroCurto(p.valor_centavos), "c-valor"));
   return tr;
 }
 
@@ -313,7 +320,7 @@ function desenharFinalizados() {
   $("#ag-finalizados-corpo").replaceChildren(...visiveis.map((p) => {
     const tr = document.createElement("tr");
     tr.append(celulaPaciente(p), celulaTelefone(p),
-      p.valor_centavos == null ? celula("Sem valor", "c-valor ag-sem-dado") : celula(dinheiro(p.valor_centavos), "c-valor"),
+      p.valor_centavos == null ? celula("Sem valor", "c-valor ag-sem-dado") : celula(dinheiroCurto(p.valor_centavos), "c-valor"),
       celula(dataBR(p.finalizado_em), "c-data"), celulaAcoes(p));
     return tr;
   }));
@@ -403,10 +410,17 @@ function marcarAtendido(caixa) {
   }, (marcar) => api().tratamentos_marcar_atendido(p.id, mesAtualDaAgenda(), marcar));
 }
 
-/* ---------- Histórico ---------- */
+/* ---------- Histórico ----------
+ *
+ * Um mês por vez, escolhido na roda: a situação de cada paciente nele (clicar marca ou desmarca que
+ * veio) e a trilha dos últimos meses. Do mês em que finalizou em diante, a linha fica verde clara. */
 
-function fimDoHistorico() {
-  return agenda.histFim || [agenda.ano, agenda.mes];
+const fimDoHistorico = () => agenda.histFim || [agenda.ano, agenda.mes];
+
+/* A roda chama aqui. O mês atual fica guardado como null, para virar sozinho com o mês. */
+function irParaMesDoHistorico(ano, mes) {
+  agenda.histFim = ano * 12 + mes >= agenda.ano * 12 + agenda.mes ? null : [ano, mes];
+  carregarHistorico();
 }
 
 async function carregarHistorico() {
@@ -415,100 +429,114 @@ async function carregarHistorico() {
   const r = await api().tratamentos_historico(ano, mes, HIST_MESES);
   if (pedido !== agenda.pedidoHistorico || agenda.aba !== "historico") return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
+  const sentido = ano * 12 + mes - (agenda.histNaTela || ano * 12 + mes);
+  agenda.histNaTela = ano * 12 + mes;
   agenda.historico = r;
   desenharHistorico();
-}
-
-function moverHistorico(passo) {
-  const [ano, mes] = fimDoHistorico();
-  const total = ano * 12 + (mes - 1) + passo;
-  const atual = agenda.ano * 12 + (agenda.mes - 1);
-  const fim = Math.min(total, atual); // não passa do mês atual
-  agenda.histFim = [Math.floor(fim / 12), (fim % 12) + 1];
-  carregarHistorico();
+  acompanharRoda(sentido, $("#ag-hist-caixa"), $("#ag-hist-vazio"));
+  document.dispatchEvent(new Event("omac-mes"));
 }
 
 function emTratamento(situacao) {
   return ["veio", "nao_veio", "falta_vir"].includes(situacao);
 }
 
+const MARCAS = {
+  veio: "m5 12 4.5 4.5L19 7",
+  nao_veio: "M6.5 6.5l11 11m0-11l-11 11",
+  alta: "M9 7v10m6-10v10",
+  finalizado: "M7 20V5h10l-2.5 3.75L17 12.5H7",
+};
+
 function marcaDoMes(situacao) {
-  const span = Object.assign(document.createElement("span"), { className: `ag-marca ag-${situacao || "fora"}` });
-  if (situacao === "veio") span.innerHTML = '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg>';
-  else if (situacao === "nao_veio") span.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg>';
-  else span.textContent = { falta_vir: "…", alta: "alta" }[situacao] || "—";
+  const span = texto("span", "", `ag-marca ag-${situacao || "fora"}`);
+  if (MARCAS[situacao]) span.innerHTML = `<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="${MARCAS[situacao]}"/></svg>`;
   return span;
+}
+
+function botaoDaSituacao(p, situacao, m) {
+  const quando = `${MESES[m.mes - 1]} de ${m.ano}`;
+  const dia = situacao === "veio" && p.dia ? ` · ${diaMes(p.dia)}` : "";
+  const rotulo = { veio: `Veio${dia}`, nao_veio: "Não veio", falta_vir: "Ainda não veio", alta: "De alta", finalizado: "Finalizado" }[situacao] || "—";
+  const classe = { veio: "sit-pago", nao_veio: "sit-nao_pago", falta_vir: "ag-falta", alta: "ag-sit-alta", finalizado: "ag-sit-fim" }[situacao] || "";
+  // Depois do mês em que finalizou não há o que marcar.
+  const marcavel = situacao !== "finalizado" || p.finalizado_em.startsWith(m.chave);
+  const sit = texto(marcavel ? "button" : "span", "", `sit ag-hist-sit ${classe}`);
+  if (situacao === "veio") sit.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg>';
+  sit.append(rotulo);
+  if (!marcavel) return sit;
+  sit.type = "button";
+  Object.assign(sit.dataset, { acao: "ag-hist-marcar", id: p.id, mes: m.chave });
+  sit.setAttribute("aria-pressed", String(situacao === "veio"));
+  sit.title = situacao === "veio" ? `Clique para tirar o “veio” de ${quando}` : `Clique para marcar que veio em ${quando}`;
+  sit.setAttribute("aria-label", `${p.nome}, ${quando}: ${SITUACAO_NO_MES[situacao]}. ${sit.title}.`);
+  return sit;
+}
+
+function linhaDoHistorico(p, h) {
+  const m = h.meses[h.meses.length - 1];
+  const situacao = p.meses[p.meses.length - 1];
+  const tr = document.createElement("tr");
+  if (p.finalizado_em) tr.className = "ag-hist-fim";
+  const th = Object.assign(document.createElement("th"), { scope: "row" });
+  const nome = Object.assign(document.createElement("button"), { type: "button", className: "ag-hist-nome", textContent: p.nome });
+  nome.dataset.acao = "ag-hist-paciente";
+  nome.dataset.id = p.id;
+  nome.title = `Ver todos os meses de ${p.nome}`;
+  th.append(nome);
+  if (p.finalizado_em) th.append(texto("small", `Finalizado em ${dataBR(p.finalizado_em)}`));
+  const trilha = texto("div", "", "ag-trilha");
+  trilha.setAttribute("role", "img");
+  trilha.setAttribute("aria-label", h.meses.map((x, i) => `${MESES[x.mes - 1]}: ${SITUACAO_NO_MES[p.meses[i]]}`).join(", "));
+  trilha.append(...p.meses.map((s, i) => {
+    const passo = texto("span", marcaDoMes(s), emTratamento(s) ? "ag-em-tratamento" : "");
+    passo.title = `${MESES[h.meses[i].mes - 1]} de ${h.meses[i].ano}: ${SITUACAO_NO_MES[s]}`;
+    return passo;
+  }));
+  tr.append(th, celula(botaoDaSituacao(p, situacao, m), "ag-hist-c-sit"), celula(trilha, "ag-hist-c-trilha"));
+  return tr;
 }
 
 function desenharHistorico() {
   const h = agenda.historico;
+  const m = h.meses[h.meses.length - 1];
   const vazio = h.pacientes.length === 0;
-  const primeiro = h.meses[0];
-  const ultimo = h.meses[h.meses.length - 1];
-  $("#ag-hist-periodo").textContent = `${MESES[primeiro.mes - 1]} de ${primeiro.ano} a ${MESES[ultimo.mes - 1]} de ${ultimo.ano}`;
-  $("#ag-hist-avancar").disabled = ultimo.chave >= h.hoje;
-  $("#ag-hist-caixa").hidden = vazio;
+  for (const id of ["#ag-hist-caixa", "#ag-hist-resumo", "#ag-hist-legenda", "#ag-hist-dica"]) $(id).hidden = vazio;
   $("#ag-hist-vazio").hidden = !vazio;
+  $("#ag-mes").textContent = `${MESES[m.mes - 1]} de ${m.ano}`;
 
-  const thNome = Object.assign(document.createElement("th"), { scope: "col", textContent: "Paciente" });
-  $("#ag-hist-cab").replaceChildren(thNome, ...h.meses.map((m) => {
-    const th = Object.assign(document.createElement("th"), { scope: "col", className: "ag-hist-mes" });
-    if (m.chave === h.hoje) th.setAttribute("aria-current", "date");
-    th.append(Object.assign(document.createElement("span"), { textContent: `${MESES_CURTOS[m.mes - 1]}/${String(m.ano).slice(2)}` }));
-    if (m.esperados) {
-      th.append(Object.assign(document.createElement("small"), {
-        textContent: `${m.veio} de ${m.esperados}`, title: `${m.veio} de ${m.esperados} pacientes vieram`,
-      }));
-      const barra = texto("i", "", "ag-hist-prop");
-      barra.style.setProperty("--fracao", m.veio / m.esperados);
-      th.append(barra);
-    }
-    return th;
+  const doMes = h.pacientes.map((p) => p.meses[p.meses.length - 1]);
+  const conta = (s) => doMes.filter((x) => x === s).length;
+  const atual = m.chave === h.hoje;
+  const faltam = conta(atual ? "falta_vir" : "nao_veio");
+  $("#ag-hist-vieram").textContent = String(conta("veio"));
+  $("#ag-hist-faltam").textContent = String(faltam);
+  $("#ag-hist-faltam-rotulo").replaceChildren(texto("i", "", `marca-cor ${atual ? "cor-receber" : "cor-nao"}`), atual ? "Ainda não vieram" : "Não vieram");
+  $("#ag-hist-de-alta").textContent = String(conta("alta"));
+  $("#ag-hist-finalizados").textContent = String(h.pacientes.filter((p) => p.finalizado_em).length);
+  [conta("veio"), atual ? faltam : 0, atual ? 0 : faltam].forEach((n, i) => {
+    const parte = $("#ag-hist-prop").children[i];
+    parte.hidden = !n;
+    parte.style.flexGrow = n;
+  });
+
+  $("#ag-hist-meses").replaceChildren(...h.meses.map((x) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: MESES_CURTOS[x.mes - 1] });
+    Object.assign(b.dataset, { acao: "ag-hist-ir", mes: x.chave });
+    b.title = `Ver ${MESES[x.mes - 1]} de ${x.ano}`;
+    b.setAttribute("aria-label", b.title);
+    if (x === m) b.setAttribute("aria-current", "date");
+    return b;
   }));
 
   const visiveis = h.pacientes.filter(agenda.pesquisa.passa);
-  if (!visiveis.length && !vazio) return $("#ag-hist-corpo").replaceChildren(linhaSemResultado(h.meses.length + 1));
-  const foco = document.activeElement.closest(".ag-hist-botao")?.dataset;
-  $("#ag-hist-corpo").replaceChildren(...visiveis.map((p) => {
-    const tr = document.createElement("tr");
-    const th = Object.assign(document.createElement("th"), { scope: "row" });
-    const nome = Object.assign(document.createElement("button"), { type: "button", className: "ag-hist-nome", textContent: p.nome });
-    nome.dataset.acao = "ag-hist-paciente";
-    nome.dataset.id = p.id;
-    nome.title = `Ver todos os meses de ${p.nome}`;
-    th.append(nome);
-    if (p.situacao !== "ativo") {
-      th.append(Object.assign(document.createElement("span"), {
-        className: "etiqueta", textContent: p.situacao === "alta" ? "alta" : "finalizado",
-      }));
-    }
-    tr.append(th, ...p.meses.map((situacao, i) => {
-      const m = h.meses[i];
-      const td = document.createElement("td");
-      td.className = "ag-hist-celula";
-      if (m.chave === h.hoje) td.classList.add("ag-atual");
-      if (emTratamento(situacao)) td.classList.add("ag-em-tratamento");
-      const rotulo = `${p.nome}, ${MESES[m.mes - 1]} de ${m.ano}: ${SITUACAO_NO_MES[situacao]}`;
-      if (m.chave > h.hoje) {
-        td.append(marcaDoMes(""));
-        td.title = rotulo;
-        return td;
-      }
-      // Qualquer mês que já chegou pode ser marcado ou desmarcado, se esqueceu na hora.
-      const b = Object.assign(document.createElement("button"), { type: "button", className: "ag-hist-botao" });
-      b.dataset.acao = "ag-hist-marcar";
-      b.dataset.id = p.id;
-      b.dataset.mes = m.chave;
-      b.setAttribute("aria-pressed", String(situacao === "veio"));
-      b.setAttribute("aria-label", `${rotulo}. Clique para ${situacao === "veio" ? "desmarcar" : "marcar que veio"}.`);
-      b.title = rotulo;
-      b.append(marcaDoMes(situacao));
-      td.append(b);
-      return td;
-    }));
-    return tr;
-  }));
-  if (foco) $(`.ag-hist-botao[data-id="${foco.id}"][data-mes="${foco.mes}"]`)?.focus({ preventScroll: true });
+  if (!visiveis.length && !vazio) return $("#ag-hist-corpo").replaceChildren(linhaSemResultado(3));
+  // Quem está em tratamento primeiro; depois quem está de alta e quem já finalizou.
+  const ordem = (p) => (p.finalizado_em ? 2 : p.meses[p.meses.length - 1] === "alta" ? 1 : 0);
+  visiveis.sort((a, b) => ordem(a) - ordem(b)); // dentro de cada grupo continua por nome
+  const foco = document.activeElement.closest(".ag-hist-sit")?.dataset.id;
+  $("#ag-hist-corpo").replaceChildren(...visiveis.map((p) => linhaDoHistorico(p, h)));
+  if (foco) $(`.ag-hist-sit[data-id="${foco}"]`)?.focus({ preventScroll: true });
 }
 
 async function marcarNoHistorico(botao) {
@@ -525,6 +553,7 @@ async function abrirHistoricoDoPaciente(id) {
   $("#ag-hist-conta").textContent = r.esperados
     ? `Veio em ${r.veio} de ${r.esperados} ${r.esperados === 1 ? "mês" : "meses"}.`
     : "Ainda não há meses completos no histórico.";
+  if (r.finalizado_em) $("#ag-hist-conta").append(` Finalizado em ${dataBR(r.finalizado_em)}.`);
   $("#ag-hist-lista").replaceChildren(...r.meses.map((m) => {
     const li = document.createElement("li");
     if (emTratamento(m.situacao)) li.className = "ag-em-tratamento";
@@ -560,11 +589,9 @@ async function abrirMensagem(id) {
     destinos: r.destinos,
     escolhido: r.escolhido,
     rotuloDestino: (d) => (d.papel ? `${d.nome} (${d.papel})` : `${d.nome} (paciente)`),
-    tipos: [
-      { id: "agendar", rotulo: "Agendar manutenção" },
-      { id: "cobrar", rotulo: "Cobrar manutenção" },
-      { id: "retorno", rotulo: "Agendar retorno" },
-    ],
+    // Quem já foi agendado ou atendido neste mês tem duas manutenções: a deste mês e a do seguinte.
+    tipos: r.tipos,
+    tipo: r.tipo,
     texto: (d, tipo) => d.mensagens[tipo],
     // Sem chave Pix não há cobrança para mandar.
     falta: (d, tipo) => (d && d.mensagens[tipo] === ""

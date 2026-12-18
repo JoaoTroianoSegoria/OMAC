@@ -321,7 +321,7 @@ function desenharNotas() {
   const nomeMes = `${MESES[estado.mes - 1]} de ${estado.ano}`;
   $("#res-qtd").textContent = String(notas.length);
   $("#res-qtd").previousElementSibling.textContent = pesquisando() ? "Notas encontradas" : "Notas no mês";
-  $("#res-total").replaceChildren(dinheiro(notasEstado.total));
+  $("#res-total").replaceChildren(dinheiroCurto(notasEstado.total));
   const enviadas = notas.filter((n) => notasEstado.enviadas.has(n.numero)).length;
   const faltam = notas.length - enviadas;
   $("#rel-enviadas").textContent = plural(enviadas, "enviada ao paciente", "enviadas ao paciente");
@@ -401,7 +401,7 @@ function linhaDaNota(n) {
     dep.title = `Dependente de ${n.responsavel}, nome que está na descrição do serviço`;
     tdPac.append(dep);
   }
-  const tdValor = celula(dinheiro(n.valor_centavos), "c-valor");
+  const tdValor = celula(dinheiroCurto(n.valor_centavos), "c-valor");
   const tdEm = celula(dataBR(n.emissao), "c-data");
   if (n.emissao !== n.competencia) tdEm.append(texto("small", `Competência ${dataBR(n.competencia)}`));
 

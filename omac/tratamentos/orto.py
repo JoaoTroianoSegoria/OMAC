@@ -4,8 +4,8 @@ O confere não precisa ser apagado todo dia 1: guarda a data em que foi marcado 
 vale no mês dessa data. Assim ele recomeça mesmo se o app estiver fechado no dia 1.
 
 "Atendido" fica guardado mês a mês ({"AAAA-MM": dia em que foi marcado}), e é isso
-que monta o histórico: em cada mês o paciente veio, não veio, estava de alta, ou
-ainda não era (ou não é mais) paciente.
+que monta o histórico: em cada mês o paciente veio, não veio, estava de alta, já tinha
+finalizado ou ainda não era paciente.
 """
 
 from __future__ import annotations
@@ -25,7 +25,8 @@ VEIO = "veio"
 NAO_VEIO = "nao_veio"
 FALTA_VIR = "falta_vir"  # mês atual, ainda sem marcar
 DE_ALTA = "alta"
-FORA = ""  # antes de virar paciente, depois de finalizar, ou mês que ainda não chegou
+TERMINOU = "finalizado"  # do mês em que finalizou em diante: ninguém espera mais por ele
+FORA = ""  # antes de virar paciente, ou mês que ainda não chegou
 
 
 class PacienteInvalido(ValueError):
@@ -70,8 +71,12 @@ def _campos_de_situacao(dados: dict, atual: dict, hoje: date) -> dict:
             raise PacienteInvalido("O fim da alta não pode ser antes do dia em que ela foi dada.")
         return {"alta_inicio": inicio.isoformat(), "alta_fim": fim.isoformat(), "finalizado_em": ""}
     if nova == FINALIZADO:
-        # Quem já estava finalizado mantém a data original.
-        return {"alta_inicio": "", "alta_fim": "", "finalizado_em": atual.get("finalizado_em") or hoje.isoformat()}
+        # Sem a data: quem já estava finalizado mantém a original; quem finaliza agora fica com hoje.
+        dia = str(dados.get("finalizado_em") or atual.get("finalizado_em") or hoje.isoformat())
+        fim = _data(dia, "Confira o dia em que o tratamento foi finalizado.")
+        if fim > hoje:
+            raise PacienteInvalido("O dia em que o tratamento foi finalizado não pode ser depois de hoje.")
+        return {"alta_inicio": "", "alta_fim": "", "finalizado_em": fim.isoformat()}
     if nova == ATIVO:
         return {"alta_inicio": "", "alta_fim": "", "finalizado_em": ""}
     raise PacienteInvalido("Escolha a situação do paciente.")
@@ -254,6 +259,11 @@ def _de_alta(paciente: dict, mes: str) -> bool:
     return any(a["inicio"][:7] <= mes <= a["fim"][:7] for a in altas)
 
 
+def finalizado_no_mes(paciente: dict, mes: str) -> bool:
+    """O tratamento já tinha terminado em `mes` ("AAAA-MM"), contando o próprio mês em que finalizou."""
+    return bool(paciente["finalizado_em"]) and mes >= paciente["finalizado_em"][:7]
+
+
 def situacao_no_mes(paciente: dict, ano: int, mes: int, hoje: date) -> str:
     chave = chave_do_mes(ano, mes)
     if chave in paciente["atendidos"]:
@@ -262,8 +272,8 @@ def situacao_no_mes(paciente: dict, ano: int, mes: int, hoje: date) -> str:
     inicio = _inicio_do_historico(paciente)
     if chave > atual or not inicio or chave < inicio:
         return FORA
-    if paciente["finalizado_em"] and chave > paciente["finalizado_em"][:7]:
-        return FORA
+    if finalizado_no_mes(paciente, chave):
+        return TERMINOU
     if _de_alta(paciente, chave):
         return DE_ALTA
     return FALTA_VIR if chave == atual else NAO_VEIO
@@ -278,10 +288,14 @@ def historico_do_paciente(paciente: dict, hoje: date) -> dict:
               "dia": dia_que_veio(paciente, chave_do_mes(a, m))}
              for a, m in meses_ate(hoje.year, hoje.month, max(quantos, 1))]
     meses = [m for m in meses if m["situacao"] != FORA or m["mes"] == hoje.month and m["ano"] == hoje.year]
+    # Quem finalizou: a lista para no mês em que terminou, sem repetir "finalizado" até hoje.
+    fim = paciente["finalizado_em"][:7]
+    meses = [m for m in meses if m["situacao"] != TERMINOU or chave_do_mes(m["ano"], m["mes"]) == fim]
     contados = [m for m in meses if m["situacao"] in (VEIO, NAO_VEIO)]
     return {
         "meses": list(reversed(meses)),
         "veio": sum(m["situacao"] == VEIO for m in contados),
         # O mês atual só entra na conta depois de marcado: ele ainda não acabou.
         "esperados": len(contados),
+        "finalizado_em": paciente["finalizado_em"],
     }

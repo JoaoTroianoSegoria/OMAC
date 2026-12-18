@@ -240,7 +240,7 @@ function pendenciasAnteriores(w) {
     itens.push([`Contas do mês passado sem marcar como pagas: ${w.lembretes.nao_pagas_mes_passado.join(", ")}`, "lembretes", "contas"]);
   }
   if (ok(w.tratamentos) && w.tratamentos.nao_vieram_mes_passado) {
-    itens.push([`${plural(w.tratamentos.nao_vieram_mes_passado, "paciente de orto não veio", "pacientes de orto não vieram")} no mês passado`, "tratamentos", "historico"]);
+    itens.push([`${plural(w.tratamentos.nao_vieram_mes_passado, "paciente de orto não veio", "pacientes de orto não vieram")} no mês passado`, "tratamentos", "historico-anterior"]);
   }
   if (ok(w.tratamentos) && w.tratamentos.altas_terminadas) {
     itens.push([plural(w.tratamentos.altas_terminadas, "alta temporária terminou", "altas temporárias terminaram"), "tratamentos", "altas"]);

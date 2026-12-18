@@ -960,25 +960,46 @@
 
         <!-- Histórico -->
         <div class="painel-coluna" id="ag-historico" hidden>
-          <div class="barra vidro ag-hist-barra">
-            <button class="btn btn-peq" data-acao="ag-hist-mover" data-passo="-6"><svg class="ic ag-seta-esq"><use href="#i-seta"/></svg><span>Meses anteriores</span></button>
-            <strong class="ag-hist-periodo" id="ag-hist-periodo" aria-live="polite"></strong>
-            <button class="btn btn-peq" data-acao="ag-hist-mover" data-passo="6" id="ag-hist-avancar"><span>Meses seguintes</span><svg class="ic ag-seta-dir"><use href="#i-seta"/></svg></button>
+          <div class="resumo" id="ag-hist-resumo">
+            <div class="cartao">
+              <span class="cartao-rotulo"><i class="marca-cor cor-pago"></i>Vieram</span>
+              <strong class="cartao-valor" id="ag-hist-vieram">0</strong>
+            </div>
+            <div class="cartao">
+              <span class="cartao-rotulo" id="ag-hist-faltam-rotulo"></span>
+              <strong class="cartao-valor" id="ag-hist-faltam">0</strong>
+            </div>
+            <div class="cartao ag-hist-fora">
+              <span class="cartao-rotulo">De alta</span>
+              <strong class="cartao-valor" id="ag-hist-de-alta">0</strong>
+            </div>
+            <div class="cartao">
+              <span class="cartao-rotulo">Finalizados</span>
+              <strong class="cartao-valor" id="ag-hist-finalizados">0</strong>
+            </div>
+            <div class="prop" id="ag-hist-prop" aria-hidden="true"><i class="cor-pago"></i><i class="cor-receber"></i><i class="cor-nao"></i></div>
           </div>
           <div class="tabela-caixa vidro" id="ag-hist-caixa">
             <table class="tabela ag-hist">
-              <caption class="so-leitor">Se cada paciente veio em cada mês</caption>
-              <thead><tr id="ag-hist-cab"></tr></thead>
+              <caption class="so-leitor">Se cada paciente veio no mês escolhido, e os últimos meses</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Paciente</th>
+                  <th scope="col" class="ag-hist-c-sit">Situação</th>
+                  <th scope="col" class="ag-hist-c-trilha"><div class="ag-trilha" id="ag-hist-meses"></div></th>
+                </tr>
+              </thead>
               <tbody id="ag-hist-corpo"></tbody>
             </table>
           </div>
-          <p class="dica" id="ag-hist-dica">Clique num mês para marcar ou desmarcar se o paciente veio. Clique no nome para ver todos os meses dele.</p>
-          <ul class="ag-legenda" aria-label="Legenda">
+          <p class="dica" id="ag-hist-dica">Gire a roda para mudar de mês. Clique na situação para marcar ou desmarcar que o paciente veio, e no nome para ver todos os meses dele.</p>
+          <ul class="ag-legenda" id="ag-hist-legenda" aria-label="Legenda">
             <li><span class="ag-marca ag-veio"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></span>veio</li>
-            <li><span class="ag-marca ag-nao_veio"><svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg></span>não veio</li>
-            <li><span class="ag-marca ag-falta_vir">…</span>ainda não veio neste mês</li>
-            <li><span class="ag-marca ag-alta">alta</span>de alta temporária</li>
-            <li><span class="ag-marca ag-fora">—</span>ainda não era (ou não é mais) paciente</li>
+            <li><span class="ag-marca ag-nao_veio"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11m0-11l-11 11"/></svg></span>não veio</li>
+            <li><span class="ag-marca ag-falta_vir"></span>ainda não veio</li>
+            <li><span class="ag-marca ag-alta"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 7v10m6-10v10"/></svg></span>de alta</li>
+            <li><span class="ag-marca ag-finalizado"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 20V5h10l-2.5 3.75L17 12.5H7"/></svg></span>finalizado</li>
+            <li><span class="ag-marca ag-fora"></span>ainda não era paciente</li>
           </ul>
           <div class="vazio vidro" id="ag-hist-vazio" hidden>
             <span class="vazio-icone"><svg class="ic"><use href="#i-relogio"/></svg></span>
@@ -2017,6 +2038,11 @@
               <input id="ag-alta-fim" type="date">
             </div>
           </div>
+          <div class="campo campo-texto" id="ag-fim-campo" hidden>
+            <label class="rotulo-campo" for="ag-finalizado-em">Finalizado em</label>
+            <input id="ag-finalizado-em" type="date">
+            <p class="dica">Desse mês em diante, o histórico não conta mais se o paciente veio.</p>
+          </div>
         </div>
         <p class="faixa faixa-aviso ct-orto-desligar" id="ct-orto-desligar" hidden><svg class="ic"><use href="#i-alerta"/></svg><span>Ao salvar, o paciente sai de Tratamentos (o contato continua, e dá para desfazer logo depois). Para só pausar, use <strong>Alta temporária</strong> ou <strong>Finalizado</strong>.</span></p>
       </section>
@@ -2290,6 +2316,7 @@
   </dialog>
 
   <!-- Bolhas (popover): o mês da roda e as explicações do "?" (abrirBolha em visual.js) -->
+  <div class="bolha flutua balao" id="balao" popover="manual" role="tooltip"></div>
   <div class="bolha flutua" id="bolha-mes" popover role="dialog" aria-label="Escolher o mês">
     <div class="bolha-ano">
       <button class="btn-linha" type="button" data-passo="-1" aria-label="Ano anterior"><svg class="ic"><use href="#i-seta"/></svg></button>

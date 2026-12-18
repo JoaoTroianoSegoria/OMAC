@@ -76,7 +76,15 @@ body:has(#view-atendimentos:not([hidden])) #pg-atendimento[open]:not(:modal) ~ .
 #pg-caixa .ficha-nome { font-weight: 600; text-decoration-color: transparent; }
 #pg-caixa .ficha-nome:hover { text-decoration-color: currentColor; }
 #pg-caixa :is(.pg-c-tratamento, .pg-c-forma) { color: var(--texto-2); }
-.pg-c-tratamento { width: 7.25rem; }
+.pg-c-tratamento { width: 7.25rem; max-width: 7.25rem; }
+/* Na folha larga as colunas têm medida fixa: o que muda numa linha não empurra as outras. */
+@container folha (min-width: 50rem) {
+  :root:not([data-lado]) #pg-caixa .tabela { table-layout: fixed; }
+  :root:not([data-lado]) #pg-caixa .c-data { width: 5.5rem; }
+  :root:not([data-lado]) .pg-sem-data { display: block; width: 6.5rem; margin: .2rem 0 0; text-align: center; }
+  :root:not([data-lado]) #pg-caixa .c-valor { width: 7.4rem; }
+  :root:not([data-lado]) #pg-resumo .cartao-valor .dinheiro { min-width: 6.1em; }
+}
 /* Folha estreita ou texto grande: o tratamento sai da lista (continua na janela) para o lápis caber. */
 @container folha (max-width: 48rem) { .pg-c-tratamento { display: none; } }
 .pg-c-forma { width: 6.75rem; white-space: nowrap; }
@@ -142,4 +150,4 @@ body:has(#view-atendimentos:not([hidden])) #pg-atendimento[open]:not(:modal) ~ .
 .pg-dia-escolha .escolha { flex: 1 1 auto; }
 .pg-dia-escolha .campo-texto { flex: 0 1 11rem; }
 .pg-sem-data { margin-left: .35rem; border: 0; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 600; }
-.pg-outra-data { display: inline-flex; margin-top: .25rem; border: 0; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.pg-outra-data { display: inline-flex; margin-top: .25rem; padding-inline: .4rem; border: 0; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 600; white-space: nowrap; }

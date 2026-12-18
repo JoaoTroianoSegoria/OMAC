@@ -60,7 +60,25 @@ def test_mudar_de_alta_para_finalizado_guarda_a_alta():
     pc.salvar(pacientes, "c", {"situacao": "finalizado"}, date(2026, 10, 20))
     assert p["altas"] == [{"inicio": "2026-09-01", "fim": "2026-10-01"}]
     assert pc.situacao_no_mes(p, 2026, 9, NOV) == pc.DE_ALTA
-    assert pc.situacao_no_mes(p, 2026, 11, NOV) == pc.FORA  # depois de finalizar
+    assert pc.situacao_no_mes(p, 2026, 11, NOV) == pc.TERMINOU  # depois de finalizar
+
+
+def test_finalizado_nao_conta_mais_como_nao_veio():
+    """2.0.0: o mês em que finalizou virava "não veio" quando o paciente não tinha ido nele."""
+    p = _paciente(atendidos={"2026-09": "2026-09-05"}, finalizado_em="2026-10-20")
+    assert pc.situacao_no_mes(p, 2026, 8, NOV) == pc.NAO_VEIO
+    assert pc.situacao_no_mes(p, 2026, 10, NOV) == pc.TERMINOU
+    assert pc.situacao_no_mes(p, 2026, 11, NOV) == pc.TERMINOU
+    assert pc.situacao_no_mes(p, 2026, 12, NOV) == pc.FORA  # ainda não chegou
+    h = pc.historico_do_paciente(p, NOV)
+    assert [(m["mes"], m["situacao"]) for m in h["meses"]] == [
+        (10, pc.TERMINOU), (9, pc.VEIO), (8, pc.NAO_VEIO)]  # para no mês em que terminou
+    assert (h["veio"], h["esperados"], h["finalizado_em"]) == (1, 2, "2026-10-20")
+
+
+def test_veio_no_mes_em_que_finalizou_continua_veio():
+    p = _paciente(atendidos={"2026-11": "2026-11-03"}, finalizado_em="2026-11-03")
+    assert pc.situacao_no_mes(p, 2026, 11, NOV) == pc.VEIO
 
 
 def test_nao_marca_mes_que_nao_chegou():
@@ -102,6 +120,26 @@ def test_api_atendido_e_historico(api):
     hp = api.tratamentos_historico_paciente(pid)
     assert hp["nome"] == "Ana" and hp["veio"] == 1
     assert "erro" in api.tratamentos_marcar_atendido(pid, "2999-01", True)
+
+
+def test_historico_do_mes_com_finalizado(api, monkeypatch):
+    class Hoje(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 18)
+    monkeypatch.setattr("omac.tratamentos.api.date", Hoje)
+    monkeypatch.setattr("omac.contatos.api.date", Hoje)
+    api.contatos_salvar({"nome": "Ana", "orto": True})
+    caio = api.contatos_salvar({"nome": "Caio", "orto": True})["salvo"]["id"]
+    api.contatos_salvar({"nome": "Caio", "orto": True, "situacao": "finalizado", "finalizado_em": "2026-12-10"}, caio)
+    ana, pac = api.tratamentos_historico(2026, 12, 6)["pacientes"]
+    assert (ana["meses"][-1], ana["finalizado_em"]) == ("falta_vir", "")
+    assert (pac["meses"][-1], pac["finalizado_em"]) == ("finalizado", "2026-12-10")
+    r = api.tratamentos_historico(2026, 12, 6)
+    assert r["meses"][-1]["esperados"] == 1  # só a Ana é esperada
+    api.tratamentos_marcar_atendido(ana["id"], "2026-12", True)
+    r = api.tratamentos_historico(2026, 12, 6)
+    assert r["pacientes"][0]["dia"] == "2026-12-18" and r["contagem"] == [[2026, 12, 1]]
 
 
 def test_historico_deixa_de_fora_quem_nao_era_paciente_no_periodo(api):
@@ -155,7 +193,7 @@ def test_api_resumo_com_a_pasta_de_exemplo(api, tmp_path):
 # --- Início --------------------------------------------------------------------------------
 
 
-WIDGETS = ["hoje", "lembretes", "tratamentos", "atendimentos", "relatorio", "contatos", "resumo", "modelos"]
+WIDGETS = ["atendimentos", "hoje", "lembretes", "tratamentos", "relatorio", "contatos", "resumo", "modelos"]
 
 
 def test_registro_tem_os_widgets_da_1_6(api):

@@ -348,7 +348,7 @@ class AtendimentosApi(ApiBase):
 
     # --- Widget do Início --------------------------------------------------------------------
 
-    @widget("atendimentos", "Atendimentos do mês", ordem=40)
+    @widget("atendimentos", "Atendimentos do mês", ordem=5, largo=True)
     def _widget_atendimentos(self, hoje: date) -> dict:
         # A organização das notas já precisa do ano do atendimento.
         atendimentos = [a for a in self._atendimentos() if fc.data_valida(a)]

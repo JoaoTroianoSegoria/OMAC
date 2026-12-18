@@ -52,7 +52,8 @@ class ContatosApi(ApiBase):
                 "dependentes": dependentes.get(c["id"], []),
                 "tratamento": None if t is None else {
                     "id": t["id"], "situacao": orto.situacao(t), "valor_centavos": t["valor_centavos"],
-                    "alta_inicio": t["alta_inicio"], "alta_fim": t["alta_fim"]},
+                    "alta_inicio": t["alta_inicio"], "alta_fim": t["alta_fim"],
+                    "finalizado_em": t["finalizado_em"]},
                 "atendimentos": qtd_atendimentos.get(c["id"], 0),
                 "recebe_lembretes": c["id"] == destinatario,
             })
