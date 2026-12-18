@@ -8,6 +8,7 @@
 
 modulos.visual = {
   ligar() {
+    ligarJanelas();
     ligarGotas();
     ligarCabecalhos();
     ligarRolagem($("#conteudo"));
@@ -25,6 +26,32 @@ Object.assign(acoes, {
   // data-alvo: o id da bolha de explicação (um popover no index.html).
   bolha: (alvo) => abrirBolha(alvo, document.getElementById(alvo.dataset.alvo)),
 });
+
+/* ---------- Janelas e folha ---------- */
+
+/* Toda janela cresce a partir do que a pessoa clicou (ou do botão com o foco, no teclado) e, ao
+ * fechar, volta para lá (janelas.css). A conta é a partir do centro, onde a janela fica. */
+function ligarJanelas() {
+  let clique = null;
+  document.addEventListener("pointerdown", (e) => { clique = [e.clientX, e.clientY]; }, { capture: true, passive: true });
+  document.addEventListener("keydown", () => { clique = null; }, { capture: true, passive: true });
+  const abrir = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () {
+    const foco = document.activeElement;
+    const r = !clique && foco && foco !== document.body ? foco.getBoundingClientRect() : null;
+    const [x, y] = clique || (r ? [r.left + r.width / 2, r.top + r.height / 2] : [innerWidth / 2, innerHeight / 2]);
+    this.style.setProperty("--de-x", `calc(50% + ${Math.round(x - innerWidth / 2)}px)`);
+    this.style.setProperty("--de-y", `calc(50% + ${Math.round(y - innerHeight / 2)}px)`);
+    return abrir.call(this);
+  };
+}
+
+/* Trocou o mês: a lista chega do mesmo lado que a roda girou (sentido > 0 = mês à frente). */
+function acompanharRoda(sentido, ...elementos) {
+  if (!sentido || semAnimacao()) return;
+  const de = { opacity: 0.15, translate: `${sentido > 0 ? 1.25 : -1.25}rem 0` };
+  for (const el of elementos) if (!el.hidden) el.animate([de, { opacity: 1, translate: "0 0" }], { duration: 220, easing: "cubic-bezier(.2, .8, .2, 1)" });
+}
 
 /* ---------- Gota ---------- */
 
@@ -94,7 +121,7 @@ function arrastarGota(caixa) {
     },
     mover: (dx) => {
       caixa.classList.add("gota-presa");
-      const x = Math.max(2, Math.min(caixa.clientWidth - atual.offsetWidth - 2, x0 + dx));
+      const x = elastico(x0 + dx, 2, caixa.clientWidth - atual.offsetWidth - 2, 24);
       caixa.style.setProperty("--gx", `${x}px`);
     },
     soltar: ({ andou, vx }) => {

@@ -20,37 +20,6 @@
 .lembretes-livres { margin: 0; }
 .form-conta-campos .campo { min-width: 8.5rem; }
 
-/* Janelas por cima do app */
-.modal {
-  position: fixed; inset: 0; margin: auto;
-  width: min(36rem, calc(100vw - 2rem));
-  height: fit-content; max-height: calc(100vh - 2rem);
-  overflow: auto;
-  padding: 0; border: 0; border-radius: 1.5rem;
-  color: var(--texto); background: var(--cel);
-  box-shadow: 0 1.1rem 3.5rem rgba(0, 16, 20, .38), 0 0 0 1px var(--linha);
-}
-.modal[open] { animation: janela .38s var(--mola-calma); }
-@keyframes janela { from { opacity: 0; scale: .93; } }
-.modal::backdrop { background: rgba(2, 24, 29, .5); animation: aparecer-fundo .2s; }
-@keyframes aparecer-fundo { from { opacity: 0; } }
-[data-visual="otimizado"] .modal { box-shadow: 0 0 0 2px var(--acento); }
-[data-visual="otimizado"] .modal::backdrop, [data-movimento="reduzido"] .modal::backdrop { animation: none; }
-[data-contraste="alto"] .modal { border: 3px solid var(--solido-borda); box-shadow: none; }
-.modal-corpo { display: flex; flex-direction: column; gap: 1rem; padding: 1.5rem; }
-.modal h2 { font-size: 1.25rem; }
-.modal .campo-texto { flex: none; }
-/* Os botões ficam sempre à vista, presos embaixo, enquanto a janela rola. */
-.modal-acoes {
-  position: sticky; bottom: 0; z-index: 3;
-  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem;
-  margin: -.25rem -1.5rem -1.5rem; padding: .85rem 1.5rem 1.25rem; background: var(--cel);
-}
-.modal-erro { color: var(--erro); font-weight: 600; }
-/* A pergunta antes de marcar (Pago, Agendado, Atendido): curta e com o texto maior. */
-.modal-confirmar { width: min(28rem, calc(100vw - 2rem)); }
-.confirmar-texto { font-size: 1.1rem; line-height: 1.45; }
-.modal .faixa { padding: .85rem 1rem; border-radius: var(--raio-p); }
 .lembretes-lista { margin: 0; gap: .45rem; font-size: 1.05rem; }
 .lembretes-lista:empty { display: none; }
 .lembrete-conta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }

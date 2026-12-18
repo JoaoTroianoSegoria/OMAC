@@ -130,6 +130,9 @@ function irParaMesDaFicha(ano, mes) {
 
 function aplicarFicha(r) {
   if (r.erro) return mostrarToast(r.erro, { erro: true });
+  const mes = r.ano * 12 + r.mes;
+  const sentido = mes - (ficha.naTela || mes);
+  ficha.naTela = mes;
   Object.assign(ficha, { ano: r.ano, mes: r.mes, lista: r.lista_id, listas: r.listas, atendimentos: r.atendimentos,
     nomes: r.nomes, orto: r.orto, semNotaPorPadrao: r.sem_nota_por_padrao });
   ficha.totais = r.totais;
@@ -140,6 +143,7 @@ function aplicarFicha(r) {
   ficha.foramPara = r.foram_para || [];
   ficha.semData = r.sem_data || { qtd: 0, com_nota: 0 };
   desenharSeMudou("ficha", r, desenharFicha);
+  acompanharRoda(sentido, $("#pg-caixa"), $("#pg-vazio"));
   document.dispatchEvent(new Event("omac-mes"));
   if (r.saiu) avisarQueSaiu(r.saiu);
 }
@@ -634,6 +638,7 @@ function abrirJanelaDoAtendimento() {
   const aoLado = cabeAoLado();
   if (janela.open && !janela.matches(":modal") === aoLado) return marcarLinhaAberta();
   if (janela.open) janela.close();
+  janela.classList.toggle("ao-lado", aoLado);
   if (aoLado) janela.show();
   else janela.showModal();
   prenderTelaDoLado(aoLado);

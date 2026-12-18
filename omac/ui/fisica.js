@@ -50,6 +50,12 @@ class Mola {
   }
 }
 
+/* Passou do limite: segue a mão cada vez menos, em vez de parar seco. */
+function elastico(x, min, max, folga = 60) {
+  const sobra = x < min ? x - min : x > max ? x - max : 0;
+  return x - sobra + (sobra * folga * 0.55) / (folga + 0.55 * Math.abs(sobra));
+}
+
 /* Só vira arrasto depois de alguns pixels; antes disso é clique. `comecar` devolve false para
  * não pegar. O soltar de um arrasto não vira clique no que estiver embaixo. */
 function arrastar(el, { comecar, mover, soltar, folga = 5 }) {

@@ -207,6 +207,8 @@ async function escolherPasta(chave) {
 
 function mostrarView(nome) {
   const anterior = estado.view;
+  const lugar = (v) => $$(".menu-item").findIndex((b) => b.dataset.view === v);
+  $(`#view-${nome}`).style.setProperty("--vem", lugar(nome) < lugar(anterior) ? -1 : 1);
   estado.view = nome;
   $$(".view").forEach((v) => {
     const ativa = v.id === `view-${nome}`;
@@ -587,19 +589,26 @@ function mostrarToast(texto, { erro = false, acoes: botoes = [], fica = false } 
   for (const [rotulo, fn] of botoes) {
     const b = Object.assign(document.createElement("button"), { className: "btn btn-peq", textContent: rotulo });
     // Desfazer e Renomear valem uma vez só: o aviso sai junto. ("Abrir" e "Mostrar na pasta" ficam.)
-    b.addEventListener("click", ["Desfazer", "Renomear"].includes(rotulo) ? () => { t.remove(); fn(); } : fn);
+    b.addEventListener("click", ["Desfazer", "Renomear"].includes(rotulo) ? () => { tirarAviso(t); fn(); } : fn);
     caixa.append(b);
   }
   const fechar = Object.assign(document.createElement("button"), { className: "btn btn-peq btn-icone" });
   fechar.setAttribute("aria-label", "Fechar aviso");
   fechar.innerHTML = '<svg class="ic"><use href="#i-fechar"/></svg>';
-  fechar.addEventListener("click", () => t.remove());
+  fechar.addEventListener("click", () => tirarAviso(t));
   caixa.append(fechar);
   t.append(caixa);
 
   $("#toasts").append(t);
   // Erro fica até fechar; o resto some sozinho (com tempo de sobra para ler).
-  if (!erro && !fica) setTimeout(() => t.remove(), 12000);
+  if (!erro && !fica) setTimeout(() => tirarAviso(t), 12000);
+}
+
+/* Sai por onde entrou (para baixo). Sem animação, some direto. */
+function tirarAviso(t) {
+  if (semAnimacao() || !t.isConnected) return t.remove();
+  t.inert = true;
+  t.animate({ opacity: 0, transform: "translateY(.8rem) scale(.97)" }, { duration: 140, easing: "ease-in" }).finished.finally(() => t.remove());
 }
 
 /* Pergunta antes de fazer (marcar Pago, Agendado, Atendido...). Uma janela só para todos.

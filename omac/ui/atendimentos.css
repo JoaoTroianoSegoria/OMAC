@@ -15,15 +15,15 @@
   width: 6.5rem; height: 1.75rem; border-radius: 99px; font-weight: 600; font-size: .84rem; cursor: pointer;
   transition: scale .28s var(--mola);
 }
-.sit:active { scale: .92; }
+.sit:active { scale: .94; transition-duration: .08s; }
 .sit .ic { width: .95rem; height: .95rem; stroke-width: 2.3; }
 .sit-caixa { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .sit:has(:focus-visible) { outline: 3px solid var(--foco); outline-offset: 2px; }
 .sit-pago { color: var(--ok); background: color-mix(in srgb, var(--pago) 15%, transparent); }
 .sit-aguardando { color: var(--texto-2); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--texto-2) 45%, transparent); }
 .sit-nao_pago { color: var(--erro); background: color-mix(in srgb, var(--nao-pago) 17%, transparent); }
-.sit-carimbo { animation: carimbo .42s var(--mola); }
-@keyframes carimbo { from { scale: 1.5; opacity: 0; } }
+.sit-carimbo { animation: carimbo .3s var(--mola); }
+@keyframes carimbo { from { scale: 1.3; opacity: 0; } }
 [data-contraste="alto"] .sit { border: 2px solid currentColor; background: none; box-shadow: none; color: var(--texto); }
 [data-contraste="alto"] .sit-nao_pago { text-decoration: underline; }
 
@@ -40,15 +40,19 @@
 }
 #pg-atendimento #pg-pago:checked { background-position: 1.2rem 50%; background-color: var(--pago); }
 [data-contraste="alto"] #pg-atendimento #pg-pago { outline: 2px solid var(--texto); }
-[data-lado] #pg-atendimento {
+#pg-atendimento.ao-lado {
   inset: 6.35rem 1.25rem auto auto; margin: 0; width: 25rem; max-height: calc(100vh - 7.6rem); z-index: 8;
   box-shadow: -.5rem 1.1rem 3.1rem rgba(0, 16, 20, .28), 0 0 0 1px var(--linha);
 }
-[data-lado][data-menu-compacto="1"] #pg-atendimento { top: 3.9rem; max-height: calc(100vh - 5.15rem); }
-[data-lado] #pg-atendimento .pg-campo-curto { flex: 1 1 8rem !important; }
-[data-lado] #pg-atendimento :is(.pg-formas, .pg-notas) { flex-wrap: nowrap; }
-[data-lado] #pg-atendimento :is(.pg-formas, .pg-notas) .escolha { padding-inline: .3rem; font-size: .82rem; }
-[data-lado] #pg-atendimento .pg-dia-escolha .escolhas { flex-basis: 100%; }
+[data-menu-compacto="1"] #pg-atendimento.ao-lado { top: 3.9rem; max-height: calc(100vh - 5.15rem); }
+#pg-atendimento.ao-lado .pg-campo-curto { flex: 1 1 8rem !important; }
+#pg-atendimento.ao-lado :is(.pg-formas, .pg-notas) { flex-wrap: nowrap; }
+#pg-atendimento.ao-lado :is(.pg-formas, .pg-notas) .escolha { padding-inline: .3rem; font-size: .82rem; }
+#pg-atendimento.ao-lado .pg-dia-escolha .escolhas { flex-basis: 100%; }
+/* Entra e sai pela borda de onde veio. A classe fica até a próxima abertura, para a saída ser a mesma. */
+#pg-atendimento.ao-lado { opacity: 1; scale: 1; translate: 27.5rem 0; }
+#pg-atendimento.ao-lado[open] { translate: 0 0; }
+@starting-style { #pg-atendimento.ao-lado[open] { opacity: 1; scale: 1; translate: 27.5rem 0; } }
 /* Foi para outra tela com a janela aberta: ela espera, com o que foi digitado. */
 body:has(#view-atendimentos[hidden]) #pg-atendimento:not(:modal) { display: none; }
 [data-lado] #view-atendimentos { padding-right: 25.5rem; max-width: none; }
@@ -57,7 +61,7 @@ body:has(#view-atendimentos[hidden]) #pg-atendimento:not(:modal) { display: none
 [data-lado] #pg-caixa .c-acao { width: 3rem; }
 [data-lado] #view-atendimentos .linha-pesquisa { flex-basis: auto; }
 [data-lado] #pg-filtros .escolha { padding-inline: .55rem; }
-[data-lado] #pg-atendimento .form-conta-campos > :first-child { flex-basis: 100%; }
+#pg-atendimento.ao-lado .form-conta-campos > :first-child { flex-basis: 100%; }
 [data-lado] #view-atendimentos .resumo { column-gap: .95rem; }
 [data-lado] #view-atendimentos .cartao-valor { font-size: 1.3rem; }
 body:has(#view-atendimentos:not([hidden])) #pg-atendimento[open]:not(:modal) ~ .avisos-flutuantes { right: 27.5rem; }
