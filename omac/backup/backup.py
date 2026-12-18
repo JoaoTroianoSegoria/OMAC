@@ -217,28 +217,39 @@ def conferir_pastas(base: Path, espelhos: dict[str, tuple[str, Path]]) -> dict[s
     destinos = {nome: d.resolve() for nome, (_, d) in espelhos.items()}
     motivos = {}
     for nome, origem in origens.items():
-        originais = next((o for o in origens.values() if o.is_relative_to(destinos[nome])), None)
-        if originais or any(origem.is_relative_to(d) for d in destinos.values()):
-            motivos[nome] = (f"a pasta “{originais or origem}” fica dentro das cópias do backup; escolha outra pasta "
+        destino = destinos[nome]
+        # A cópia escreveria onde ficam originais (dele ou do outro)? Ou copiaria uma cópia?
+        dentro = next((o for o in origens.values() if o.is_relative_to(destino)), None)
+        em_volta = next((o for o in origens.values() if destino.is_relative_to(o) or base.is_relative_to(o)), None)
+        if dentro or any(origem.is_relative_to(d) for d in destinos.values()):
+            motivos[nome] = (f"a pasta “{dentro or origem}” fica dentro das cópias do backup; escolha outra pasta "
                              "para o backup, ou a pasta original")
-        elif base.is_relative_to(origem) or any(d.is_relative_to(origem) for d in destinos.values()):
-            motivos[nome] = f"a pasta do backup fica dentro de “{origem}”; escolha outra pasta para o backup"
+        elif em_volta:
+            motivos[nome] = f"a pasta do backup fica dentro de “{em_volta}”; escolha outra pasta para o backup"
     return motivos
 
 
-def _igual(arquivo: os.stat_result, copia: os.stat_result) -> bool:
-    """A cópia é deste arquivo? Mesmo tamanho e data, na precisão que o disco da cópia guarda: pendrive
-    FAT guarda de 2 em 2 segundos, exFAT de 10 em 10 ms, e NTFS quase tudo."""
-    if arquivo.st_size != copia.st_size:
+def _igual(arquivo: Path, copia: Path) -> bool:
+    """A cópia é deste arquivo, como ele está agora? Data e tamanho iguais bastam. Datas quase iguais
+    tanto podem ser o arredondamento do pendrive (FAT: 2 segundos) como uma mudança: aí compara o
+    conteúdo."""
+    st, at = arquivo.stat(), copia.stat()
+    if st.st_size != at.st_size:
         return False
-    data = copia.st_mtime_ns
-    folga = 2_000_000_000 if data % 1_000_000_000 == 0 else 10_000_000 if data % 10_000_000 == 0 else 1_000
-    return abs(arquivo.st_mtime_ns - data) < folga
+    diferenca = abs(st.st_mtime_ns - at.st_mtime_ns)
+    return diferenca == 0 or (diferenca <= 2_000_000_000 and _mesmo_conteudo(arquivo, copia))
+
+
+def _mesmo_conteudo(a: Path, b: Path) -> bool:
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        while bloco := fa.read(1 << 20):
+            if bloco != fb.read(1 << 20):
+                return False
+        return not fb.read(1)
 
 
 def _copiar_se_mudou(arquivo: Path, alvo: Path) -> bool:
-    st = arquivo.stat()
-    if alvo.exists() and _igual(st, alvo.stat()):
+    if alvo.exists() and _igual(arquivo, alvo):
         return False
     alvo.parent.mkdir(parents=True, exist_ok=True)
     # Parou no meio: a cópia boa de antes continua lá. O temporário é um nome só desta cópia.

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .. import config
 from ..dados import migracoes
-from ..dados.arquivo import TrocaIncompleta
+from ..dados.arquivo import DadosIlegiveis, TrocaIncompleta
 from ..nucleo import ApiBase, caminho_unico, seguro
 from . import backup as bk
 
@@ -74,25 +74,27 @@ class BackupApi(ApiBase):
                 self._mudar_cfg(lambda atual: situacao if all(atual[k] == cfg[k] for k in de) else {})
 
             zip_feito = ""
+            # Só leitura: nem a cópia das notas, porque não daria para registrar o que foi feito.
+            if self._armazem.bloqueio:
+                raise bk.BackupInvalido("Os dados estão com um problema; o backup não foi feito para não guardar uma "
+                                        "cópia com defeito. " + self._armazem.bloqueio)
             if dados:
                 try:
                     # Com a trava das gravações: o zip nunca pega uma operação pela metade.
                     with self._armazem.trava():
-                        if self._armazem.bloqueio:  # um backup assim tomaria o lugar dos bons
-                            raise bk.BackupInvalido("Os dados estão com um problema; o backup não foi feito para não "
-                                                    "guardar uma cópia com defeito. " + self._armazem.bloqueio)
                         zip_feito = str(bk.fazer(pasta_dados, cfg["backup_pasta"], agora))
                 except (OSError, bk.BackupInvalido) as e:
                     traceback.print_exc()
-                    if not self._armazem.bloqueio:  # só leitura: nem o aviso é gravado
-                        guardar({"backup_erro": str(e) or e.__class__.__name__}, ("backup_pasta",))
+                    guardar({"backup_erro": str(e) or e.__class__.__name__}, ("backup_pasta",))
                     raise
                 guardar({"backup_ultimo": agora.isoformat(timespec="seconds"), "backup_erro": ""}, ("backup_pasta",))
             copiados = 0
             if arquivos and cfg["backup_arquivos"]:
                 copiados, situacao = self._copiar_arquivos(cfg, agora)
                 guardar(situacao)
-            return {"arquivo": zip_feito, "copiados": copiados}
+            # Alguém trocou uma pasta no meio: o que foi feito vale para a de antes, e a nova ainda precisa.
+            return {"arquivo": zip_feito, "copiados": copiados,
+                    "pasta_mudou": any(self._cfg[k] != cfg[k] for k in pastas)}
 
     @seguro
     def backup_situacao(self):
@@ -122,7 +124,7 @@ class BackupApi(ApiBase):
             return {"feito": False, **self._situacao_backup()}
         try:
             feito = self._fazer_backup(dados, arquivos)
-        except (OSError, bk.BackupInvalido) as e:
+        except (OSError, bk.BackupInvalido, DadosIlegiveis) as e:
             # A falha vira aviso no Início; o app segue normal. O motivo vem daqui (com os dados
             # bloqueados, ele não é gravado na configuração).
             return {"feito": False, "falhou": True, "config": self._cfg, **self._situacao_backup(),

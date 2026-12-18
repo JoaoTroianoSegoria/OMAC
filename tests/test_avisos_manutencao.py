@@ -114,6 +114,9 @@ def test_pastas_uma_dentro_da_outra_sao_recusadas(tmp_path):
     assert "dentro das cópias" in _motivos(c, c / "Notas" / "2026")["Notas"]
     # Lado a lado dentro da mesma pasta continua valendo, e sem pasta escolhida não há o que conferir.
     assert _motivos(c, c / "NFS-e 2026", c / "Banco") == {} and _motivos(c) == {}
+    # Codex, rodada 20: a cópia de um cairia dentro dos originais do outro. Nenhum dos dois é copiado.
+    for notas, extratos in ((c, tmp_path / "Banco"), (tmp_path / "Banco", c)):
+        assert set(_motivos(c / "2026", notas, extratos)) == {"Notas", "Extratos"}
 
 
 def test_um_espelho_nao_passa_por_cima_dos_originais_do_outro(api, tmp_path):
@@ -200,7 +203,7 @@ def test_trocar_a_pasta_durante_a_copia_nao_vale_para_a_nova(api, tmp_path, monk
 
     with monkeypatch.context() as m:
         m.setattr(bk, "espelhar", espelhar)
-        api.backup_verificar()
+        assert api.backup_verificar()["pasta_mudou"]
     assert not api.backup_situacao()["ultimo"] and not api.backup_situacao()["arquivos_ultimo"]
     r = api.backup_verificar()
     assert r["feito"] and r["arquivos_ultimo"] and len(bk.backups(nova)) == 1
@@ -273,6 +276,29 @@ def test_pasta_das_notas_com_erro_de_rede_nao_impede_salvar_atendimento(api, mon
     r = api.atendimentos_salvar({"nome": "Ana Exemplo", "data": "2026-12-02", "valor": "100", "pago_em": "2026-12-02"})
     assert "erro" not in r and len(api._atendimentos()) == 1
     assert r["notas_sem_ler"] and r["nota_presa"] == ""
+
+
+def test_segundo_inteiro_nao_e_confundido_com_pendrive_fat(tmp_path):
+    """Codex, rodada 20: datas redondas, com um segundo de diferença e conteúdo diferente."""
+    import os
+    origem, destino = tmp_path / "o", tmp_path / "d"
+    origem.mkdir()
+    a = origem / "a.pdf"
+    a.write_bytes(b"1234")
+    os.utime(a, ns=(0, 1_700_000_001_000_000_000))
+    bk.espelhar(str(origem), destino)
+    a.write_bytes(b"5678")
+    os.utime(a, ns=(0, 1_700_000_002_000_000_000))
+    assert bk.espelhar(str(origem), destino) == 1 and (destino / "a.pdf").read_bytes() == b"5678"
+
+
+def test_so_leitura_nao_copia_nem_os_arquivos(api):
+    """Codex, rodada 20: só a cópia está vencida, e os dados abriram bloqueados."""
+    api._mudar_cfg({"backup_ultimo": datetime.now().isoformat(timespec="seconds")})
+    api._armazem.bloqueio = "Uma troca ficou pela metade."
+    r = api.backup_verificar()
+    assert r["falhou"] and "pela metade" in r["erro"]
+    assert list(api.pendrive.iterdir()) == []
 
 
 # --- Contatos: dependentes de uma vez só ---------------------------------------------------------

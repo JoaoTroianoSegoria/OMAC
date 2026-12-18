@@ -5,7 +5,7 @@
  */
 "use strict";
 
-const backup = { situacao: null, restaurando: null, avisado: "" };
+const backup = { situacao: null, restaurando: null, avisados: new Set() };  // avisados: os motivos de falha já mostrados
 const UMA_HORA = 60 * 60 * 1000;
 
 modulos.backup = {
@@ -88,9 +88,19 @@ async function fazerBackupAgora() {
     return mostrarToast(`O backup não deu certo: ${r.erro}`, { erro: true });
   }
   aplicarBackup(r);
+  if (r.pasta_mudou) return mostrarToast(PASTA_MUDOU, { erro: true });
   const extra = r.copiados ? ` e ${plural(r.copiados, "arquivo copiado", "arquivos copiados")} das notas e extratos` : "";
   if (r.arquivos_erro) return mostrarToast(`Backup dos dados feito, mas faltou copiar notas ou extratos. ${r.arquivos_erro}`, { erro: true });
   toastDeArquivo(`Backup feito${extra}.`, r.arquivo);
+}
+
+const PASTA_MUDOU = "Uma das pastas mudou durante o backup. Faça de novo para valer na pasta de agora.";
+
+/* A mesma falha avisa uma vez só até dar certo (o Início e as Configurações continuam mostrando). */
+function avisarFalhaDoBackup(motivo, mensagem) {
+  if (backup.avisados.has(motivo)) return;
+  backup.avisados.add(motivo);
+  mostrarToast(mensagem, { erro: true, acoes: [["Abrir Configurações", () => irPara("config", "backup")]] });
 }
 
 async function verificarBackup() {
@@ -98,28 +108,18 @@ async function verificarBackup() {
   // Só um erro da chamada para aqui. A resposta de um backup que falhou também traz "erro" (o motivo,
   // para o aviso abaixo): antes da 1.20.2 ela parava aqui e o aviso nunca aparecia.
   if (r.erro && !("feito" in r)) return;
-  const avisado = backup.avisado;
   aplicarBackup(r);
-  if (r.feito && r.arquivos_erro) {
-    // Tenta de novo a cada hora, mas o mesmo motivo só avisa uma vez (o Início e as Configurações continuam mostrando).
-    backup.avisado = r.arquivos_erro;
-    if (avisado !== r.arquivos_erro) {
-      mostrarToast(`${r.arquivo ? "Backup dos dados feito, mas faltou" : "Ainda falta"} copiar notas ou extratos. ${r.arquivos_erro}`, {
-        erro: true, acoes: [["Abrir Configurações", () => irPara("config", "backup")]],
-      });
-    }
-    atualizarInicioSeAberto();
-  } else if (r.feito) {
-    backup.avisado = "";
+  if (!r.feito && !r.falhou) return;
+  if (r.falhou) {
+    avisarFalhaDoBackup(r.erro, `O backup automático não deu certo: ${r.erro}`);
+  } else if (r.arquivos_erro) {
+    const inicio = r.arquivo ? "Backup dos dados feito, mas faltou" : "Ainda falta";
+    avisarFalhaDoBackup(r.arquivos_erro, `${inicio} copiar notas ou extratos. ${r.arquivos_erro}`);
+  } else if (!r.pasta_mudou) {  // mudou no meio: a próxima conferência faz na pasta nova
+    backup.avisados.clear();
     mostrarToast(r.arquivo ? "Backup automático feito." : "Cópia das notas e dos extratos em dia.");
-    atualizarInicioSeAberto();
-  } else if (r.falhou) {
-    backup.avisado = r.erro;
-    if (avisado !== r.erro) mostrarToast(`O backup automático não deu certo: ${r.erro}`, {
-      erro: true, acoes: [["Abrir Configurações", () => irPara("config", "backup")]],
-    });
-    atualizarInicioSeAberto();
   }
+  atualizarInicioSeAberto();
 }
 
 /* ---------- Restaurar ---------- */
