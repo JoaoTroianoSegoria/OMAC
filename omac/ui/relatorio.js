@@ -92,11 +92,11 @@ function abrirLote() {
 }
 
 /* `daEscolha`: veio da ilha (limpa a escolha depois). `umaPorVez`: veio da lista de notas a
- * enviar (oferece a próxima). */
-async function abrirEnvioDeNotas(numeros, { daEscolha = false, umaPorVez = false } = {}) {
+ * enviar (oferece a próxima). `seFalhar(erro)`: no lugar do aviso, se não der para preparar. */
+async function abrirEnvioDeNotas(numeros, { daEscolha = false, umaPorVez = false, seFalhar = null } = {}) {
   const r = await prepararJanela(api().notas_preparar_lote(numeros));
   if (!r) return;
-  if (r.erro) return mostrarToast(r.erro, { erro: true });
+  if (r.erro) return seFalhar ? seFalhar(r.erro) : mostrarToast(r.erro, { erro: true });
   let lote = r;
   let trocas = 0;  // quantas vezes o contato foi trocado (só a resposta da mais nova vale)
   const uma = r.notas.length === 1;
@@ -190,7 +190,15 @@ async function marcarNotasEnviadas(numeros, { daEscolha = false, proxima = false
     return erroDaJanela(op, `${numeros.length === 1 ? "A nota foi marcada" : "As notas foram marcadas"} como enviada${numeros.length === 1 ? "" : "s"}, mas não consegui guardar no histórico de mensagens.`);
   }
   const naJanela = janelaAtual(op);  // fechou ou abriu outra enquanto gravava: não mexe nela
-  if (naJanela && proxima && whats.notas.length) return abrirEnvioDeNotas([whats.notas[0].numero], { umaPorVez: true });
+  if (naJanela && proxima && whats.notas.length) {
+    return abrirEnvioDeNotas([whats.notas[0].numero], {
+      umaPorVez: true,
+      seFalhar: (erro) => {  // esta já foi: fecha, para não sobrar o "Já enviei" dela
+        $("#msg").close();
+        mostrarToast(`Nota marcada como enviada. A próxima não abriu: ${erro}`, { erro: true });
+      },
+    });
+  }
   if (naJanela) $("#msg").close();
   mostrarToast(numeros.length === 1 ? "Nota marcada como enviada." : `${numeros.length} notas marcadas como enviadas.`, {
     acoes: [["Desfazer", async () => {

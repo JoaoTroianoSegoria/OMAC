@@ -82,10 +82,15 @@ class EnvioNotasApi(ApiBase):
             raise ValueError("Escolha pelo menos uma nota.")
         for _ in range(3):
             leitura = self._servico_notas.fresca()
+            if leitura.sem_acesso:  # pode ser outra nota com o mesmo número: não dá para saber
+                continue
             notas = [self._nota(n, leitura.notas) for n in numeros]
             conferencia = self._conferencia(notas)
             if self._servico_notas.vale(leitura):
                 return notas, leitura.notas, conferencia
+        if leitura.sem_acesso:
+            raise ValueError(f"Não consegui abrir “{leitura.sem_acesso[0]}” na pasta das notas, então não dá para "
+                             "conferir se está tudo certo. Feche o PDF se ele estiver aberto e tente de novo.")
         raise ValueError("A pasta das notas está mudando agora. Espere terminar e tente de novo.")
 
     def _conferencia(self, notas: list[Nota]) -> str:

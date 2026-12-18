@@ -362,3 +362,78 @@ def test_cancelada_trocada_durante_a_leitura_nao_e_movida(com_notas, monkeypatch
     assert api.notas_do_mes(2026, 12)["canceladas_movidas"] == []
     assert arquivo.exists()
     assert api.notas_do_mes(2026, 12)["total_centavos"] == 34500
+
+
+# --- 6ª rodada do Codex ----------------------------------------------------------------------
+
+
+def _falhar_assinatura(monkeypatch, arquivo, vezes):
+    """As consultas de assinatura de `arquivo` de número `vezes` (1, 2, ...) dão PermissionError."""
+    from omac.notas.pasta import Cache
+    original, conta = Cache._assinatura, []
+
+    def assinatura(caminho):
+        if caminho.name == arquivo.name:
+            conta.append(1)
+            if vezes is None or len(conta) in vezes:
+                raise PermissionError(13, "Permissão negada")
+        return original(caminho)
+
+    monkeypatch.setattr(Cache, "_assinatura", staticmethod(assinatura))
+    return conta
+
+
+def test_cancelada_trocada_com_falha_de_acesso_nao_move_a_nota_ativa(com_notas, monkeypatch):
+    api = com_notas
+    dia = date(2026, 12, 2)
+    arquivo = criar_nota(api.pasta_notas / nome_arquivo(901, "ANA EXEMPLO", dia), 901, dia, dia, "100",
+                         tomador="ANA EXEMPLO", situacao="NFS-e Cancelada")
+    _trocar_durante_a_leitura(monkeypatch, arquivo, lambda: criar_nota(
+        arquivo, 901, dia, dia, "345", tomador="ANA EXEMPLO", cpf_tomador=CPF_A))
+    _falhar_assinatura(monkeypatch, arquivo, {2})  # a conferência depois de ler
+    r = api.notas_do_mes(2026, 12)
+    assert r["canceladas_movidas"] == [] and r["notas"] == [] and arquivo.exists()
+    assert "Não consegui ler" in r["avisos"][0]["mensagem"]
+    assert api.notas_conferir() == {"mudou": True}
+    assert api.notas_do_mes(2026, 12)["total_centavos"] == 34500
+
+
+def test_duplicata_sem_acesso_continua_bloqueando(com_notas, monkeypatch):
+    api = com_notas
+    api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    bia = api.nota_pdf(901, "BIA EXEMPLO", CPF_B)
+    assert "mais de um arquivo" in api.notas_preparar_lote([901])["erro"]
+    bia.touch()  # obriga a reler
+    with monkeypatch.context() as m:
+        _falhar_assinatura(m, bia, None)  # preso por outro programa
+        assert "Não consegui abrir" in api.notas_preparar_lote([901])["erro"]
+        assert "Não consegui abrir" in api.notas_marcar_enviadas([901])["erro"]
+    assert "mais de um arquivo" in api.notas_preparar_lote([901])["erro"]
+
+
+def test_pdf_que_nao_abre_bloqueia_mas_pdf_estragado_nao(com_notas, monkeypatch):
+    from omac import pdf
+    api = com_notas
+    api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    outro = api.pasta_notas / "outro.pdf"
+    outro.write_bytes(b"isto nao e um pdf")
+    assert "erro" not in api.notas_preparar_lote([901])  # estragado sempre: só avisa no relatório
+    outro.write_bytes(b"mudou de novo")
+    original = pdf.Path.read_bytes
+    with monkeypatch.context() as m:
+        m.setattr(pdf.Path, "read_bytes",
+                  lambda p: (_ for _ in ()).throw(PermissionError(13, "preso")) if p.name == "outro.pdf" else original(p))
+        assert "outro.pdf" in api.notas_preparar_lote([901])["erro"]
+    assert "erro" not in api.notas_preparar_lote([901])
+
+
+def test_pdf_que_volta_a_abrir_nao_e_nota_nova(com_notas, monkeypatch):
+    api = com_notas
+    ana = api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    api.notas_do_mes(2026, 12)
+    ana.touch()
+    with monkeypatch.context() as m:
+        _falhar_assinatura(m, ana, None)
+        assert api.notas_do_mes(2026, 12)["notas"] == []
+    r = api.notas_do_mes(2026, 12)
+    assert len(r["notas"]) == 1 and r["novas"] == []

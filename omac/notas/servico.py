@@ -65,7 +65,9 @@ class ServicoNotas:
             self.lida_em = datetime.now()
             self.novas = [n for n in self._ultima.notas if n.numero not in self._vistas] if antes else []
             if avisar or not antes:  # a releitura silenciosa não "gasta" o aviso de nota nova (1.21.0)
-                self._vistas = {n.numero for n in self._ultima.notas}
+                # Um PDF que não abriu desta vez não volta como "novo" na próxima.
+                antigas = self._vistas if antes and self._ultima.sem_acesso else set()
+                self._vistas = {n.numero for n in self._ultima.notas} | antigas
         return self._ultima
 
     def mudou(self) -> bool:
@@ -73,6 +75,8 @@ class ServicoNotas:
         dos arquivos (milésimos de segundo): não abre nenhum. Sem leitura feita, nada a conferir."""
         if self._ultima is None:
             return False
+        if self._ultima.sem_acesso:  # ficou faltando algum PDF: tenta de novo (1.21.0)
+            return True
         try:
             pasta = self.pasta()
         except SemPasta:

@@ -15,6 +15,10 @@ class PdfIlegivel(Exception):
     """O arquivo não pôde ser aberto como PDF, ou não tem páginas."""
 
 
+class PdfSemAcesso(PdfIlegivel):
+    """O arquivo não abriu agora (preso por outro programa, rede fora): pode abrir depois."""
+
+
 def extrair_paginas(caminho: Path, limite: int | None = None) -> list[str]:
     """Texto de cada página. `limite` evita ler páginas que não serão usadas."""
     import pypdfium2 as pdfium
@@ -23,7 +27,7 @@ def extrair_paginas(caminho: Path, limite: int | None = None) -> list[str]:
         # Lê os bytes antes: assim o arquivo não fica preso por este programa.
         dados = Path(caminho).read_bytes()
     except OSError as e:
-        raise PdfIlegivel(f"não foi possível abrir o PDF ({e})") from e
+        raise PdfSemAcesso(f"não foi possível abrir o PDF ({e})") from e
 
     with _TRAVA_PDFIUM:
         try:
