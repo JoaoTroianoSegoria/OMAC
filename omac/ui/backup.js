@@ -43,15 +43,23 @@ function desenharSituacaoDoBackup() {
   const s = backup.situacao;
   const el = $("#bk-situacao");
   el.classList.toggle("bk-erro", !!s.erro);
-  if (s.erro) el.textContent = `A última tentativa não deu certo: ${s.erro}`;
-  else if (!s.pasta) el.textContent = "Escolha a pasta onde os backups vão ficar.";
-  else if (!s.ultimo) el.textContent = "Nenhum backup feito ainda.";
-  else el.textContent = `Último backup: ${quandoFoi(s.ultimo)}${s.dias > 0 ? ` (há ${plural(s.dias, "dia", "dias")})` : ""}.`;
+  const detalhe = texto("span", "", "dica");
+  if (s.erro) {
+    el.textContent = "O último backup falhou";
+    detalhe.textContent = s.erro;
+  } else if (!s.pasta) el.textContent = "Escolha onde guardar os backups";
+  else if (!s.ultimo) el.textContent = "Nenhum backup feito ainda";
+  else {
+    const quando = s.dias > 0 ? `há ${plural(s.dias, "dia", "dias")}` : "hoje";
+    el.textContent = `Backup dos dados feito ${quando}`;
+    detalhe.textContent = `Último backup em ${quandoFoi(s.ultimo)}.`;
+  }
   if (s.ultimo && s.arquivos_erro) {
     el.classList.add("bk-erro");
-    el.append(` A cópia das notas e dos extratos não foi completa. ${s.arquivos_erro}.`
+    detalhe.append(` A cópia das notas e dos extratos ficou incompleta. ${s.arquivos_erro}.`
       + (s.arquivos_ultimo ? ` A última completa foi em ${quandoFoi(s.arquivos_ultimo)}.` : ""));
   }
+  if (detalhe.textContent) el.append(detalhe);
   $("#bk-agora").disabled = !s.pasta;
 }
 
@@ -142,7 +150,8 @@ async function escolherBackupParaRestaurar() {
   if (!r || r.cancelado) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   backup.restaurando = r;
-  $("#bk-restaurar-texto").textContent = `Backup de ${r.data ? quandoFoi(r.data) : "data desconhecida"}, feito na versão ${r.versao || "?"} do OMAC. Ele tem:`;
+  $("#bk-detalhes").open = false;
+  $("#bk-restaurar-texto").textContent = `Os dados atuais serão substituídos pelos do backup de ${r.data ? quandoFoi(r.data) : "data desconhecida"} (OMAC ${r.versao || "?"}).`;
   // Os arquivos dos modelos (modelos/…) aparecem numa linha só.
   const dados = r.arquivos.filter((n) => !n.startsWith("modelos/"));
   const qtdModelos = r.arquivos.length - dados.length;

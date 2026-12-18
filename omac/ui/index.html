@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="menu.css">
   <link rel="stylesheet" href="ficha.css">
   <link rel="stylesheet" href="mensagens.css">
+  <link rel="stylesheet" href="mensagem.css">
   <script>
     /* Antes de tudo: se um script não carregar ou quebrar, a tela diz qual, em vez de ficar muda. */
     window.omacErrosDeTela = [];
@@ -1296,38 +1297,36 @@
         <header class="topo"><div><p class="cfg-caminho">Configurações</p><h1 id="t-config">Geral</h1><p class="sub" id="cfg-sub">As mudanças são salvas na hora</p></div></header>
 
         <div class="cfg-categoria" data-categoria="geral" data-titulo="Geral" data-sub="As mudanças são salvas na hora">
-          <section class="grupo vidro" aria-labelledby="g-aparencia">
+          <section class="grupo" aria-labelledby="g-aparencia">
             <h2 id="g-aparencia">Aparência</h2>
 
-            <fieldset class="opcao">
-              <legend>Visual</legend>
-              <div class="escolhas escolhas-cartao" data-config="visual">
-                <button class="escolha" data-valor="bonito">
-                  <svg class="ic"><use href="#i-brilho"/></svg>
-                  <span><strong>Bonito</strong><small>Efeito de vidro, transparências e animações</small></span>
-                </button>
-                <button class="escolha" data-valor="otimizado">
-                  <svg class="ic"><use href="#i-raio"/></svg>
-                  <span><strong>Otimizado</strong><small>Mais leve e rápido, ideal para computador antigo</small></span>
-                </button>
+            <div class="opcao cfg-linha" role="group" aria-labelledby="l-visual">
+              <div class="opcao-texto">
+                <strong id="l-visual" data-busca="computador antigo">Visual</strong>
+                <small>Bonito usa vidro, transparências e animações. Otimizado é mais leve e rápido.</small>
               </div>
-            </fieldset>
-
-            <fieldset class="opcao">
-              <legend>Tema</legend>
-              <div class="escolhas" data-config="tema">
-                <button class="escolha" data-valor="sistema">Automático</button>
-                <button class="escolha" data-valor="claro">Claro</button>
-                <button class="escolha" data-valor="escuro">Escuro</button>
+              <div class="escolhas escolhas-cartao cfg-miniaturas" data-config="visual">
+                <button class="escolha" data-valor="bonito"><i aria-hidden="true"></i>Bonito</button>
+                <button class="escolha" data-valor="otimizado"><i aria-hidden="true"></i>Otimizado</button>
               </div>
-            </fieldset>
+            </div>
+            <div class="opcao cfg-linha" role="group" aria-labelledby="l-tema">
+              <div class="opcao-texto">
+                <strong id="l-tema">Tema</strong>
+                <small>Automático acompanha o Windows.</small>
+              </div>
+              <div class="escolhas escolhas-cartao cfg-miniaturas" data-config="tema">
+                <button class="escolha" data-valor="sistema"><i aria-hidden="true"></i>Automático</button>
+                <button class="escolha" data-valor="claro"><i aria-hidden="true"></i>Claro</button>
+                <button class="escolha" data-valor="escuro"><i aria-hidden="true"></i>Escuro</button>
+              </div>
+            </div>
           </section>
-          <section class="grupo vidro" aria-labelledby="g-acess">
+          <section class="grupo" aria-labelledby="g-acess">
             <h2 id="g-acess">Acessibilidade</h2>
 
-            <div class="opcao">
+            <div class="opcao cfg-escala">
               <div class="opcao-cab">
-                <svg class="ic ic-suave"><use href="#i-texto"/></svg>
                 <label for="escala">Tamanho do texto</label>
                 <output id="escala-valor" for="escala">100%</output>
               </div>
@@ -1336,24 +1335,24 @@
                 <input type="range" id="escala" min="1" max="2" step="0.05" value="1">
                 <button class="btn btn-icone btn-letra btn-letra-g" data-acao="fonte-mais" aria-label="Aumentar texto">A+</button>
               </div>
-              <p class="dica">Atalhos: <kbd>Ctrl</kbd> + <kbd>+</kbd> aumenta, <kbd>Ctrl</kbd> + <kbd>−</kbd> diminui, <kbd>Ctrl</kbd> + <kbd>0</kbd> volta ao normal.</p>
+              <p class="cfg-amostra">Sua próxima consulta é na terça-feira.</p>
+              <p class="dica">Atalhos de teclado · <button type="button" class="cfg-saiba" data-acao="bolha" data-alvo="cfg-ajuda-escala" aria-controls="cfg-ajuda-escala" aria-expanded="false">Saiba mais</button>
+                <span class="bolha flutua" popover id="cfg-ajuda-escala"><kbd>Ctrl</kbd> + <kbd>+</kbd> aumenta, <kbd>Ctrl</kbd> + <kbd>−</kbd> diminui, <kbd>Ctrl</kbd> + <kbd>0</kbd> volta ao normal.</span></p>
             </div>
 
             <div class="opcao opcao-chave">
-              <svg class="ic ic-suave"><use href="#i-contraste"/></svg>
               <span class="opcao-texto"><strong id="l-contraste">Alto contraste</strong><small>Cores fortes e bordas marcadas, mais fácil de ler</small></span>
               <button class="chave" role="switch" aria-checked="false" aria-labelledby="l-contraste" data-config-bool="alto_contraste"><span></span></button>
             </div>
 
             <div class="opcao opcao-chave">
-              <svg class="ic ic-suave"><use href="#i-movimento"/></svg>
               <span class="opcao-texto"><strong id="l-movimento">Reduzir animações</strong><small>Tira os movimentos da tela</small></span>
               <button class="chave" role="switch" aria-checked="false" aria-labelledby="l-movimento" data-config-bool="reduzir_movimento"><span></span></button>
             </div>
           </section>
-          <section class="grupo vidro" aria-labelledby="g-inicio">
+          <section class="grupo" aria-labelledby="g-inicio">
             <h2 id="g-inicio">Tela inicial</h2>
-            <div class="campo">
+            <div class="campo cfg-seletor">
               <label class="rotulo-campo" for="cfg-abrir-em">Ao abrir o OMAC, mostrar</label>
               <span class="select"><select id="cfg-abrir-em" data-config-campo="abrir_em">
                 <option value="inicio">Início</option>
@@ -1367,20 +1366,20 @@
                 <option value="modelos">Modelos</option>
                 <option value="textos">Textos prontos</option>
               </select></span>
+              <p class="dica">Organize os cartões pelo botão Personalizar no Início.</p>
             </div>
-            <p class="dica">Os cartões do Início são escolhidos e organizados no botão <strong>Personalizar</strong>, na própria tela.</p>
           </section>
-          <section class="grupo vidro" aria-labelledby="g-relatorio">
+          <section class="grupo" aria-labelledby="g-relatorio">
             <h2 id="g-relatorio">Relatório mensal</h2>
-            <div class="campo">
+            <div class="campo cfg-seletor">
               <label class="rotulo-campo" for="cfg-mes-anterior">Abrir no mês anterior</label>
               <span class="select"><select id="cfg-mes-anterior" data-config-campo="relatorio_mes_anterior_ate" data-tipo="numero"></select></span>
+              <p class="dica">Vale para as notas fiscais e o extrato ao abrir o OMAC.</p>
             </div>
-            <p class="dica">Vale para as notas fiscais e o extrato, quando o OMAC é aberto. No começo do mês, o relatório costuma ser o do mês que passou.</p>
           </section>
-          <section class="grupo vidro" aria-labelledby="g-privacidade">
+          <section class="grupo" aria-labelledby="g-privacidade">
             <h2 id="g-privacidade">Privacidade</h2>
-            <div class="campo">
+            <div class="campo cfg-seletor">
               <label class="rotulo-campo" for="cfg-ocultar">Esconder os valores de novo depois de</label>
               <span class="select"><select id="cfg-ocultar" data-config-campo="ocultar_valores_minutos" data-tipo="numero">
                 <option value="0">Não esconder sozinho</option>
@@ -1391,14 +1390,14 @@
                 <option value="15">15 minutos sem mexer</option>
                 <option value="30">30 minutos sem mexer</option>
               </select></span>
-              <p class="dica">O OMAC sempre abre com os valores escondidos (R$ ----). O olho ao lado dos totais mostra ou esconde.</p>
+              <p class="dica">O OMAC abre com os valores escondidos. Use o olho para exibi-los.</p>
             </div>
           </section>
         </div>
-        <div class="cfg-categoria" data-categoria="notas" data-titulo="Notas fiscais" data-sub="As mudanças são salvas na hora" hidden>
-          <section class="grupo vidro" aria-labelledby="g-notas">
+        <div class="cfg-categoria" data-categoria="notas" data-titulo="Notas fiscais" data-sub="Use Salvar para aplicar o formato e as descrições" hidden>
+          <section class="grupo" aria-labelledby="g-notas">
             <h2 id="g-notas">Notas fiscais</h2>
-            <div class="opcao">
+            <div class="opcao cfg-pasta">
               <span class="rotulo-campo">Pasta das notas</span>
               <div class="pasta-linha">
                 <svg class="ic ic-suave"><use href="#i-pasta"/></svg>
@@ -1408,8 +1407,7 @@
               <p class="dica">Notas canceladas vão para a subpasta <strong>Canceladas</strong> e ficam fora do relatório.</p>
             </div>
             <div class="opcao opcao-chave">
-              <svg class="ic ic-suave"><use href="#i-atualizar"/></svg>
-              <span class="opcao-texto"><strong id="l-notas-auto">Atualizar as notas sozinho</strong><small>Quando você volta para o OMAC, ele olha se chegou nota nova na pasta. Desligado, só no botão Atualizar.</small></span>
+              <span class="opcao-texto"><strong id="l-notas-auto">Atualizar as notas sozinho</strong><small>Procura novas notas ao voltar ao OMAC. Desligado, use Atualizar.</small></span>
               <button class="chave" role="switch" aria-checked="true" aria-labelledby="l-notas-auto" data-config-bool="notas_automatico"><span></span></button>
             </div>
             <div class="campo campo-texto">
@@ -1427,13 +1425,14 @@
                   <button class="btn btn-peq" type="button" data-acao="cfg-variavel" data-variavel="data-de-emissao">Data de emissão</button>
                   <button class="btn btn-peq" type="button" data-acao="cfg-variavel" data-variavel="data-competencia">Data de competência</button>
                 </div>
-                <p class="dica">Escreva o nome de um arquivo trocando as partes que mudam pelos botões. Do nome o OMAC só tira o <strong>número</strong> e o <strong>nome</strong> do paciente (o dependente, quando a nota é de um); datas e valor vêm do PDF. O que vier depois (como “COMP - 02-10 -”) é ignorado.</p>
+                <p class="dica">Use os botões para indicar as partes que mudam. <button type="button" class="cfg-saiba" data-acao="bolha" data-alvo="cfg-ajuda-formato" aria-controls="cfg-ajuda-formato" aria-expanded="false">Saiba mais</button>
+                <span class="bolha flutua" popover id="cfg-ajuda-formato">Escreva o nome de um arquivo trocando as partes que mudam pelos botões. Do nome o OMAC só tira o <strong>número</strong> e o <strong>nome</strong> do paciente (o dependente, quando a nota é de um); datas e valor vêm do PDF. O que vier depois (como “COMP - 02-10 -”) é ignorado.</span></p>
                 <div class="cfg-teste" id="cfg-formato-teste" role="status" aria-live="polite"></div>
               </div>
               <div class="campo campo-texto">
                 <label class="rotulo-campo" for="cfg-servico">Descrição esperada do serviço</label>
                 <input id="cfg-servico" type="text" autocomplete="off" placeholder="Em branco: não avisa">
-                <p class="dica">Para a nota do próprio paciente. Avisa quando a descrição da nota não tem esse texto. Em branco, não avisa nada.</p>
+                <p class="dica">Deixe em branco para desativar o aviso na nota do paciente.</p>
               </div>
               <div class="campo campo-texto">
                 <label class="rotulo-campo" for="cfg-servico-dependente">Descrição esperada com dependente</label>
@@ -1441,7 +1440,8 @@
                 <div class="cfg-variaveis" data-alvo="cfg-servico-dependente">
                   <button class="btn btn-peq" type="button" data-acao="cfg-variavel" data-variavel="nome-do-dependente">Nome do dependente</button>
                 </div>
-                <p class="dica">Para a nota no CPF do responsável, de um tratamento do dependente. O OMAC acha o nome do dependente logo depois da palavra que vem antes de <strong>[nome-do-dependente]</strong>, e é ele que vai no nome do arquivo.</p>
+                <p class="dica">Vale quando a nota sai no CPF do responsável. <button type="button" class="cfg-saiba" data-acao="bolha" data-alvo="cfg-ajuda-dependente" aria-controls="cfg-ajuda-dependente" aria-expanded="false">Saiba mais</button>
+                <span class="bolha flutua" popover id="cfg-ajuda-dependente">Para a nota no CPF do responsável, de um tratamento do dependente. O OMAC acha o nome do dependente logo depois da palavra que vem antes de <strong>[nome-do-dependente]</strong>, e é ele que vai no nome do arquivo.</span></p>
               </div>
               <p class="modal-erro" id="cfg-leitura-erro" role="alert" hidden></p>
               <div class="form-acoes">
@@ -1449,7 +1449,7 @@
                 <button class="btn" type="button" data-acao="cfg-leitura-padrao">Voltar ao padrão</button>
               </div>
             </form>
-            <fieldset class="opcao">
+            <fieldset class="opcao cfg-opcoes">
               <legend>Formato padrão da planilha</legend>
               <div class="escolhas" data-config="formato">
                 <button class="escolha" data-valor="xlsx">Excel (.xlsx)</button>
@@ -1459,9 +1459,9 @@
           </section>
         </div>
         <div class="cfg-categoria" data-categoria="extrato" data-titulo="Extrato" data-sub="As mudanças são salvas na hora" hidden>
-          <section class="grupo vidro" aria-labelledby="g-extrato">
+          <section class="grupo" aria-labelledby="g-extrato">
             <h2 id="g-extrato">Extrato bancário</h2>
-            <div class="opcao">
+            <div class="opcao cfg-pasta">
               <span class="rotulo-campo">Pasta dos extratos</span>
               <div class="pasta-linha">
                 <svg class="ic ic-suave"><use href="#i-pasta"/></svg>
@@ -1471,22 +1471,22 @@
               <p class="dica">O OMAC só lê os PDFs. Nenhum arquivo desta pasta é movido ou alterado.</p>
             </div>
           </section>
-          <section class="grupo vidro" aria-labelledby="g-fechamento">
+          <section class="grupo" aria-labelledby="g-fechamento">
             <h2 id="g-fechamento">Fechamento do mês</h2>
-            <div class="campo">
+            <div class="campo cfg-seletor">
               <label class="rotulo-campo" for="cfg-fechamento">Lembrar de gerar o fechamento</label>
               <span class="select"><select id="cfg-fechamento" data-config-campo="lembrete_fechamento_dia" data-tipo="numero"></select></span>
+              <p class="dica">No dia escolhido, o Início lembra de gerar a planilha do fechamento (extrato, notas e resumo).</p>
             </div>
-            <p class="dica">No dia escolhido, o Início lembra de gerar a planilha do fechamento (extrato, notas e resumo).</p>
           </section>
         </div>
         <div class="cfg-categoria" data-categoria="atendimentos" data-titulo="Atendimentos" data-sub="As mudanças são salvas na hora" hidden>
-          <section class="grupo vidro" aria-labelledby="g-pagamentos">
+          <section class="grupo" aria-labelledby="g-pagamentos">
             <h2 id="g-pagamentos">Atendimentos</h2>
             <div class="campo">
               <span class="rotulo-campo" id="cfg-tratamentos-rotulo">Tratamentos sugeridos</span>
               <ul class="pg-chips" id="cfg-tratamentos" aria-labelledby="cfg-tratamentos-rotulo"></ul>
-              <p class="dica">Aparecem ao escrever o tratamento na ficha. Dá para escrever outro mesmo sem estar aqui.</p>
+              <p class="dica">Você também pode digitar outro tratamento na ficha.</p>
             </div>
             <form class="pg-novo-tratamento" id="form-tratamento">
               <div class="campo campo-texto">
@@ -1498,7 +1498,7 @@
           </section>
         </div>
         <div class="cfg-categoria" data-categoria="whatsapp" data-titulo="WhatsApp" data-sub="As mudanças são salvas na hora" hidden>
-          <section class="grupo vidro" aria-labelledby="g-whats">
+          <section class="grupo" aria-labelledby="g-whats">
             <h2 id="g-whats">WhatsApp</h2>
             <div class="campo campo-texto">
               <label class="rotulo-campo" for="cfg-assistente">Nome do assistente</label>
@@ -1508,9 +1508,9 @@
             <div class="campo campo-texto">
               <label class="rotulo-campo" for="cfg-pix">Chave Pix</label>
               <input id="cfg-pix" type="text" autocomplete="off" data-config-campo="chave_pix" placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória">
-              <p class="dica">Vai nas mensagens de cobrança (Tratamentos e Atendimentos), no lugar de <strong>[chave-pix]</strong>.</p>
+              <p class="dica">Substitui [chave-pix] nas cobranças de Tratamentos e Atendimentos.</p>
             </div>
-            <fieldset class="opcao">
+            <fieldset class="opcao cfg-opcoes">
               <legend>Abrir as conversas no</legend>
               <div class="escolhas" data-config="whatsapp_destino">
                 <button class="escolha" data-valor="app">Aplicativo</button>
@@ -1525,14 +1525,20 @@
             </form>
           </section>
         </div>
-        <div class="cfg-categoria" data-categoria="mensagens" data-titulo="Mensagens" data-sub="Cada mensagem tem o seu botão Salvar" hidden>
-          <p class="dica cfg-msg-ajuda">Cada mensagem tem um texto para quando a conversa é com o próprio paciente e outro para quando é com um responsável. Os botões põem as <strong>[variáveis]</strong>, que viram o nome, a data ou o valor na hora de enviar. As mensagens só mudam ao clicar em <strong>Salvar</strong>.</p>
+        <div class="cfg-categoria" data-categoria="mensagens" data-titulo="Mensagens" data-sub="As alterações só valem depois de salvar" hidden>
+          <p class="dica cfg-msg-ajuda">Use os botões abaixo do texto para inserir variáveis. <button type="button" class="cfg-saiba" data-acao="bolha" data-alvo="cfg-ajuda-mensagens" aria-controls="cfg-ajuda-mensagens" aria-expanded="false">Saiba mais</button>
+                <span class="bolha flutua" popover id="cfg-ajuda-mensagens">Cada mensagem tem um texto para quando a conversa é com o próprio paciente e outro para quando é com um responsável. Os botões põem as <strong>[variáveis]</strong>, que viram o nome, a data ou o valor na hora de enviar. As mensagens só mudam ao clicar em <strong>Salvar</strong>.</span></p>
           <div class="cfg-msg-lista" id="cfg-msg-lista"></div>
         </div>
         <div class="cfg-categoria" data-categoria="backup" data-titulo="Backup" data-sub="As mudanças são salvas na hora" hidden>
-          <section class="grupo vidro" aria-labelledby="g-backup" id="cfg-backup">
-            <h2 id="g-backup">Backup</h2>
-            <div class="opcao">
+          <section class="grupo" aria-labelledby="g-backup" id="cfg-backup">
+            <h2 class="so-leitor" id="g-backup">Backup</h2>
+            <p class="bk-situacao cfg-estado" id="bk-situacao" aria-live="polite">Consultando o último backup…</p>
+            <div class="bk-botoes">
+              <button class="btn btn-primario btn-peq" data-acao="bk-agora" id="bk-agora" disabled><svg class="ic"><use href="#i-cofre"/></svg><span>Fazer backup agora</span></button>
+              <button class="btn btn-peq" data-acao="bk-restaurar"><svg class="ic"><use href="#i-atualizar"/></svg><span>Restaurar um backup</span></button>
+            </div>
+            <div class="opcao cfg-pasta">
               <span class="rotulo-campo">Pasta do backup</span>
               <div class="pasta-linha">
                 <svg class="ic ic-suave"><use href="#i-cofre"/></svg>
@@ -1541,18 +1547,13 @@
               </div>
               <p class="dica">Um pendrive, um HD externo ou a pasta do Google Drive no computador.</p>
             </div>
-            <p class="bk-situacao" id="bk-situacao" aria-live="polite"></p>
-            <div class="bk-botoes">
-              <button class="btn btn-primario btn-peq" data-acao="bk-agora" id="bk-agora"><svg class="ic"><use href="#i-cofre"/></svg><span>Fazer backup agora</span></button>
-              <button class="btn btn-peq" data-acao="bk-restaurar"><svg class="ic"><use href="#i-atualizar"/></svg><span>Restaurar um backup</span></button>
-            </div>
             <div class="opcao opcao-chave">
-              <svg class="ic ic-suave"><use href="#i-relogio"/></svg>
-              <span class="opcao-texto"><strong id="l-backup-auto">Backup automático</strong><small>Feito ao abrir o OMAC (e de hora em hora com ele aberto) quando passa a data. Se o computador estiver desligado no dia, faz na próxima vez.</small></span>
+              <span class="opcao-texto"><strong id="l-backup-auto">Backup automático</strong><small>O OMAC verifica a data ao abrir e a cada hora. <button type="button" class="cfg-saiba" data-acao="bolha" data-alvo="cfg-ajuda-periodo" aria-controls="cfg-ajuda-periodo" aria-expanded="false">Saiba mais</button>
+                <span class="bolha flutua" popover id="cfg-ajuda-periodo">Feito ao abrir o OMAC (e de hora em hora com ele aberto) quando passa a data. Se o computador estiver desligado no dia, faz na próxima vez.</span></small></span>
               <button class="chave" role="switch" aria-checked="false" aria-labelledby="l-backup-auto" data-config-bool="backup_automatico"><span></span></button>
             </div>
-            <div class="bk-quando" id="bk-quando">
-              <fieldset class="opcao">
+            <div class="cfg-quando" id="bk-quando">
+              <fieldset class="opcao cfg-opcoes">
                 <legend>Frequência</legend>
                 <div class="escolhas" data-config="backup_frequencia">
                   <button class="escolha" data-valor="dia">Todo dia</button>
@@ -1560,7 +1561,7 @@
                   <button class="escolha" data-valor="mes">Todo mês</button>
                 </div>
               </fieldset>
-              <div class="campo" id="bk-campo-semana">
+              <div class="campo cfg-seletor" id="bk-campo-semana">
                 <label class="rotulo-campo" for="bk-dia-semana">No dia</label>
                 <span class="select"><select id="bk-dia-semana" data-config-campo="backup_dia_semana" data-tipo="numero">
                   <option value="0">Segunda-feira</option><option value="1">Terça-feira</option>
@@ -1568,33 +1569,31 @@
                   <option value="4">Sexta-feira</option><option value="5">Sábado</option><option value="6">Domingo</option>
                 </select></span>
               </div>
-              <div class="campo" id="bk-campo-mes">
+              <div class="campo cfg-seletor" id="bk-campo-mes">
                 <label class="rotulo-campo" for="bk-dia-mes">No dia do mês</label>
                 <span class="select"><select id="bk-dia-mes" data-config-campo="backup_dia_mes" data-tipo="numero"></select></span>
               </div>
             </div>
             <div class="opcao opcao-chave">
-              <svg class="ic ic-suave"><use href="#i-notas"/></svg>
-              <span class="opcao-texto"><strong id="l-backup-arquivos">Guardar também as notas e os extratos</strong><small>Copia os PDFs para as pastas Notas e Extratos dentro do backup. Só copia o que é novo ou mudou, e nunca apaga nada de lá.</small></span>
+              <span class="opcao-texto"><strong id="l-backup-arquivos">Guardar também as notas e os extratos</strong><small>Copia só os PDFs novos ou alterados. <button type="button" class="cfg-saiba" data-acao="bolha" data-alvo="cfg-ajuda-arquivos" aria-controls="cfg-ajuda-arquivos" aria-expanded="false">Saiba mais</button>
+                <span class="bolha flutua" popover id="cfg-ajuda-arquivos">Copia os PDFs para as pastas Notas e Extratos dentro do backup. Só copia o que é novo ou mudou, e nunca apaga nada de lá.</span></small></span>
               <button class="chave" role="switch" aria-checked="false" aria-labelledby="l-backup-arquivos" data-config-bool="backup_arquivos"><span></span></button>
             </div>
-            <p class="dica">Cada backup é um arquivo <strong>OMAC-backup-AAAA-MM-DD.zip</strong> com contatos, tratamentos, atendimentos, contas, regras e configurações. Ficam os 12 mais novos.</p>
+            <p class="dica">O OMAC guarda os 12 backups mais recentes. <button type="button" class="cfg-saiba" data-acao="bolha" data-alvo="cfg-ajuda-backup" aria-controls="cfg-ajuda-backup" aria-expanded="false">Saiba mais</button>
+                <span class="bolha flutua" popover id="cfg-ajuda-backup">Cada backup é um arquivo <strong>OMAC-backup-AAAA-MM-DD.zip</strong> com contatos, tratamentos, atendimentos, contas, regras e configurações. Ficam os 12 mais novos.</span></p>
           </section>
         </div>
         <div class="cfg-categoria" data-categoria="sistema" data-titulo="Sistema" data-sub="As mudanças são salvas na hora" hidden>
-          <section class="grupo vidro" aria-labelledby="g-sistema">
-            <h2 id="g-sistema">Inicialização</h2>
-            <div class="opcao opcao-chave">
-              <svg class="ic ic-suave"><use href="#i-raio"/></svg>
-              <span class="opcao-texto"><strong id="l-inicio">Abrir com o Windows</strong><small>O OMAC abre quando o computador liga, para os lembretes aparecerem no dia certo</small></span>
-              <button class="chave" id="chave-inicio" role="switch" aria-checked="false" aria-labelledby="l-inicio" data-acao="alternar-inicio"><span></span></button>
+          <section class="grupo" aria-labelledby="g-atualizacao">
+            <h2 class="so-leitor" id="g-atualizacao">Atualizações</h2>
+            <p class="cfg-estado" id="atualizacao-estado" role="status">Verificando a versão instalada…</p>
+            <p class="dica" id="atualizacao-instalada"></p>
+            <div class="atualizacao-botoes">
+              <button class="btn btn-primario btn-peq" id="atualizacao-procurar" disabled data-acao="atualizacao-procurar"><svg class="ic"><use href="#i-atualizar"/></svg><span>Procurar agora</span></button>
+              <button class="btn btn-peq" id="atualizacao-voltar" data-acao="atualizacao-voltar" hidden><svg class="ic"><use href="#i-voltar"/></svg><span>Voltar para a versão anterior</span></button>
             </div>
-            <p class="dica" id="inicio-indisponivel" hidden>Disponível só no .exe, dentro do Windows.</p>
-          </section>
-          <section class="grupo vidro" aria-labelledby="g-atualizacao">
-            <h2 id="g-atualizacao">Atualizações</h2>
-            <p class="atualizacao-instalada">Instalada: <strong id="atualizacao-instalada"></strong></p>
-            <fieldset class="opcao">
+            <p class="dica" id="atualizacao-indisponivel" hidden>Disponível só no .exe, dentro do Windows.</p>
+            <fieldset class="opcao cfg-opcoes">
               <legend>Modo</legend>
               <div class="escolhas escolhas-cartao" data-config="atualizacao_modo">
                 <button class="escolha" data-valor="usuario"><svg class="ic"><use href="#i-ok"/></svg><span>Usuário<small>Só as versões estáveis, as que já foram publicadas</small></span></button>
@@ -1602,15 +1601,9 @@
               </div>
             </fieldset>
             <div class="opcao opcao-chave">
-              <svg class="ic ic-suave"><use href="#i-atualizar"/></svg>
               <span class="opcao-texto"><strong id="l-atualizacao">Procurar versão nova ao abrir</strong><small>Se houver, o OMAC avisa e você decide se atualiza</small></span>
               <button class="chave" role="switch" aria-checked="true" aria-labelledby="l-atualizacao" data-config-bool="atualizacao_automatica"><span></span></button>
             </div>
-            <div class="atualizacao-botoes">
-              <button class="btn btn-peq" id="atualizacao-procurar" data-acao="atualizacao-procurar"><svg class="ic"><use href="#i-atualizar"/></svg><span>Procurar agora</span></button>
-              <button class="btn btn-peq" id="atualizacao-voltar" data-acao="atualizacao-voltar" hidden><svg class="ic"><use href="#i-voltar"/></svg><span>Voltar para a versão anterior</span></button>
-            </div>
-            <p class="dica" id="atualizacao-indisponivel" hidden>Disponível só no .exe, dentro do Windows.</p>
             <div class="cfg-link">
               <span class="rotulo-campo">Página das versões no GitHub (plano B)</span>
               <code class="cfg-link-texto" id="atualizacao-link"></code>
@@ -1618,11 +1611,21 @@
                 <button class="btn btn-peq" type="button" data-acao="atualizacao-github"><svg class="ic"><use href="#i-abrir"/></svg><span>Abrir no navegador</span></button>
                 <button class="btn btn-peq" type="button" data-acao="atualizacao-copiar-link"><svg class="ic"><use href="#i-copiar"/></svg><span>Copiar link</span></button>
               </div>
-              <p class="dica">Se a atualização dentro do OMAC não funcionar: baixe o <strong>OMAC-64bits.zip</strong>, extraia a pasta inteira e abra o OMAC.exe. Os dados continuam os mesmos.</p>
+              <p class="dica">Também é possível atualizar pelo navegador. <button type="button" class="cfg-saiba" data-acao="bolha" data-alvo="cfg-ajuda-github" aria-controls="cfg-ajuda-github" aria-expanded="false">Saiba mais</button>
+                <span class="bolha flutua" popover id="cfg-ajuda-github">Se a atualização dentro do OMAC não funcionar: baixe o <strong>OMAC-64bits.zip</strong>, extraia a pasta inteira e abra o OMAC.exe. Os dados continuam os mesmos.</span></p>
             </div>
-            <p class="dica">Para procurar, o OMAC só consulta o GitHub. Nenhum dado seu vai junto. Ao atualizar, ele faz uma cópia dos dados antes, troca a pasta do programa (o atalho continua valendo) e guarda a versão de antes, para poder voltar.</p>
+            <p class="dica">O OMAC guarda a versão anterior e uma cópia dos dados. <button type="button" class="cfg-saiba" data-acao="bolha" data-alvo="cfg-ajuda-atualizar" aria-controls="cfg-ajuda-atualizar" aria-expanded="false">Saiba mais</button>
+                <span class="bolha flutua" popover id="cfg-ajuda-atualizar">Para procurar, o OMAC só consulta o GitHub. Nenhum dado seu vai junto. Ao atualizar, ele faz uma cópia dos dados antes, troca a pasta do programa (o atalho continua valendo) e guarda a versão de antes, para poder voltar.</span></p>
           </section>
-          <section class="grupo vidro" aria-labelledby="g-sobre">
+          <section class="grupo" aria-labelledby="g-sistema">
+            <h2 id="g-sistema">Inicialização</h2>
+            <div class="opcao opcao-chave">
+              <span class="opcao-texto"><strong id="l-inicio">Abrir com o Windows</strong><small>Mostra os lembretes quando o computador liga.</small></span>
+              <button class="chave" id="chave-inicio" role="switch" aria-checked="false" aria-labelledby="l-inicio" data-acao="alternar-inicio"><span></span></button>
+            </div>
+            <p class="dica" id="inicio-indisponivel" hidden>Disponível só no .exe, dentro do Windows.</p>
+          </section>
+          <section class="grupo" aria-labelledby="g-sobre">
             <h2 id="g-sobre">Sobre</h2>
             <div class="sobre">
               <span class="logo logo-g"><svg class="ic"><use href="#i-dente"/></svg></span>
@@ -1633,7 +1636,8 @@
             </div>
             <p class="privacidade"><svg class="ic ic-suave"><use href="#i-cadeado"/></svg>
               <span>Tudo fica neste computador. O OMAC não envia nenhum dado seu: ele só abre a conversa no WhatsApp, e quem envia é você.</span></p>
-            <p class="dica">Configurações, regras, contatos e pacientes ficam em uma pasta separada do programa e continuam lá quando você baixa uma versão nova. Para guardar uma cópia, use o <strong>Backup</strong>.</p>
+            <p class="dica">Os dados ficam em uma pasta separada do programa. <button type="button" class="cfg-saiba" data-acao="bolha" data-alvo="cfg-ajuda-dados" aria-controls="cfg-ajuda-dados" aria-expanded="false">Saiba mais</button>
+                <span class="bolha flutua" popover id="cfg-ajuda-dados">Configurações, regras, contatos e pacientes ficam em uma pasta separada do programa e continuam lá quando você baixa uma versão nova. Para guardar uma cópia, use o <strong>Backup</strong>.</span></p>
             <div><button class="btn btn-peq" data-acao="abrir-pasta-dados"><svg class="ic"><use href="#i-pasta"/></svg><span>Abrir a pasta dos meus dados</span></button></div>
           </section>
         </div>
@@ -1647,6 +1651,9 @@
   <dialog class="modal vidro" id="msg" aria-labelledby="msg-titulo">
     <form id="form-msg" class="modal-corpo">
       <h2 id="msg-titulo"></h2>
+      <details id="msg-lote" hidden>
+        <summary id="msg-resumo"></summary>
+      </details>
       <ul class="lista-simples rel-lote-notas" id="msg-itens" hidden></ul>
       <div class="campo campo-texto" id="msg-busca-campo" hidden>
         <label class="rotulo-campo" for="msg-contato">Contato que vai receber</label>
@@ -1660,12 +1667,16 @@
       </fieldset>
       <div class="escolhas ag-tipos" id="msg-tipos" role="group" aria-label="Qual mensagem" hidden></div>
       <div class="msg-envio" id="msg-envio">
-        <div class="campo campo-texto" id="msg-telefone-campo">
-          <label class="rotulo-campo" for="msg-telefone">Telefone com DDD</label>
-          <input id="msg-telefone" type="tel" autocomplete="off" placeholder="(61) 90000-0000">
+        <div class="msg-pessoa">
+          <span class="ficha-inicial" id="msg-inicial" aria-hidden="true"></span>
+          <strong id="msg-nome"></strong>
+          <div class="campo campo-texto" id="msg-telefone-campo">
+            <label class="so-leitor" for="msg-telefone">Telefone com DDD</label>
+            <input id="msg-telefone" type="tel" autocomplete="off" placeholder="Telefone com DDD">
+          </div>
         </div>
-        <div class="campo campo-texto" id="msg-texto-campo">
-          <label class="rotulo-campo" for="msg-texto">Mensagem</label>
+        <div class="campo campo-texto msg-balao" id="msg-texto-campo">
+          <label class="so-leitor" for="msg-texto">Mensagem</label>
           <textarea id="msg-texto" rows="6"></textarea>
         </div>
         <div class="rel-lote-colar" id="msg-colar-campo" hidden>
@@ -1684,7 +1695,7 @@
         </div>
       </div>
       <p class="modal-erro" id="msg-erro" role="alert" hidden></p>
-      <div class="faixa faixa-info" id="msg-passo" hidden>
+      <div id="msg-passo" role="status" hidden>
         <svg class="ic"><use href="#i-whats"/></svg>
         <div id="msg-passo-texto"></div>
       </div>
@@ -1799,27 +1810,31 @@
   <!-- Versão nova -->
   <dialog class="modal vidro modal-atualizacao" id="atualizacao" aria-labelledby="atualizacao-titulo">
     <div class="modal-corpo">
+      <svg class="ic cfg-icone" aria-hidden="true"><use href="#i-baixar"/></svg>
       <h2 id="atualizacao-titulo"></h2>
       <p class="sub" id="atualizacao-atual"></p>
-      <fieldset class="opcao" id="atualizacao-versoes-campo" hidden>
-        <legend>Versão</legend>
-        <div class="escolhas escolhas-cartao atualizacao-versoes" id="atualizacao-versoes"></div>
-      </fieldset>
-      <ul class="lista-simples lembretes-lista" id="atualizacao-novidades"></ul>
-      <fieldset class="opcao" id="atualizacao-bits-campo">
-        <legend>Programa</legend>
-        <div class="escolhas" id="atualizacao-bits">
-          <button class="escolha" type="button" data-acao="atualizacao-bits" data-bits="64">64 bits</button>
-          <button class="escolha" type="button" data-acao="atualizacao-bits" data-bits="32">32 bits</button>
-        </div>
-        <p class="dica" id="atualizacao-bits-dica"></p>
-      </fieldset>
+      <details class="cfg-detalhes" id="atualizacao-detalhes">
+        <summary id="atualizacao-resumo">Detalhes da atualização</summary>
+        <fieldset class="opcao" id="atualizacao-versoes-campo" hidden>
+          <legend>Versão</legend>
+          <div class="escolhas escolhas-cartao atualizacao-versoes" id="atualizacao-versoes"></div>
+        </fieldset>
+        <ul class="lista-simples lembretes-lista" id="atualizacao-novidades"></ul>
+        <fieldset class="opcao" id="atualizacao-bits-campo">
+          <legend>Programa</legend>
+          <div class="escolhas" id="atualizacao-bits">
+            <button class="escolha" type="button" data-acao="atualizacao-bits" data-bits="64">64 bits</button>
+            <button class="escolha" type="button" data-acao="atualizacao-bits" data-bits="32">32 bits</button>
+          </div>
+          <p class="dica" id="atualizacao-bits-dica"></p>
+        </fieldset>
+        <p class="dica" id="atualizacao-como">O OMAC guarda uma cópia dos dados e reinicia na versão nova. Suas configurações, contatos, pacientes e atalho continuam como estão.</p>
+      </details>
       <div class="atualizacao-andamento" id="atualizacao-andamento" hidden>
         <div class="trilho" role="progressbar" aria-label="Andamento da atualização" aria-valuemin="0" aria-valuemax="100" id="atualizacao-barra"><div class="trilho-cheio" id="atualizacao-cheio"></div></div>
         <p class="dica" id="atualizacao-etapa" aria-live="polite"></p>
       </div>
       <p class="modal-erro" id="atualizacao-erro" role="alert" hidden></p>
-      <p class="dica" id="atualizacao-como">Antes, o OMAC faz uma cópia dos dados; suas configurações, contatos e pacientes continuam como estão. Depois ele fecha e abre sozinho, já na versão nova, pelo mesmo atalho.</p>
       <div class="modal-acoes">
         <button class="btn btn-sutil atualizacao-navegador" type="button" data-acao="atualizacao-pagina">Baixar pelo navegador</button>
         <button class="btn" type="button" data-acao="atualizacao-ignorar" id="atualizacao-ignorar">Não mostrar de novo</button>
@@ -1837,6 +1852,8 @@
       <div class="emitir-topo">
         <div>
           <h2 id="emitir-titulo">Emitir nota</h2>
+          <p class="dica" id="emitir-progresso" role="status"></p>
+          <span class="so-leitor" id="emitir-confirmacao" role="status"></span>
           <p class="sub emitir-atendimento" id="emitir-atendimento"></p>
         </div>
         <!-- O mesmo olho das telas (nucleo.js): mostra o valor sem precisar fechar a janela. -->
@@ -1848,34 +1865,22 @@
             <legend>A nota sai no nome de</legend>
             <div class="escolhas emitir-quem" id="emitir-quem"></div>
           </fieldset>
-          <dl class="emitir-dados">
-            <div class="emitir-linha">
-              <dt>Nome</dt>
-              <dd id="emitir-nome"></dd>
-              <button class="btn btn-peq" type="button" data-acao="emitir-copiar" data-campo="nome"><svg class="ic"><use href="#i-copiar"/></svg><span>Copiar</span></button>
-            </div>
-            <div class="emitir-linha">
-              <dt>CPF</dt>
-              <dd id="emitir-cpf"></dd>
-              <span class="emitir-botoes">
-                <button class="btn btn-peq" type="button" id="emitir-copiar-cpf" data-acao="emitir-copiar" data-campo="cpf"><svg class="ic"><use href="#i-copiar"/></svg><span>Copiar</span></button>
-                <button class="btn-linha" type="button" id="emitir-alterar-cpf" data-acao="emitir-alterar-cpf" title="Alterar o CPF" aria-label="Alterar o CPF"><svg class="ic"><use href="#i-lapis"/></svg></button>
-              </span>
-            </div>
-            <div class="emitir-linha" id="emitir-linha-data">
-              <dt>Data</dt>
-              <dd id="emitir-data"></dd>
-              <button class="btn btn-peq" type="button" data-acao="emitir-copiar" data-campo="data"><svg class="ic"><use href="#i-copiar"/></svg><span>Copiar</span></button>
-            </div>
-            <div class="emitir-linha" id="emitir-linha-valor">
-              <dt>Valor</dt>
-              <dd id="emitir-valor"></dd>
-              <button class="btn btn-peq" type="button" data-acao="emitir-copiar" data-campo="valor"><svg class="ic"><use href="#i-copiar"/></svg><span>Copiar</span></button>
-            </div>
-          </dl>
-          <div class="faixa faixa-info" id="emitir-sugestao" hidden>
+          <button class="emitir-copia" type="button" data-acao="emitir-copiar" data-campo="nome">
+            <span class="rotulo-campo"><span class="so-leitor">Copiar </span>Nome</span>
+            <span class="emitir-valor" id="emitir-nome"></span>
+            <svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg>
+          </button>
+          <div class="emitir-com-lapis" id="emitir-linha-cpf">
+            <button class="emitir-copia" type="button" id="emitir-copiar-cpf" data-acao="emitir-copiar" data-campo="cpf">
+              <span class="rotulo-campo"><span class="so-leitor">Copiar </span>CPF</span>
+              <span class="emitir-valor" id="emitir-cpf"></span>
+              <svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg>
+            </button>
+            <button class="btn-linha" type="button" id="emitir-alterar-cpf" data-acao="emitir-alterar-cpf" title="Alterar o CPF" aria-label="Alterar o CPF"><svg class="ic"><use href="#i-lapis"/></svg></button>
+          </div>
+          <div class="emitir-aviso" id="emitir-sugestao" hidden>
             <svg class="ic"><use href="#i-notas"/></svg>
-            <div class="ag-sem-pix-corpo">
+            <div class="emitir-aviso-texto">
               <span id="emitir-sugestao-texto"></span>
               <button class="btn btn-peq" type="button" data-acao="emitir-usar-sugestao">Usar este CPF</button>
             </div>
@@ -1886,14 +1891,14 @@
               <input id="emitir-cpf-campo" class="campo-cpf" maxlength="14" type="text" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00">
             </div>
             <div class="emitir-form-botoes">
-              <button class="btn btn-primario" type="submit">Salvar CPF</button>
+              <button class="btn btn-peq" type="submit">Salvar CPF</button>
               <button class="btn" type="button" id="emitir-cancelar-cpf" data-acao="emitir-cancelar-cpf">Cancelar</button>
             </div>
           </form>
           <!-- Paciente sem responsável (1.16.0): atalho para cadastrar a mãe, o pai... e emitir no nome dele. -->
-          <div class="faixa faixa-info" id="emitir-resp-oferta" hidden>
+          <div class="emitir-aviso" id="emitir-resp-oferta" hidden>
             <svg class="ic"><use href="#i-pessoas"/></svg>
-            <div class="ag-sem-pix-corpo">
+            <div class="emitir-aviso-texto">
               <span>A nota sai no nome de um responsável (mãe, pai…)?</span>
               <button class="btn btn-peq" type="button" data-acao="emitir-resp-abrir"><svg class="ic"><use href="#i-mais"/></svg><span>Adicionar responsável</span></button>
             </div>
@@ -1903,16 +1908,45 @@
             <p class="emitir-resp-titulo" id="emitir-resp-titulo"></p>
             <ul class="ct-resp-lista" id="emitir-resp-lista"></ul>
             <div class="emitir-form-botoes">
-              <button class="btn btn-primario" type="submit">Guardar responsável</button>
+              <button class="btn btn-peq" type="submit">Guardar responsável</button>
               <button class="btn" type="button" data-acao="emitir-resp-cancelar">Cancelar</button>
             </div>
           </form>
+          <div id="emitir-linha-data">
+            <button class="emitir-copia" type="button" data-acao="emitir-copiar" data-campo="data">
+              <span class="rotulo-campo"><span class="so-leitor">Copiar </span>Data</span>
+              <span class="emitir-valor" id="emitir-data"></span>
+              <svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg>
+            </button>
+          </div>
+          <div id="emitir-linha-valor">
+            <button class="emitir-copia" type="button" data-acao="emitir-copiar" data-campo="valor">
+              <span class="rotulo-campo"><span class="so-leitor">Copiar </span>Valor</span>
+              <span class="emitir-valor" id="emitir-valor"></span>
+              <svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg>
+            </button>
+          </div>
           <div class="emitir-dependente" id="emitir-dependente" hidden>
-            <div class="emitir-dependente-cab">
-              <span><span class="emitir-dependente-rotulo">Dependente:</span> <strong id="emitir-dep-nome"></strong></span>
+            <div class="emitir-com-lapis">
+              <button class="emitir-copia" type="button" data-acao="emitir-copiar" data-campo="dep-nome">
+                <span class="rotulo-campo"><span class="so-leitor">Copiar </span>Dependente</span>
+                <span class="emitir-valor" id="emitir-dep-nome"></span>
+                <svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg>
+              </button>
               <button class="btn-linha" type="button" id="emitir-dep-lapis" data-acao="emitir-dep-alterar" title="Alterar CPF e nascimento do dependente" aria-label="Alterar CPF e nascimento do dependente"><svg class="ic"><use href="#i-lapis"/></svg></button>
             </div>
-            <p class="emitir-dep-dados" id="emitir-dep-dados"></p>
+            <div id="emitir-dep-dados">
+              <button class="emitir-copia" type="button" data-acao="emitir-copiar" data-campo="dep-documento">
+                <span class="rotulo-campo"><span class="so-leitor">Copiar </span>CPF do dependente</span>
+                <span class="emitir-valor" id="emitir-dep-documento"></span>
+                <svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg>
+              </button>
+              <button class="emitir-copia" type="button" data-acao="emitir-copiar" data-campo="dep-nascimento">
+                <span class="rotulo-campo"><span class="so-leitor">Copiar </span>Nascimento do dependente</span>
+                <span class="emitir-valor" id="emitir-dep-nascimento"></span>
+                <svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg>
+              </button>
+            </div>
             <form class="emitir-form" id="form-emitir-dep" hidden>
               <div class="campo campo-texto">
                 <label class="rotulo-campo" for="emitir-dep-cpf">CPF do dependente</label>
@@ -1923,7 +1957,7 @@
                 <input id="emitir-dep-nasc" type="date">
               </div>
               <div class="emitir-form-botoes">
-                <button class="btn btn-primario" type="submit">Salvar</button>
+                <button class="btn btn-peq" type="submit">Salvar</button>
                 <button class="btn" type="button" data-acao="emitir-dep-cancelar">Cancelar</button>
               </div>
             </form>
@@ -1937,7 +1971,7 @@
           </div>
           <ul class="emitir-comandos-lista" id="emitir-comandos-lista"></ul>
           <p class="dica" id="emitir-comandos-vazio" hidden></p>
-          <p class="dica emitir-comandos-dica">✓ = já copiado nesta emissão. As [variáveis] dos textos saem preenchidas.</p>
+          <p class="dica">✓ = já copiado nesta emissão. As [variáveis] dos textos saem preenchidas.</p>
         </aside>
       </div>
       <p class="dica">O CPF e o nascimento ficam guardados só neste computador, no cadastro do contato.</p>
@@ -2154,13 +2188,14 @@
   <!-- Restaurar um backup -->
   <dialog class="modal vidro" id="bk-restaurar" aria-labelledby="bk-restaurar-titulo">
     <div class="modal-corpo">
+      <svg class="ic cfg-icone" aria-hidden="true"><use href="#i-cofre"/></svg>
       <h2 id="bk-restaurar-titulo">Restaurar este backup?</h2>
       <p id="bk-restaurar-texto"></p>
-      <ul class="lista-simples" id="bk-restaurar-arquivos"></ul>
-      <div class="faixa faixa-aviso">
-        <svg class="ic"><use href="#i-alerta"/></svg>
-        <div>Os dados de agora são trocados pelos do backup. Antes disso, o OMAC guarda uma cópia deles na pasta <strong>antes-de-restaurar</strong>, dentro da pasta dos seus dados.</div>
-      </div>
+      <details class="cfg-detalhes" id="bk-detalhes">
+        <summary>Arquivos e cópia de segurança</summary>
+        <ul class="lista-simples" id="bk-restaurar-arquivos"></ul>
+        <p class="dica">Antes da troca, o OMAC guarda os dados atuais em <strong>antes-de-restaurar</strong>, dentro da pasta dos seus dados.</p>
+      </details>
       <p class="modal-erro" id="bk-restaurar-erro" role="alert" hidden></p>
       <div class="modal-acoes">
         <button class="btn" type="button" data-acao="bk-cancelar" autofocus>Cancelar</button>
@@ -2203,13 +2238,25 @@
     <div class="modal-corpo" id="ficha-corpo">
       <div class="ficha-topo">
         <button class="btn-linha" type="button" id="ficha-voltar" data-acao="ficha-voltar" title="Voltar para a ficha anterior" aria-label="Voltar para a ficha anterior" hidden><svg class="ic"><use href="#i-voltar"/></svg></button>
+        <span class="ficha-inicial" id="ficha-inicial" aria-hidden="true"></span>
         <div class="ficha-nome-bloco">
           <h2 id="ficha-titulo"></h2>
-          <p class="sub" id="ficha-sub"></p>
+          <p class="sub"><span id="ficha-dados"></span><span id="ficha-sub"></span></p>
         </div>
-        <button class="btn btn-peq" type="button" data-acao="ficha-editar"><svg class="ic"><use href="#i-lapis"/></svg><span>Editar</span></button>
+        <button class="btn-linha" type="button" data-acao="ficha-editar" title="Editar contato" aria-label="Editar contato"><svg class="ic"><use href="#i-lapis"/></svg></button>
       </div>
-      <dl class="ficha-dados" id="ficha-dados"></dl>
+      <div class="resumo" id="ficha-totais">
+        <div class="cartao cor-pago">
+          <span class="cartao-rotulo"><i class="marca-cor"></i>Total pago</span>
+          <strong class="cartao-valor" id="ficha-pago"></strong>
+        </div>
+        <div class="cartao cor-receber">
+          <span class="cartao-rotulo"><i class="marca-cor"></i>A receber</span>
+          <strong class="cartao-valor" id="ficha-receber"></strong>
+        </div>
+        <button class="btn btn-peq olho" type="button" data-acao="olho" aria-pressed="false" aria-label="Mostrar os valores" title="Mostrar os valores"><svg class="ic"><use href="#i-olho-fechado"/></svg><span>Valores</span></button>
+        <div class="prop" aria-hidden="true"><i class="cor-pago"></i><i class="cor-receber"></i></div>
+      </div>
       <section class="ficha-bloco" id="ficha-vinculos-bloco">
         <h3>Responsáveis e dependentes</h3>
         <div class="ficha-vinculos" id="ficha-vinculos"></div>
@@ -2220,18 +2267,21 @@
       </section>
       <section class="ficha-bloco">
         <h3>Atendimentos</h3>
-        <p class="ficha-linha ficha-suave" id="ficha-atendimentos-resumo"></p>
+        <p class="ficha-suave" id="ficha-atendimentos-resumo"></p>
         <ul class="ficha-lista" id="ficha-atendimentos"></ul>
+        <button class="ficha-mais" type="button" data-acao="ficha-mais" aria-expanded="false" aria-controls="ficha-atendimentos" hidden>Ver mais</button>
       </section>
       <section class="ficha-bloco">
         <h3>Notas fiscais</h3>
-        <p class="ficha-linha ficha-suave" id="ficha-notas-resumo"></p>
+        <p class="ficha-suave" id="ficha-notas-resumo"></p>
         <ul class="ficha-lista" id="ficha-notas"></ul>
+        <button class="ficha-mais" type="button" data-acao="ficha-mais" aria-expanded="false" aria-controls="ficha-notas" hidden>Ver mais</button>
       </section>
       <section class="ficha-bloco">
         <h3>Mensagens</h3>
-        <p class="ficha-linha ficha-suave" id="ficha-mensagens-resumo"></p>
+        <p class="ficha-suave" id="ficha-mensagens-resumo"></p>
         <ul class="ficha-lista" id="ficha-mensagens"></ul>
+        <button class="ficha-mais" type="button" data-acao="ficha-mais" aria-expanded="false" aria-controls="ficha-mensagens" hidden>Ver mais</button>
         <button class="btn btn-peq" type="button" data-acao="ficha-mensagens-todas" id="ficha-mensagens-todas" hidden>Ver todas no histórico</button>
       </section>
       <div class="modal-acoes">
@@ -2244,11 +2294,14 @@
     <form id="form-nt-renomear" class="modal-corpo">
       <h2 id="nt-renomear-titulo">Renomear o PDF da nota</h2>
       <p id="nt-renomear-motivo"></p>
-      <p class="dica">Agora: <span class="nt-renomear-de" id="nt-renomear-de"></span></p>
       <fieldset class="opcao" id="nt-renomear-quem-campo" hidden>
         <legend>De quem é a nota?</legend>
         <div class="escolhas nt-renomear-quem" id="nt-renomear-quem"></div>
       </fieldset>
+      <div class="nt-comparacao">
+        <span class="rotulo-campo">De</span><span class="nt-renomear-de" id="nt-renomear-de"></span>
+        <span class="rotulo-campo">Para</span><span id="nt-previa"></span>
+      </div>
       <div class="campo campo-texto">
         <label class="rotulo-campo" for="nt-renomear-para" id="nt-renomear-rotulo">Nome certo</label>
         <input id="nt-renomear-para" type="text" autocomplete="off" spellcheck="false" required>

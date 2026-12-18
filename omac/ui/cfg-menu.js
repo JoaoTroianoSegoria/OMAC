@@ -4,13 +4,13 @@
  * baixo, como uma cortina que cobre o menu normal; embaixo fica o Voltar, que desce a cortina e
  * volta para a tela de antes. Sem animação no Otimizado e com "Reduzir animações".
  * Sempre abre em Geral (o João achou que lembrar a última categoria confunde).
- * O lado direito mostra a categoria inteira; em Mensagens, os itens embaixo dela são atalhos.
+ * Em Mensagens, cada atalho mostra um modelo de cada vez.
  * A procura aceita erro de digitação: "pixi", "piix" e "pxi" acham "Pix".
  */
 "use strict";
 
 const cfgMenu = {
-  voltarPara: "inicio", categoria: "geral", indice: null, quadro: 0,
+  voltarPara: "inicio", categoria: "geral", indice: null, mensagem: "",
   animacao: null, animacaoCorte: null, animacaoTitulo: null,
 };
 
@@ -47,10 +47,6 @@ modulos.cfgMenu = {
         $("#cfg-resultados .cfg-resultado")?.click();
       }
     });
-    $("#conteudo").addEventListener("scroll", () => {
-      if (cfgMenu.categoria !== "mensagens" || cfgMenu.quadro) return;
-      cfgMenu.quadro = requestAnimationFrame(() => { cfgMenu.quadro = 0; marcarMensagemVisivel(); });
-    }, { passive: true });
     // Janela que muda de tamanho ou menu compacto ligado com a cortina aberta: o Voltar acompanha.
     new ResizeObserver(() => {
       if (document.documentElement.dataset.configAberta === "1") ajustarVoltar();
@@ -64,7 +60,10 @@ Object.assign(acoes, {
     mostrarCategoria(alvo.dataset.categoria);
   },
   "cfg-voltar": () => mostrarView(cfgMenu.voltarPara || "inicio"),
-  "cfg-atalho": (alvo) => rolarAteConfiguracao(document.getElementById(alvo.dataset.alvo)),
+  "cfg-atalho": (alvo) => {
+    marcarMensagemVisivel(alvo.dataset.alvo);
+    $("#conteudo").scrollTop = 0;
+  },
   "cfg-resultado": (alvo) => {
     const item = cfgMenu.indice?.[Number(alvo.dataset.indice)];
     limparProcura();
@@ -196,7 +195,12 @@ function irParaElemento(el) {
   const categoria = el.closest(".cfg-categoria");
   if (!categoria) return;
   if (cfgMenu.categoria !== categoria.dataset.categoria) mostrarCategoria(categoria.dataset.categoria);
-  const bloco = el.matches("h2, h3") ? el.closest(".grupo") : el.closest(".opcao, .campo, fieldset, .cfg-msg, .grupo") || el;
+  const mensagem = el.closest(".cfg-msg");
+  if (mensagem) marcarMensagemVisivel(mensagem.id);
+  if (el.matches(".cfg-aba")) trocarAba(el.dataset.tipo, el.dataset.versao);
+  if (el.closest("#bk-quando[hidden]")) el = $("#l-backup-auto");
+  if (el.closest("#bk-campo-semana[hidden], #bk-campo-mes[hidden]")) el = $("#bk-quando .cfg-opcoes");
+  const bloco = el.closest(".opcao, .campo, .cfg-inserir, .cfg-link, .cfg-estado, .grupo") || el;
   rolarAteConfiguracao(bloco);
   const campo = el.matches("label") ? el.control : el;
   if (campo?.matches("input:not([type=range]), textarea, select")) campo.focus({ preventScroll: true });
@@ -206,7 +210,6 @@ function rolarAteConfiguracao(el) {
   if (!el) return;
   el.scrollIntoView({ block: "start", behavior: semAnimacao() ? "auto" : "smooth" });
   el.classList.remove("cfg-destaque");
-  void el.offsetWidth; // reinicia o destaque
   el.classList.add("cfg-destaque");
   setTimeout(() => el.classList.remove("cfg-destaque"), 1600);
 }
@@ -228,18 +231,16 @@ function desenharAtalhosDasMensagens(grupos) {
   caixa.hidden = cfgMenu.categoria !== "mensagens";
   cfgMenu.indice = null; // a procura passa a achar as mensagens novas
   marcarMensagemVisivel();
+  if ($("#cfg-busca").value) procurarNasConfiguracoes($("#cfg-busca").value);
 }
 
-/* O atalho da mensagem que está no alto da tela fica marcado enquanto rola. */
-function marcarMensagemVisivel() {
-  if (cfgMenu.categoria !== "mensagens") return;
-  const cartoes = $$("#cfg-msg-lista .cfg-msg");
-  if (!cartoes.length) return;
-  const conteudo = $("#conteudo");
-  const linha = conteudo.getBoundingClientRect().top + 120;
-  let atual = cartoes[0];
-  for (const c of cartoes) if (c.getBoundingClientRect().top <= linha) atual = c;
-  if (conteudo.scrollTop + conteudo.clientHeight >= conteudo.scrollHeight - 2) atual = cartoes[cartoes.length - 1];
+/* Mantém os campos montados para conservar as abas, o cursor e os rascunhos. */
+function marcarMensagemVisivel(id = cfgMenu.mensagem) {
+  const modelos = $$("#cfg-msg-lista .cfg-msg");
+  const atual = modelos.find((m) => m.id === id) || modelos[0];
+  if (!atual) return;
+  cfgMenu.mensagem = atual.id;
+  for (const m of modelos) m.hidden = m !== atual;
   for (const b of $$("#cfg-sub-mensagens .cfg-atalho")) {
     if (b.dataset.alvo === atual.id) b.setAttribute("aria-current", "true");
     else b.removeAttribute("aria-current");
@@ -248,7 +249,7 @@ function marcarMensagemVisivel() {
 
 /* ---------- Procura aproximada ---------- */
 
-const PECAS_DA_PROCURA = "h2, h3, legend, label, .rotulo-campo, .opcao-texto strong, .opcao-texto small, .escolha, .dica, .cfg-variaveis .btn";
+const PECAS_DA_PROCURA = "h2, h3, legend, label, .rotulo-campo, .opcao-texto > strong, .opcao-texto small, .escolha, .dica, .btn, .privacidade, .cfg-aba";
 
 function semAcento(s) {
   return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -264,15 +265,18 @@ function indiceDaProcura() {
   const itens = [];
   for (const el of $$(`#view-config :is(${PECAS_DA_PROCURA})`)) {
     const oculto = el.closest("[hidden]");
-    if (oculto && !oculto.classList.contains("cfg-categoria")) continue; // ex.: "Disponível só no .exe"
+    if (oculto && !oculto.matches(".cfg-categoria, .cfg-msg, #bk-quando, #bk-campo-mes, #bk-campo-semana")) continue;
     const frase = el.textContent.replace(/\s+/g, " ").trim();
     const categoria = el.closest(".cfg-categoria");
     if (!frase || !categoria) continue;
     const grupo = el.closest(".grupo");
+    const termos = [frase, el.dataset.variavel, el.dataset.busca, grupo?.dataset.grupo];
+    if (el.matches("label") && el.control?.matches("select")) termos.push(el.control.textContent);
     itens.push({
-      frase, alvo: el, palavras: palavrasDe(frase),
+      frase, alvo: el, palavras: palavrasDe(termos.join(" ")),
       titulo: el.matches("h2, h3, legend, label, .rotulo-campo, .opcao-texto strong"),
-      onde: grupo, categoria: categoria.dataset.titulo,
+      onde: grupo?.classList.contains("cfg-msg") ? grupo : el.closest(".opcao, .campo, .cfg-link") || grupo,
+      categoria: categoria.dataset.titulo,
       nomeDoGrupo: grupo?.querySelector("h2, h3")?.textContent.trim() || "",
     });
   }

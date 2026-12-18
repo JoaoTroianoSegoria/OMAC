@@ -1,12 +1,99 @@
-/* OMAC — Configurações: formato do nome das notas, mensagens com variáveis e o link do GitHub. */
+/* Configurações: linhas na folha, com os controles alinhados à direita. */
+#view-config { max-width: 60rem; }
+.cfg-caminho { display: none; }
+.cfg-categoria { display: flex; flex-direction: column; gap: 1.55rem; overflow-wrap: anywhere; }
+.cfg-categoria .grupo { padding: 0; gap: 0; min-width: 0; }
+.cfg-categoria .grupo h2:not(.so-leitor) { font-size: 1.16rem; padding-bottom: .2rem; color: var(--acento); }
+.cfg-categoria :is(.grupo, .opcao, .campo, .cfg-inserir, .cfg-link, .cfg-estado) { scroll-margin-top: calc(var(--topo) + 1rem); }
+.cfg-categoria .grupo:not(.cfg-msg) > :not(h2, .cfg-leitura, .cfg-quando), .cfg-leitura > *, .cfg-quando > * {
+  padding-block: .85rem;
+}
+.cfg-categoria .grupo:not(.cfg-msg) > :is(.opcao, .campo, .pg-novo-tratamento, .cfg-link, .privacidade):not(h2 + *),
+.cfg-leitura > .campo, .cfg-quando > * { border-top: 1px solid var(--linha); }
+.cfg-categoria .campo { min-width: 0; }
+.cfg-categoria .campo-texto { flex: none; }
+.cfg-categoria .rotulo-campo { font-size: .94rem; color: var(--texto); }
+.cfg-categoria .btn, .cfg-categoria .escolha { white-space: normal; }
+.cfg-categoria .escolha { flex-basis: auto; min-width: 0; }
+.cfg-categoria .opcao-texto { gap: .16rem; }
+.cfg-categoria .opcao-texto > strong { font-weight: 600; }
+.cfg-linha { flex-direction: row; align-items: center; gap: 1rem; }
+.cfg-seletor, .cfg-pasta, .cfg-escala {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 46%); align-items: center; gap: .2rem 1rem;
+}
+.cfg-seletor .select, .cfg-pasta .pasta-linha, .cfg-escala .escala-linha {
+  grid-column: 2; grid-row: 1 / span 2; min-width: 0;
+}
+.cfg-amostra { font-size: 1rem; }
+.cfg-escala input { min-width: 0; }
+.cfg-escala .btn { flex: none; }
+.cfg-opcoes { display: block; }
+.cfg-opcoes legend { float: left; width: 40%; padding: .5rem .8rem .5rem 0; margin: 0; }
+.cfg-opcoes .escolhas { margin-left: 40%; }
+.cfg-opcoes .escolhas-cartao .escolha { align-items: center; flex: 1 1 12rem; }
+.cfg-opcoes .escolhas-cartao [aria-pressed="true"] { background: var(--acento-suave); }
+.cfg-saiba { padding: 0; border: 0; background: none; color: var(--acento); font-weight: 600; white-space: nowrap; }
+.cfg-saiba:hover { text-decoration: underline; }
+.cfg-categoria .bolha { padding: 1rem 1.15rem; font-size: .9rem; text-align: left; max-height: 70vh; }
+.cfg-estado { font-size: 1.65rem; font-weight: 650; line-height: 1.2; letter-spacing: -.025em; }
+.cfg-estado .dica { display: block; margin-top: .35rem; font-weight: 450; letter-spacing: normal; }
+#view-config #atualizacao-instalada { padding: 0; }
+.cfg-destaque { outline: 2px solid var(--acento); outline-offset: .2rem; border-radius: var(--raio-p); }
 
-.cfg-leitura, .cfg-mensagem { display: flex; flex-direction: column; gap: .85rem; }
-.cfg-mensagem { padding-top: .25rem; }
-.cfg-leitura .campo-texto, .cfg-mensagem .campo-texto { flex: none; }
-.cfg-mensagem + .cfg-mensagem { border-top: 1px solid var(--linha); padding-top: 1rem; }
+/* Miniaturas da interface */
+.cfg-miniaturas { flex: 0 1 21rem; justify-content: flex-end; gap: .35rem; }
+.cfg-miniaturas .escolha {
+  flex: 0 1 6.6rem; flex-direction: column; align-items: center; justify-content: center;
+  gap: .4rem; padding: .55rem; background: transparent; font-size: .83rem;
+}
+.cfg-miniaturas:not(.com-gota) .escolha[aria-pressed="true"] { background: var(--acento-suave); }
+.cfg-miniaturas .escolha[aria-pressed="true"]::after {
+  content: "✓"; position: absolute; top: .15rem; right: .2rem; width: 1.15rem;
+  border-radius: 50%; color: var(--acento-texto); background: var(--acento); text-align: center;
+}
+.cfg-miniaturas .escolha:hover { background: var(--passar); }
+.cfg-miniaturas i {
+  --papel: var(--folha); --tinta: var(--texto-2);
+  position: relative; width: 4.5rem; height: 3rem; max-width: 100%; border-radius: .45rem; background: var(--moldura);
+  box-shadow: inset 0 0 0 1px var(--linha);
+}
+.cfg-miniaturas i::before {
+  content: ""; position: absolute; inset: .3rem .25rem .25rem 1.05rem;
+  background: var(--papel); border-radius: .25rem;
+}
+.cfg-miniaturas i::after {
+  content: ""; position: absolute; top: .85rem; left: 1.45rem; height: .18rem; width: 1.9rem;
+  border-radius: var(--raio-p); background: var(--tinta); box-shadow: .32rem .55rem var(--tinta), 0 1.1rem var(--tinta);
+}
+.cfg-miniaturas [data-valor="bonito"] i { background: linear-gradient(135deg, var(--moldura), var(--pago)); }
+.cfg-miniaturas [data-valor="bonito"] i::before { box-shadow: -.42rem .15rem 0 -.15rem var(--menta); }
+.cfg-miniaturas [data-valor="otimizado"] i::before { border-radius: 0; }
+.cfg-miniaturas [data-valor="claro"] i { --papel: var(--sobre); --tinta: var(--moldura); }
+.cfg-miniaturas [data-valor="escuro"] i { --papel: var(--lente); --tinta: var(--sobre); }
+.cfg-miniaturas [data-valor="sistema"] i { --papel: linear-gradient(105deg, var(--sobre) 50%, var(--lente) 50%); --tinta: var(--a-receber); }
+[data-contraste="alto"] .cfg-miniaturas i { border: 1px solid currentColor; }
+[data-contraste="alto"] .cfg-categoria .escolhas-cartao .escolha[aria-pressed="true"] { background: var(--acento); }
+@container folha (max-width: 39rem) {
+  .cfg-linha, .cfg-seletor, .cfg-pasta, .cfg-escala { display: flex; flex-direction: column; align-items: stretch; gap: .45rem; }
+  .cfg-miniaturas { flex-basis: auto; justify-content: flex-start; }
+  .cfg-miniaturas .escolha { flex: 1 0 5.7rem; padding-inline: .3rem; }
+  .cfg-opcoes legend { float: none; width: auto; padding: 0 0 .45rem; }
+  .cfg-opcoes .escolhas { margin: 0; }
+  .cfg-categoria .btn { max-width: 100%; }
+  .cfg-categoria .select select { min-width: 0; text-overflow: ellipsis; }
+  .cfg-categoria .grupo .opcao-chave { align-items: flex-start; }
+}
+
+/* Leitura e modelos */
+.cfg-mensagem, .cfg-inserir { display: flex; flex-direction: column; gap: .85rem; }
+.cfg-edicao { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1.5rem; }
+.cfg-edicao .cfg-previa { background: none; padding: 0; gap: .4rem; }
+.cfg-edicao .cfg-previa-rotulo { font-size: .94rem; color: var(--texto); }
+.cfg-edicao .cfg-previa-texto { margin-right: .6rem; }
+.cfg-inserir { gap: .45rem; }
 .cfg-variaveis { display: flex; flex-wrap: wrap; gap: .4rem; }
 .cfg-variaveis .btn-peq { font-size: .78rem; min-height: 1.9rem; padding: .15rem .6rem; }
-.cfg-mensagem textarea { resize: vertical; min-height: 5.5rem; }
+.cfg-mensagem textarea { field-sizing: content; min-width: 0; min-height: 10rem; max-height: 45vh; resize: vertical; }
 
 .cfg-teste {
   font-size: .88rem; padding: .6rem .8rem; border-radius: var(--raio-p);
@@ -32,35 +119,16 @@
 }
 .cfg-link-botoes { display: flex; flex-wrap: wrap; gap: .5rem; }
 
-/* ---------- Categorias (1.13.0) ----------
- * O conteúdo de uma categoria por vez, numa coluna; o menu delas fica na cortina (cfg-menu.js). */
-#view-config { max-width: 50rem; }
-.cfg-caminho { display: none; } /* a cortina ao lado já diz Configurações */
-.cfg-categoria .campo-pasta { flex-direction: column; align-items: stretch; gap: .4rem; }
-.cfg-categoria { display: flex; flex-direction: column; gap: 1rem; }
-.cfg-categoria .grupo, .cfg-categoria .opcao, .cfg-categoria .campo, .cfg-categoria fieldset { scroll-margin-top: calc(var(--topo) + .75rem); }
-.cfg-destaque { animation: cfg-destaque 1.6s ease-out; }
-@keyframes cfg-destaque {
-  0%, 35% { box-shadow: 0 0 0 3px var(--acento); border-radius: var(--raio-p); }
-  100% { box-shadow: 0 0 0 3px transparent; }
-}
-/* Sem animação, o destaque fica parado enquanto a classe está lá (1,6 s). */
-[data-visual="otimizado"] .cfg-destaque,
-[data-movimento="reduzido"] .cfg-destaque { box-shadow: 0 0 0 3px var(--acento); border-radius: var(--raio-p); }
-
 /* ---------- Mensagens ---------- */
-.cfg-msg-ajuda { margin: 0 .25rem; }
-.cfg-msg-lista { display: flex; flex-direction: column; gap: 1rem; }
-.cfg-msg-grupo {
-  margin: .75rem .25rem -.25rem; color: var(--texto-3);
-  font-size: .95rem; font-weight: 600;
-}
-.cfg-msg h3 { margin: 0; font-size: 1.05rem; }
-.cfg-msg > .dica { margin: -.4rem 0 0; }
+.cfg-categoria .cfg-msg { gap: .85rem; }
+.cfg-msg-grupo { color: var(--texto-3); font-size: .86rem; font-weight: 600; }
+.cfg-msg h3 { margin: 0; font-size: 1.28rem; letter-spacing: -.02em; }
+.cfg-msg > .dica { margin-top: -.55rem; }
 .cfg-abas {
   display: flex; flex-wrap: wrap; gap: .25rem; align-self: flex-start;
   padding: .25rem; border-radius: 99px; background: var(--vidro-forte);
 }
+.cfg-msg .cfg-abas { border-radius: var(--raio); }
 .cfg-aba {
   display: inline-flex; align-items: baseline; gap: .4rem;
   border: 0; border-radius: 99px; padding: .4rem .9rem;
@@ -160,14 +228,16 @@
 .cfg-nada { margin: .5rem .7rem; color: var(--texto-3); font-size: .88rem; }
 
 /* Atualizações (1.20.0): modo, versão instalada e a janela de atualizar. */
-.atualizacao-instalada { margin: 0; color: var(--texto-2); }
-.atualizacao-instalada strong { color: var(--texto); }
+.cfg-icone { width: 2.3rem; height: 2.3rem; color: var(--acento); }
+.cfg-detalhes { border-block: 1px solid var(--linha); padding-block: .8rem; overflow-wrap: anywhere; }
+.cfg-detalhes summary { cursor: pointer; color: var(--acento); font-weight: 600; }
+.cfg-detalhes > * + * { margin-top: .85rem; }
 .atualizacao-botoes { display: flex; flex-wrap: wrap; gap: .5rem; }
 .atualizacao-versoes { max-height: 16rem; overflow-y: auto; }
 .atualizacao-versoes .escolha { flex: 1 1 100%; }
 .atualizacao-andamento { display: flex; flex-direction: column; gap: .4rem; }
 .atualizacao-andamento .trilho { flex: none; }
-.atualizacao-andamento .trilho-cheio { transition: width .3s ease; }
+#atualizacao-cheio { width: 100%; transform: scaleX(0); transform-origin: left; transition: transform .12s; }
 .modal-atualizacao .modal-acoes { flex-wrap: wrap; }
 .atualizacao-navegador {
   margin-right: auto; border-color: transparent; background: transparent; box-shadow: none;
