@@ -348,7 +348,8 @@ def test_indice_de_dependentes_igual_a_pergunta_um_por_um(api):
 def test_todo_modulo_da_tela_e_conferido_ao_abrir():
     definidos = {m for f in UI.glob("*.js") for m in re.findall(r"^modulos\.(\w+) = ", f.read_text(encoding="utf-8"), re.M)}
     lista = re.search(r"MODULOS_ESPERADOS = \[(.*?)\]", (UI / "nucleo.js").read_text(encoding="utf-8"), re.S)[1]
-    assert set(re.findall(r'"(\w+)"', lista)) == definidos
+    assert {"visual", "roda"} <= definidos
+    assert sorted(re.findall(r'"(\w+)"', lista)) == sorted(definidos)
 
 
 def test_pasta_que_sumiu_nao_culpa_o_pdf_de_antes(api, monkeypatch):

@@ -145,6 +145,17 @@ def test_finalizar_muda_de_aba_e_volta(api):
     assert r["finalizados"] == [] and r["ativos"][0]["id"] == p["id"]
 
 
+def test_dia_em_que_finalizou_pode_ser_mudado():
+    p = pc.completar({"id": "a", "contato_id": "c", "finalizado_em": "2026-01-15"})
+    pc.salvar([p], "c", {"situacao": "finalizado", "finalizado_em": "2025-12-10"}, NOV)
+    assert p["finalizado_em"] == "2025-12-10"
+    with pytest.raises(pc.PacienteInvalido, match="depois de hoje"):
+        pc.salvar([p], "c", {"situacao": "finalizado", "finalizado_em": "2027-01-01"}, NOV)
+    with pytest.raises(pc.PacienteInvalido, match="não existe"):
+        pc.salvar([p], "c", {"situacao": "finalizado", "finalizado_em": "2026-02-31"}, NOV)
+    assert p["finalizado_em"] == "2025-12-10"
+
+
 def test_alterar_finalizado_mantem_a_data_original():
     p = pc.completar({"id": "a", "contato_id": "c", "finalizado_em": "2026-01-15"})
     pc.salvar([p], "c", {"situacao": "finalizado"}, NOV)
@@ -220,6 +231,42 @@ def test_texto_mudado_so_vale_para_a_sua_versao():
     cfg = {"mensagens": {"agendar": {"responsavel": "[primeiro-nome-do-responsavel], e a [primeiro-nome-do-paciente]?"}}}
     assert msg.todas(cfg, "Ana Clara", NOV, None, "Helena")["agendar"] == "Helena, e a Ana?"
     assert msg.todas(cfg, "Ana Clara", NOV, None)["agendar"].startswith("Olá, Ana.\nVamos agendar a sua")
+
+
+def test_mes_seguinte_so_com_duas_opcoes():
+    assert "agendar_proximo" not in msg.todas({}, "Maria", NOV, None)
+    t = msg.todas({}, "Maria", NOV, None, duas=True)
+    assert "para novembro?" in t["agendar"] and "para dezembro?" in t["agendar_proximo"]
+    assert "para janeiro?" in msg.todas({}, "Maria", date(2026, 12, 18), None, duas=True)["agendar_proximo"]
+    t = msg.todas({}, "Maria", date(2026, 12, 18), None, "Helena", "2026-12-22", True, "2027-01-08")
+    assert "terça-feira, 22/12" in t["agendar"] and "sexta-feira, 08/01" in t["agendar_proximo"]
+
+
+def _preparar(api, p):
+    r = api.tratamentos_preparar_mensagens(p["id"])
+    return r["tipo"], [t["id"] for t in r["tipos"]][:2], r["chaves"]
+
+
+def test_quem_ja_foi_agendado_escolhe_o_mes_da_mensagem(api):
+    p = _novo(api)["ativos"][0]
+    assert _preparar(api, p)[:2] == ("agendar", ["agendar", "cobrar"])
+    api.tratamentos_marcar(p["id"], True)
+    tipo, ids, chaves = _preparar(api, p)
+    assert (tipo, ids) == ("agendar_proximo", ["agendar", "agendar_proximo"])
+    assert chaves["agendar_proximo"] == "agendar_proximo" and chaves["agendar"] == "agendar"
+    # A consulta deste mês ainda vai acontecer: a deste mês (confirmar o dia) vem escolhida.
+    hoje = date.today().isoformat()
+    api.tratamentos_marcar(p["id"], True, hoje)
+    tipo, ids, chaves = _preparar(api, p)
+    assert (tipo, chaves["agendar"]) == ("agendar", "confirmar") and "agendar_proximo" in ids
+    # Já veio: a próxima conversa é sobre o mês seguinte; com o dia marcado, confirma o dia.
+    api.tratamentos_marcar_atendido(p["id"], hoje[:7], True)
+    assert _preparar(api, p)[0] == "agendar_proximo"
+    proximo = pc.proximo_mes(date.today())
+    api.tratamentos_agendar_proximo(p["id"], True, f"{proximo}-05")
+    tipo, _, chaves = _preparar(api, p)
+    assert (tipo, chaves["agendar"], chaves["agendar_proximo"]) == ("agendar_proximo", "agendar", "confirmar")
+    assert "05/" in _mensagens(api, p["id"])["agendar_proximo"]
 
 
 def _mensagens(api, tratamento_id, papel=""):

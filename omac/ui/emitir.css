@@ -1,50 +1,52 @@
-/* OMAC — Janela "Emitir nota": dados para copiar à esquerda, comandos à direita.
- * Sem espaço para as duas colunas (janela pequena ou texto grande), os comandos vão para baixo. */
-
+/* A categoria fica ao lado dos dados enquanto houver espaço para as duas colunas. */
 .modal-emitir { width: min(62rem, calc(100vw - 2rem)); }
-.emitir-colunas { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-start; }
-.emitir-esq { flex: 1 1 24rem; min-width: 0; display: flex; flex-direction: column; gap: 1rem; }
-.emitir-comandos {
-  flex: 1 1 22rem; min-width: 0; display: flex; flex-direction: column; gap: .6rem;
-  padding: .9rem; border-radius: var(--raio-m, .9rem); border: 1px solid var(--linha);
+.emitir-topo, .emitir-comandos-cab, .emitir-com-lapis, .emitir-aviso, .emitir-aviso-texto {
+  display: flex; align-items: center; gap: .6rem;
 }
-.emitir-comandos-cab { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
-.emitir-comandos-cab h3 { margin: 0; font-size: 1rem; }
-.emitir-comandos-cab .select { flex: 1 1 10rem; max-width: 16rem; }
-.emitir-comandos-lista {
-  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem;
-  max-height: min(26rem, 55vh); overflow-y: auto;
-}
-.emitir-comando { padding: .6rem .75rem; border-radius: var(--raio-p); background: var(--vidro-forte); display: flex; flex-direction: column; gap: .3rem; }
-.emitir-comando-cab { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.emitir-comando-texto {
-  margin: 0; font-size: .85rem; color: var(--texto-2); white-space: pre-wrap; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
-}
-.emitir-comando-falta { margin: 0; font-size: .82rem; font-weight: 600; color: var(--erro); }
-.emitir-comando-inativo { opacity: .55; }
-.emitir-copiado { color: var(--acento); }
-.emitir-comandos-dica { margin: 0; }
-
-.emitir-dependente {
-  display: flex; flex-direction: column; gap: .35rem;
-  padding: .65rem .9rem; border-radius: var(--raio-p); border: 1px dashed var(--linha);
-}
-.emitir-dependente-cab { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.emitir-dependente-rotulo { color: var(--texto-2); font-size: .85rem; }
-.emitir-dep-dados { margin: 0; font-size: .88rem; font-variant-numeric: tabular-nums; }
-
-/* Título com o olho dos valores à direita */
-.emitir-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.emitir-topo { justify-content: space-between; align-items: flex-start; overflow-wrap: anywhere; }
 .emitir-topo .olho { flex: none; }
+#emitir-progresso { color: var(--acento); font-weight: 600; font-variant-numeric: tabular-nums; }
+.emitir-colunas { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }
+.emitir-esq, .emitir-comandos { flex: 1 1 21rem; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+.emitir-quem .escolha { white-space: normal; overflow-wrap: anywhere; }
+.emitir-comandos-cab { flex-wrap: wrap; }
+.emitir-comandos-cab h3 { margin: 0; font-size: 1rem; }
+.emitir-comandos-cab .select { flex: 1 1 10rem; min-width: 0; }
+.emitir-comandos-lista { list-style: none; margin: 0; padding: 0; max-height: min(30rem, 54vh); overflow-y: auto; }
+.emitir-comandos-lista li + li { border-top: 1px solid var(--linha); }
 
-/* Adicionar responsável (1.16.0): o mesmo formulário de responsável do cadastro, sem o "tirar". */
-.emitir-resp-link { align-self: flex-start; }
-.emitir-resp-form {
-  display: flex; flex-direction: column; gap: .75rem;
-  padding: .9rem; border-radius: var(--raio-p); background: var(--vidro-forte);
+.emitir-copia {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .1rem .8rem;
+  width: 100%; padding: .6rem .8rem; text-align: left; overflow-wrap: anywhere;
+  background: transparent; border: 0; border-radius: var(--raio-p); color: var(--texto);
 }
-.emitir-resp-titulo { margin: 0; font-weight: 600; }
-
-/* Data da nota = dia do pagamento (1.17.0): o dia do atendimento embaixo, menor. */
+.emitir-copia .ic { grid-column: 2; grid-row: 1 / 3; color: var(--acento); }
+.emitir-copia:disabled { cursor: default; color: var(--texto-3); }
+.emitir-copia:disabled .ic { visibility: hidden; }
+.emitir-copia[aria-current] { box-shadow: inset 0 0 0 .09rem color-mix(in srgb, var(--acento) 60%, transparent); }
+.emitir-copiado { background: color-mix(in srgb, var(--pago) 11%, transparent); }
+.emitir-copiado .ic { color: var(--pago); stroke-width: 2.6; }
+.emitir-copia:enabled:hover { background: var(--acento-suave); }
+.emitir-copia:focus-visible { outline-offset: -.2rem; }
+.emitir-valor { font-size: 1.18rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .emitir-data-obs { display: block; font-size: .8rem; font-weight: 500; color: var(--texto-2); }
+.emitir-comando-texto { white-space: pre-wrap; font-size: 1rem; }
+.emitir-comando-falta { color: var(--erro); font-weight: 600; font-size: .84rem; }
+.emitir-comandos-lista p { padding: 0 .8rem .55rem; }
+.emitir-com-lapis .emitir-copia { flex: 1; min-width: 0; }
+.emitir-aviso { padding: .35rem .75rem; color: var(--texto-2); font-size: .88rem; }
+.emitir-aviso-texto, .emitir-form-botoes { flex-wrap: wrap; }
+.emitir-resp-link { justify-self: start; }
+.emitir-resp-form, .emitir-dependente { display: grid; gap: .4rem; min-width: 0; }
+.emitir-resp-titulo { font-weight: 600; }
+#emitir .emitir-form .campo { flex: 1 1 11rem; }
+#emitir .emitir-form { padding-block: .4rem; }
+[data-contraste="alto"] .emitir-copia[aria-current] { box-shadow: inset 0 0 0 2px var(--acento); }
+
+/* Prévia do nome do PDF */
+.nt-comparacao { display: grid; gap: .2rem; overflow-wrap: anywhere; }
+.nt-comparacao .rotulo-campo:not(:first-child) { padding-top: .55rem; }
+#nt-previa { font-family: ui-monospace, monospace; white-space: pre-wrap; }
+#nt-previa mark { color: var(--acento); background: var(--acento-suave); font-weight: 700; text-decoration: underline; }
+#nt-previa mark:empty { border-left: .18rem solid var(--acento); }
+#nt-renomear-quem .escolha { white-space: normal; overflow-wrap: anywhere; }

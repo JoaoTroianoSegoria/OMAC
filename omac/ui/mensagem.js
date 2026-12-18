@@ -92,8 +92,19 @@ function abrirJanelaMensagem(op) {
   janelaMsg.trocas = (janelaMsg.trocas || 0) + 1;
   janelaMsg.tipo = op.tipo || (op.tipos && op.tipos[0] ? op.tipos[0].id : "");
   janelaMsg.nomeBuscado = op.busca ? op.busca.valor : "";
-  $("#msg-itens").replaceChildren(...(op.itens || []));
-  $("#msg-itens").hidden = !(op.itens && op.itens.length);
+  const itens = $("#msg-itens");
+  itens.replaceChildren(...(op.itens || []));
+  itens.hidden = !itens.childElementCount;
+  // O total já vem formatado com as duas versões do olho, como nas linhas das notas.
+  const lote = $("#msg-lote");
+  const total = itens.querySelector(".rel-lote-total .dinheiro");
+  lote.open = false;
+  lote.hidden = !total;
+  $("#msg-resumo").replaceChildren();
+  if (total) {
+    $("#msg-resumo").append(`${itens.childElementCount - 1} notas · `, total.cloneNode(true));
+    lote.append(itens);
+  } else lote.after(itens);
   $("#msg-busca-campo").hidden = !op.busca;
   if (op.busca) {
     $("#msg-contatos").replaceChildren(...op.busca.contatos.map((c) => new Option(c.nome)));
@@ -156,6 +167,9 @@ function escolherDestinoDaMensagem(id) {
   const d = destinoDaMensagem();
   $$("#msg-destinos .escolha").forEach((b) => b.setAttribute("aria-pressed", String(!!d && b.dataset.id === d.contato_id)));
   $("#msg-titulo").textContent = typeof op.titulo === "function" ? op.titulo(d) : op.titulo;
+  $("#msg-nome").textContent = d?.nome || "";
+  $("#msg-inicial").textContent = inicialDe(d?.nome || "");
+  $(".msg-pessoa").hidden = !d?.nome && !!op.semTelefone;
   $("#msg-telefone").value = d && d.telefone ? telefoneBR(d.telefone) : "";
   escolherTipoDaMensagem(janelaMsg.tipo);
 }
@@ -237,9 +251,14 @@ async function enviarDaJanelaMensagem() {
 
 /* O passo depois de abrir a conversa: a pessoa conta se enviou (notas: marca como enviada). */
 function mostrarPassoDaMensagem(depois) {
-  $("#msg-passo-texto").textContent = depois.passo;
+  $("#msg-passo-texto").textContent = depois.passo
+    .replace(/^A conversa abriu no WhatsApp\. /, "")
+    .replace(/^Abri a conversa\. /, "")
+    .replace(/ e envie\. Depois volte aqui\.$/, ", envie e confirme aqui.")
+    .replace(/Enter\. Depois volte aqui\.$/, "Enter para enviar.");
   $("#msg-passo").hidden = false;
   $("#msg-acoes-1").hidden = true;
+  $("#msg-enviar").disabled = true;
   janelaMsg.acoesDepois = depois.acoes;
   $("#msg-acoes-2").replaceChildren(...depois.acoes.map((a, i) => {
     const b = Object.assign(document.createElement("button"), { type: "button", className: `btn${a.primario ? " btn-primario" : ""}` });
@@ -259,7 +278,7 @@ function confirmarEnvio(op, resposta) {
   op.aoFechar = () => op.aoEnviar?.(resposta);
   const fechar = () => $("#msg").close();
   return {
-    passo: "A conversa abriu no WhatsApp. Conseguiu enviar?",
+    passo: "Conseguiu enviar a mensagem pelo WhatsApp?",
     acoes: [
       { rotulo: "Não enviei", acao: fechar },
       {

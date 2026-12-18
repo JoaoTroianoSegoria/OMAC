@@ -47,9 +47,10 @@ Object.assign(acoes, {
   "ver-avisos": () => {
     const faixa = $("#faixa-avisos");
     if (faixa.hidden) return;
-    recolherFaixa(faixa, false);
-    faixa.scrollIntoView({ behavior: "smooth", block: "center" });
-    faixa.focus({ preventScroll: true });
+    const botao = $("#res-avisos-cartao");
+    if (faixa.classList.contains("recolhida")) botao.click();
+    botao.scrollIntoView({ behavior: semAnimacao() ? "instant" : "smooth", block: "center" });
+    botao.focus({ preventScroll: true });
   },
   "rel-escopo": (alvo) => mudarEscopo(alvo.dataset.escopo),
   "rel-limpar-pesquisa": limparPesquisa,
@@ -77,6 +78,7 @@ async function carregarNotas() {
     return;
   }
   notasEstado.carregando = true;
+  ++pedidoPesquisaNotas;
   notasEstado.chave = chaveNotas();
   const botoes = $$("[data-gira-notas]");
   botoes.forEach((b) => { b.disabled = true; b.classList.add("girando"); });
@@ -85,6 +87,7 @@ async function carregarNotas() {
 
   try {
     const r = await api().notas_do_mes(estado.ano, estado.mes);
+    if (notasEstado.chave !== chaveNotas()) return;
     if (r.sem_pasta) {
       $("#sem-pasta").hidden = false;
       $("#painel-notas").hidden = true;
@@ -94,19 +97,26 @@ async function carregarNotas() {
       mostrarToast(r.erro, { erro: true });
       return;
     }
-    notasEstado.dados = r;
     mostrarLeitura(r.lida_em);
     avisarNotasNovas(r.novas);
     const env = await api().notas_enviadas();
+    if (notasEstado.chave !== chaveNotas()) return;
+    const mes = estado.ano * 12 + estado.mes;
+    const sentido = mes - (notasEstado.naTela || mes);
+    notasEstado.naTela = mes;
+    notasEstado.dados = r;
+    $("#rel-entrega").hidden = !Array.isArray(env.numeros);
     notasEstado.enviadas = new Set(env.numeros ?? []);
     if (relatorio.aba === "notas") preencherSeletores($("#sel-mes"), $("#sel-ano"), r.competencias);
     $("#rel-qtd-notas").textContent = `(${r.notas.length})`;
     await pesquisarNotas();
+    acompanharRoda(sentido, $("#tabela-caixa"), $("#notas-vazio"));
   } finally {
     clearTimeout(progressoTimer);
     $("#progresso").hidden = true;
     botoes.forEach((b) => { b.disabled = false; b.classList.remove("girando"); });
     notasEstado.carregando = false;
+    if (notasEstado.chave !== chaveNotas()) await carregarNotas(); // a roda girou enquanto lia
   }
 }
 
@@ -256,7 +266,9 @@ async function renomearNota() {
 
 /* ---------- Pesquisa ---------- */
 
+let pedidoPesquisaNotas = 0;
 async function pesquisarNotas() {
+  const pedido = ++pedidoPesquisaNotas;
   if (!notasEstado.dados) return;
   if (!pesquisando()) {
     notasEstado.lista = notasEstado.dados.notas;
@@ -264,35 +276,38 @@ async function pesquisarNotas() {
   } else {
     const { busca, escopo, de, ate } = notasEstado;
     const r = await api().notas_pesquisar(busca, escopo, estado.ano, estado.mes, de, ate);
-    if (r.erro) return mostrarToast(r.erro, { erro: true });
+    if (pedido !== pedidoPesquisaNotas || notasEstado.chave !== chaveNotas()) return;
     // Outra pesquisa começou enquanto esta voltava: fica a mais nova.
     if (busca !== notasEstado.busca || escopo !== notasEstado.escopo || de !== notasEstado.de || ate !== notasEstado.ate) return;
+    if (r.erro) return mostrarToast(r.erro, { erro: true });
     notasEstado.lista = r.notas;
     notasEstado.total = r.total_centavos;
   }
   desenharNotas();
 }
 
-function mudarEscopo(escopo) {
+function mudarEscopo(escopo, pesquisar = true) {
   notasEstado.escopo = escopo;
   $$("#rel-escopo .escolha").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.escopo === escopo)));
   $("#rel-periodo").hidden = escopo !== "periodo";
   // Fora do "Mês escolhido", o mês e o ano de cima não valem para a lista.
   $("#sel-mes").disabled = escopo !== "mes";
   $("#sel-ano").disabled = escopo !== "mes";
+  document.dispatchEvent(new Event("omac-mes"));
   if (escopo === "periodo" && !notasEstado.de && !notasEstado.ate) {
     const mes = String(estado.mes).padStart(2, "0");
     const ultimo = new Date(estado.ano, estado.mes, 0).getDate();
     notasEstado.de = $("#rel-de").value = `${estado.ano}-${mes}-01`;
     notasEstado.ate = $("#rel-ate").value = `${estado.ano}-${mes}-${ultimo}`;
   }
-  pesquisarNotas();
+  if (pesquisar) pesquisarNotas();
 }
 
-function limparPesquisa() {
+function limparPesquisa({ aoNavegar = false } = {}) {
   notasEstado.busca = $("#rel-busca").value = "";
-  mudarEscopo("mes");
-  $("#rel-busca").focus();
+  mudarEscopo("mes", !aoNavegar);
+  if (aoNavegar) notasEstado.chave = "";
+  else $("#rel-busca").focus();
 }
 
 /* ---------- Tabela ---------- */
@@ -306,7 +321,16 @@ function desenharNotas() {
   const nomeMes = `${MESES[estado.mes - 1]} de ${estado.ano}`;
   $("#res-qtd").textContent = String(notas.length);
   $("#res-qtd").previousElementSibling.textContent = pesquisando() ? "Notas encontradas" : "Notas no mês";
-  $("#res-total").replaceChildren(dinheiro(notasEstado.total));
+  $("#res-total").replaceChildren(dinheiroCurto(notasEstado.total));
+  const enviadas = notas.filter((n) => notasEstado.enviadas.has(n.numero)).length;
+  const faltam = notas.length - enviadas;
+  $("#rel-enviadas").textContent = plural(enviadas, "enviada ao paciente", "enviadas ao paciente");
+  $("#rel-faltam").textContent = `${faltam === 1 ? "Falta" : "Faltam"} ${faltam}`;
+  $$("#rel-entrega .prop i").forEach((parte, i) => {
+    const qtd = i ? faltam : enviadas;
+    parte.hidden = !qtd;
+    parte.style.flexGrow = qtd;
+  });
   $("#rod-qtd").textContent = `Total (${plural(notas.length, "nota", "notas")})`;
   $("#rod-total").replaceChildren(dinheiro(notasEstado.total));
   $("#tabela-legenda").textContent = pesquisando()
@@ -332,10 +356,7 @@ function desenharNotas() {
     }
   }
   for (const a of avisos) itens.push([a.arquivo || "", a.mensagem]);
-  $("#avisos-lista").replaceChildren(...listaDeAvisos(itens));
-  mostrarQtdAvisos($("#faixa-avisos"), itens.length);
-  $("#res-avisos").textContent = String(itens.length);
-  $("#res-avisos-cartao").classList.toggle("tem", itens.length > 0);
+  desenharAvisos($("#faixa-avisos"), itens);
 
   // Canceladas movidas nesta leitura
   $("#faixa-canceladas").hidden = canceladas_movidas.length === 0;
@@ -365,41 +386,24 @@ function linhaDaNota(n) {
   caixaSel.setAttribute("aria-label", `Escolher a nota ${n.numero} de ${n.paciente}`);
   tdSel.append(caixaSel);
 
-  const tdNum = document.createElement("td");
-  tdNum.className = "c-num";
-  tdNum.textContent = n.numero;
-
-  const tdPac = document.createElement("td");
-  const caixa = document.createElement("div");
-  caixa.className = "paciente";
-  caixa.append(Object.assign(document.createElement("span"), { textContent: n.paciente }));
+  const tdNum = celula(n.numero, "c-num");
+  if (n.avisos.length || n.renomear) {
+    const ponto = texto("button", "", "rel-ponto");
+    ponto.type = "button";
+    ponto.dataset.acao = "ver-avisos";
+    ponto.title = n.avisos.join("\n") || "Conferir o nome do PDF";
+    ponto.setAttribute("aria-label", `Nota ${n.numero} com aviso. Ver avisos`);
+    tdNum.append(ponto);
+  }
+  const tdPac = celula(texto("strong", n.paciente), "rel-paciente");
   if (n.dependente) {
-    caixa.append(Object.assign(document.createElement("span"), {
-      className: "etiqueta", textContent: "dependente",
-      title: `Dependente de ${n.responsavel}, nome que está na descrição do serviço`,
-    }));
+    const dep = texto("small", "dependente");
+    dep.title = `Dependente de ${n.responsavel}, nome que está na descrição do serviço`;
+    tdPac.append(dep);
   }
-  if (n.avisos.length) {
-    const et = document.createElement("span");
-    et.className = "etiqueta etiqueta-aviso";
-    et.title = n.avisos.join("\n");
-    et.innerHTML = '<svg class="ic"><use href="#i-alerta"/></svg>';
-    et.append("aviso");
-    caixa.append(et);
-  }
-  tdPac.append(caixa);
-
-  const tdValor = document.createElement("td");
-  tdValor.className = "c-valor";
-  tdValor.append(dinheiro(n.valor_centavos));
-
-  const tdEm = document.createElement("td");
-  tdEm.className = "c-data";
-  tdEm.textContent = dataBR(n.emissao);
-
-  const tdComp = document.createElement("td");
-  tdComp.className = "c-data";
-  tdComp.textContent = dataBR(n.competencia);
+  const tdValor = celula(dinheiroCurto(n.valor_centavos), "c-valor");
+  const tdEm = celula(dataBR(n.emissao), "c-data");
+  if (n.emissao !== n.competencia) tdEm.append(texto("small", `Competência ${dataBR(n.competencia)}`));
 
   const tdAcao = document.createElement("td");
   tdAcao.className = "c-acao";
@@ -427,7 +431,7 @@ function linhaDaNota(n) {
   renomear.innerHTML = '<svg class="ic"><use href="#i-lapis"/></svg>';
   tdAcao.append(enviar, abrir, renomear);
 
-  tr.append(tdSel, tdNum, tdPac, tdValor, tdEm, tdComp, tdAcao);
+  tr.append(tdSel, tdNum, tdPac, tdValor, tdEm, tdAcao);
   return tr;
 }
 

@@ -102,6 +102,7 @@ _SONDA_TELA = """(function () {
     x.send();
     arquivos[nome] = [x.status, x.getResponseHeader("content-type"), x.responseText.length];
   }
+  const roda = document.querySelector("#roda-caixa:not([inert]) #roda");
   return {
     agente: navigator.userAgent,
     modulos: typeof modulos === "undefined" ? null : Object.keys(modulos),
@@ -109,7 +110,8 @@ _SONDA_TELA = """(function () {
     arquivos: arquivos,
     meses: document.querySelectorAll("#sel-mes option").length,
     anos: document.querySelectorAll("#sel-ano option").length,
-    lancamentos: document.querySelectorAll("#ext-corpo tr").length,
+    roda: roda?.offsetWidth ? Number(roda.getAttribute("aria-valuenow")) : null,
+    lancamentos: document.querySelectorAll("#ext-corpo .ext-dia li").length,
   };
 })()"""
 
@@ -131,7 +133,7 @@ def autoteste_tela(pasta: str, saida: str) -> int:
     api = Api()
     api._cfg.update(pasta_notas=str(Path(pasta).resolve()),
                     pasta_extratos=str((Path(pasta) / PASTA_EXTRATOS_TESTE).resolve()),
-                    lembrete_fechamento_dia=0, atualizacao_automatica=False)
+                    abrir_em="notas", lembrete_fechamento_dia=0, atualizacao_automatica=False)
     janela = webview.create_window("OMAC autoteste", url=str(sistema.recurso("omac/ui/index.html")),
                                    js_api=api, width=1200, height=780)
     janela_pos.ligar(janela)
@@ -142,9 +144,13 @@ def autoteste_tela(pasta: str, saida: str) -> int:
             janela.events.loaded.wait(60)
             time.sleep(6)
             relatorio["notas"] = janela.evaluate_js(_SONDA_TELA)
+            # O extrato de exemplo é de outubro de 2026, independentemente do mês do teste.
+            janela.evaluate_js("mudarMes(2026, 10)")
             janela.evaluate_js('irPara("relatorio", "extrato")')
             time.sleep(8)
             relatorio["extrato"] = janela.evaluate_js(_SONDA_TELA)
+            if relatorio["extrato"]["roda"] != 2026 * 12 + 9:
+                relatorio["erro"] = "A roda do extrato não mostra outubro de 2026."
             relatorio["posicao"] = janela_pos.retangulos(janela)  # 1.19.0: no meio da área útil
         except Exception:  # noqa: BLE001
             relatorio["erro"] = traceback.format_exc()

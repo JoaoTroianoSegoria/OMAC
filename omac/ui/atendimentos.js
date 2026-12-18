@@ -47,6 +47,7 @@ modulos.atendimentos = {
     ficha.ano = hoje.getFullYear();
     ficha.mes = hoje.getMonth() + 1;
     $("#form-atendimento").addEventListener("submit", salvarAtendimento);
+    ligarJanelaAoLado();
     $("#form-tratamento").addEventListener("submit", adicionarTratamento);
     $("#form-pg-lista").addEventListener("submit", salvarLista);
     $("#form-pg-pagar").addEventListener("submit", confirmarPagamento);
@@ -71,7 +72,7 @@ modulos.atendimentos = {
         { rotulo: "pagamento", valor: (a) => a.forma_texto },
         { rotulo: "valor", valor: (a) => a.valor_centavos, tipo: "dinheiro" },
       ],
-      placeholder: "Nome, data, valor, tratamento…", // os cinco não cabem ao lado dos filtros
+      placeholder: "Nome, data, valor…", // os cinco não cabem ao lado dos filtros
       aoMudar: desenharFicha,
     });
     $("#pg-nome").addEventListener("change", sugerirDaOrtodontia);
@@ -87,8 +88,8 @@ modulos.atendimentos = {
 const atendimentoDa = (alvo) => ficha.atendimentos.find((a) => a.id === alvo.dataset.id);
 
 Object.assign(acoes, {
-  "pg-novo": () => abrirAtendimento(null),
-  "pg-editar": (alvo) => abrirAtendimento(atendimentoDa(alvo)),
+  "pg-novo": () => trocarAtendimento(null),
+  "pg-editar": (alvo) => trocarAtendimento(atendimentoDa(alvo)),
   "pg-emitir": (alvo) => { const a = atendimentoDa(alvo); if (a) abrirEmissao(a.contato_id, a); },
   "pg-cobrar": (alvo) => abrirCobranca(alvo.dataset.id),
   "pg-avaliar": (alvo) => abrirAvaliacao(alvo.dataset.id),
@@ -116,7 +117,9 @@ Object.assign(acoes, {
 /* ---------- Lista ---------- */
 
 async function carregarFicha() {
-  aplicarFicha(await api().atendimentos_listar(ficha.ano, ficha.mes, ficha.lista));
+  const pedido = ficha.pedido = (ficha.pedido || 0) + 1;
+  const r = await api().atendimentos_listar(ficha.ano, ficha.mes, ficha.lista);
+  if (pedido === ficha.pedido) aplicarFicha(r); // a roda já foi para outro mês: a resposta velha não vale
 }
 
 function irParaMesDaFicha(ano, mes) {
@@ -127,6 +130,9 @@ function irParaMesDaFicha(ano, mes) {
 
 function aplicarFicha(r) {
   if (r.erro) return mostrarToast(r.erro, { erro: true });
+  const mes = r.ano * 12 + r.mes;
+  const sentido = mes - (ficha.naTela || mes);
+  ficha.naTela = mes;
   Object.assign(ficha, { ano: r.ano, mes: r.mes, lista: r.lista_id, listas: r.listas, atendimentos: r.atendimentos,
     nomes: r.nomes, orto: r.orto, semNotaPorPadrao: r.sem_nota_por_padrao });
   ficha.totais = r.totais;
@@ -137,6 +143,8 @@ function aplicarFicha(r) {
   ficha.foramPara = r.foram_para || [];
   ficha.semData = r.sem_data || { qtd: 0, com_nota: 0 };
   desenharSeMudou("ficha", r, desenharFicha);
+  acompanharRoda(sentido, $("#pg-caixa"), $("#pg-vazio"));
+  document.dispatchEvent(new Event("omac-mes"));
   if (r.saiu) avisarQueSaiu(r.saiu);
 }
 
@@ -210,10 +218,15 @@ function desenharFicha() {
   const vazio = ficha.atendimentos.length === 0;
   seletoresDaFicha();
   $("#pg-mes-nome").textContent = `${MESES[ficha.mes - 1]} de ${ficha.ano}`;
-  $("#pg-recebido").replaceChildren(dinheiro(t.recebido_centavos));
-  $("#pg-a-receber").replaceChildren(dinheiro(t.a_receber_centavos));
-  $("#pg-nao-pago").replaceChildren(dinheiro(t.nao_pago_centavos));
+  $("#pg-recebido").replaceChildren(dinheiroCurto(t.recebido_centavos));
+  $("#pg-a-receber").replaceChildren(dinheiroCurto(t.a_receber_centavos));
+  $("#pg-nao-pago").replaceChildren(dinheiroCurto(t.nao_pago_centavos));
   $("#pg-sem-nota").textContent = String(t.sem_nota);
+  [t.recebido_centavos, t.a_receber_centavos, t.nao_pago_centavos].forEach((v, i) => {
+    const parte = $("#pg-prop").children[i];
+    parte.hidden = !v;
+    parte.style.flexGrow = v || 0;
+  });
   $("#pg-resumo").hidden = vazio;
   $("#pg-filtros-linha").hidden = vazio;
   $("#pg-caixa").hidden = vazio;
@@ -246,21 +259,25 @@ function desenharFicha() {
     return;
   }
   $("#pg-corpo").replaceChildren(...visiveis.map(linhaDoAtendimento));
+  marcarLinhaAberta();
 }
 
 function linhaDoAtendimento(a) {
   const tr = document.createElement("tr");
+  tr.dataset.id = a.id;
 
   const tdPago = document.createElement("td");
   tdPago.className = "c-confere";
-  const caixa = Object.assign(document.createElement("input"), { type: "checkbox", className: "confere", checked: a.situacao === "pago" });
+  const caixa = Object.assign(document.createElement("input"), { type: "checkbox", className: "sit-caixa", checked: a.situacao === "pago" });
   caixa.dataset.acao = "pg-pago";
   caixa.dataset.id = a.id;
   caixa.setAttribute("aria-label", `${a.nome} já pagou`);
-  tdPago.append(caixa);
-  if (a.situacao === "nao_pago") {
-    tdPago.append(Object.assign(document.createElement("span"), { className: "etiqueta etiqueta-erro pg-nao", textContent: "não" }));
-  }
+  // A etiqueta inteira é a caixa de marcar: ela fica por baixo, para o teclado e o leitor de tela.
+  const sit = Object.assign(document.createElement("label"), { className: `sit sit-${a.situacao}` });
+  if (a.situacao === "pago") sit.innerHTML = '<svg class="ic"><use href="#i-ok"/></svg>';
+  sit.prepend(caixa);
+  sit.append({ pago: "Pago", nao_pago: "Não pago" }[a.situacao] || "Aguardando");
+  tdPago.append(sit);
   if (a.pago_sem_data) {
     // Pago antes da 1.17.0: falta o dia do pagamento (clicar abre a escolha).
     const b = Object.assign(document.createElement("button"), { type: "button", className: "etiqueta etiqueta-aviso pg-sem-data", textContent: "sem data" });
@@ -306,7 +323,7 @@ function linhaDoAtendimento(a) {
     usar.dataset.acao = "pg-usar-nota";
     usar.dataset.id = a.id;
     usar.dataset.dia = a.nota_outra_data;
-    usar.textContent = `nota ${dataBR(a.nota_outra_data).slice(0, 5)} · usar`;
+    usar.textContent = `usar ${dataBR(a.nota_outra_data).slice(0, 5)}`;
     usar.title = `A nota nº ${a.nota_numero} saiu com competência ${dataBR(a.nota_outra_data)}; o pagamento está ${dataBR(a.pago_em)}. Clique para usar ${dataBR(a.nota_outra_data)}.`;
     tdNota.append(document.createElement("br"), usar);
   }
@@ -331,9 +348,9 @@ function linhaDoAtendimento(a) {
   tr.append(
     tdPago,
     celula(nomeComFicha(a.nome, a.contato_id)),
-    a.tratamento ? celula(a.tratamento, "pg-c-tratamento") : celula("—", "pg-c-tratamento ag-sem-dado"),
+    a.tratamento ? celula(texto("span", a.tratamento, "corta"), "pg-c-tratamento") : celula("—", "pg-c-tratamento ag-sem-dado"),
     celulaDaData(a),
-    a.valor_centavos == null ? celula("Sem valor", "c-valor ag-sem-dado") : celula(dinheiro(a.valor_centavos), "c-valor"),
+    a.valor_centavos == null ? celula("Sem valor", "c-valor ag-sem-dado") : celula(dinheiroCurto(a.valor_centavos), "c-valor"),
     a.forma_texto ? celula(a.forma_texto, "pg-c-forma") : celula("—", "pg-c-forma ag-sem-dado"),
     tdNota,
     tdAcao,
@@ -436,6 +453,7 @@ async function confirmarPagamento(e) {
   }
   $("#pg-pagar").close();
   aplicarFicha(r);
+  $(`#pg-corpo tr[data-id="${a.id}"] .sit-pago`)?.classList.add("sit-carimbo");
   document.querySelector(`[data-acao="${foco.dataset.acao}"][data-id="${a.id}"]`)?.focus();
 }
 
@@ -603,8 +621,67 @@ function abrirAtendimento(a) {
   $("#pg-lista-sel").value = ficha.lista;
   $("#pg-excluir").hidden = !a;
   $("#pg-atendimento-erro").hidden = true;
-  $("#pg-atendimento").showModal();
+  abrirJanelaDoAtendimento();
   $("#pg-nome").focus();
+  ficha.comoAbriu = retratoDoFormulario();
+}
+
+/* ---------- A janela ao lado da lista ----------
+ * Com espaço, a janela abre ao lado e a lista continua visível e clicável. O que mudaria o mês, a
+ * lista aberta ou o próprio atendimento em edição fica parado até fechar. Sem espaço (janela
+ * estreita ou texto grande), ela abre no meio, como as outras. */
+
+const cabeAoLado = () => innerWidth / (16 * estado.cfg.escala_fonte) >= 68;
+
+function abrirJanelaDoAtendimento() {
+  const janela = $("#pg-atendimento");
+  const aoLado = cabeAoLado();
+  if (janela.open && !janela.matches(":modal") === aoLado) return marcarLinhaAberta();
+  if (janela.open) janela.close();
+  janela.classList.toggle("ao-lado", aoLado);
+  if (aoLado) janela.show();
+  else janela.showModal();
+  prenderTelaDoLado(aoLado);
+}
+
+function prenderTelaDoLado(aoLado) {
+  const html = document.documentElement;
+  if (aoLado) html.dataset.lado = "1";
+  else delete html.dataset.lado;
+  for (const id of ["pg-listas", "pg-sem-data", "pg-foram", "pg-sem-pasta"]) document.getElementById(id).inert = aoLado;
+  marcarLinhaAberta();
+  document.dispatchEvent(new Event("omac-mes"));
+}
+
+function marcarLinhaAberta() {
+  const aberta = document.documentElement.dataset.lado === "1" ? ficha.editando?.id : null;
+  $$("#pg-corpo tr").forEach((tr) => {
+    tr.classList.toggle("sel", !!aberta && tr.dataset.id === aberta);
+    tr.inert = !!aberta && tr.dataset.id === aberta;
+  });
+}
+
+const retratoDoFormulario = () => JSON.stringify([...$$("#form-atendimento :is(input, select)")].map((c) => (c.type === "checkbox" ? c.checked : c.value))
+  .concat(ficha.forma, ficha.nota, ficha.diaPagamento.dia()));
+
+/* Outro atendimento com a janela já aberta ao lado: não joga fora o que foi digitado sem perguntar. */
+async function trocarAtendimento(a) {
+  const mexeu = $("#pg-atendimento").open && ficha.comoAbriu !== retratoDoFormulario();
+  if (mexeu && !(await confirmarAcao("Você mudou este atendimento e ainda não salvou. Trocar mesmo assim?", "Trocar sem salvar"))) return;
+  abrirAtendimento(a);
+}
+
+function ligarJanelaAoLado() {
+  const janela = $("#pg-atendimento");
+  janela.addEventListener("close", () => {
+    if (janela.open) return; // trocou entre "ao lado" e "no meio"
+    prenderTelaDoLado(false);
+    if (document.activeElement === document.body && ficha.editando) $(`#pg-corpo [data-acao="pg-editar"][data-id="${ficha.editando.id}"]`)?.focus();
+  });
+  janela.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !janela.matches(":modal")) { e.preventDefault(); janela.close(); }
+  });
+  addEventListener("resize", () => { if (janela.open && estado.view === "atendimentos") abrirJanelaDoAtendimento(); });
 }
 
 /* Paciente de orto escolhido na lista já vem com a manutenção e o valor dela. */
@@ -776,7 +853,8 @@ function adicionarTratamento(e) {
 
 registrarWidget("atendimentos", {
   icone: "i-dinheiro",
-  desenhar(corpo, f) {
+  desenhar(corpo, f, w) {
+    if (f.dias?.length) return desenharRegua(corpo, f, w);
     if (!f.qtd) {
       corpo.append(texto("p", "Nenhum atendimento na ficha deste mês.", "dica"), rodape(botaoIr("Abrir atendimentos", "atendimentos")));
       return;
@@ -789,3 +867,54 @@ registrarWidget("atendimentos", {
     corpo.append(rodape(botaoIr("Abrir atendimentos", "atendimentos")));
   },
 });
+
+/* O mês numa régua, dia a dia: recebido e falta receber empilhados, e as contas a pagar marcadas
+ * no dia em que vencem. `f.dias`: [{dia: "2026-12-01", pago, falta, qtd}] (centavos). */
+function desenharRegua(corpo, f, w) {
+  const [ano, mes] = f.dias[0].dia.split("-").map(Number);
+  const hoje = hojeISO();
+  const contas = w.lembretes && !w.lembretes.erro ? w.lembretes.abertas.filter((c) => c.vencimento.startsWith(f.dias[0].dia.slice(0, 7))) : [];
+  const legenda = texto("div", "", "rg-legenda");
+  const item = (cor, rotulo, valor) => {
+    const p = texto("p", "", cor);
+    if (cor) p.append(Object.assign(document.createElement("i"), { className: "marca-cor" }));
+    p.append(rotulo);
+    if (valor != null) p.append(dinheiro(valor));
+    legenda.append(p);
+    return p;
+  };
+  const recebido = item("cor-pago", "Recebido", f.recebido_centavos);
+  const deAntes = f.recebido_centavos - f.dias.reduce((s, d) => s + d.pago, 0);
+  if (deAntes > 0) recebido.append("(", dinheiro(deAntes), " de meses anteriores)"); // não têm barra
+  item("cor-nao", "Falta receber", f.a_receber_centavos);
+  if (f.nao_pago_centavos) item("rg-antes", "Atrasado de meses anteriores", f.nao_pago_centavos);
+  if (contas.length) item("rg-conta", "Conta a pagar");
+
+  const maior = Math.max(1, ...f.dias.map((d) => d.pago + d.falta));
+  const alto = (v) => (v ? `${Math.max(5, (v / maior) * 100)}%` : "0");
+  const regua = texto("div", "", "rg");
+  regua.setAttribute("role", "list");
+  regua.append(...f.dias.map((d, i) => {
+    const vence = contas.filter((c) => c.vencimento === d.dia).map((c) => c.nome);
+    const dia = texto("div", "", `rg-dia${d.dia === hoje ? " rg-hoje" : ""}${d.dia > hoje ? " rg-futuro" : ""}`);
+    dia.setAttribute("role", "listitem");
+    dia.title = `${dataBR(d.dia).slice(0, 5)}: ${d.qtd ? `${plural(d.qtd, "atendimento", "atendimentos")}, ${dinheiroTexto(d.pago + d.falta)}` : "nenhum atendimento"}${vence.length ? `. Vence: ${vence.join(", ")}` : ""}`;
+    dia.setAttribute("aria-label", dia.title);
+    const coluna = texto("span", "", "rg-coluna");
+    for (const [cor, v] of [["cor-nao", d.falta], ["cor-pago", d.pago]]) {
+      const barra = Object.assign(document.createElement("i"), { className: cor });
+      barra.style.height = alto(v);
+      coluna.append(barra);
+    }
+    dia.append(coluna, texto("small", String(i + 1)));
+    // O lugar do traço existe em todos os dias: pagar a última conta não muda a altura da régua.
+    const conta = texto("span", "", "rg-vence");
+    if (vence.length) conta.append(document.createElement("i"));
+    if (vence.length > 1) conta.append(texto("b", String(vence.length)));
+    dia.append(conta);
+    return dia;
+  }));
+  corpo.closest(".ini-cartao").classList.add("ini-regua");
+  corpo.closest(".ini-cartao").querySelector("h2").replaceChildren(`${MESES[mes - 1]}, dia a dia`);
+  corpo.append(legenda, regua);
+}

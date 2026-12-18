@@ -1,0 +1,42 @@
+/* OMAC — as janelas por cima do app (<dialog class="modal">): tamanho, abrir, fechar e os botões do pé. */
+.modal {
+  position: fixed; inset: 0; margin: auto;
+  width: min(36rem, calc(100vw - 2rem));
+  height: fit-content; max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 0; border: 0; border-radius: 1.5rem;
+  color: var(--texto); background: var(--cel);
+  box-shadow: 0 1.1rem 3.5rem rgba(0, 16, 20, .38), 0 0 0 1px var(--linha);
+}
+/* Nasce do botão clicado (--de-x/--de-y, visual.js) e volta para ele. É transição, e não animação,
+ * para poder voltar do meio. Sem @starting-style ou "overlay", abre e fecha direto. */
+.modal {
+  opacity: 0; scale: .95; transform-origin: var(--de-x, 50%) var(--de-y, 50%);
+  transition: opacity .15s ease-in, scale .15s ease-in, translate .15s ease-in, overlay .15s allow-discrete, display .15s allow-discrete;
+}
+.modal[open] {
+  opacity: 1; scale: 1;
+  transition: opacity .14s ease-out, scale .34s var(--mola-calma), translate .34s var(--mola-calma), overlay .34s allow-discrete, display .34s allow-discrete;
+}
+@starting-style { .modal[open] { opacity: 0; scale: .88; } }
+.modal:not([open]) { pointer-events: none; } /* enquanto some, o clique é da tela de baixo */
+.modal::backdrop { background: rgba(2, 24, 29, .5); opacity: 0; transition: opacity .15s, overlay .15s allow-discrete, display .15s allow-discrete; }
+.modal[open]::backdrop { opacity: 1; }
+@starting-style { .modal[open]::backdrop { opacity: 0; } }
+[data-visual="otimizado"] .modal { box-shadow: 0 0 0 2px var(--acento); }
+[data-visual="otimizado"] .modal::backdrop, [data-movimento="reduzido"] .modal::backdrop { transition: none; }
+[data-contraste="alto"] .modal { border: 3px solid var(--solido-borda); box-shadow: none; }
+.modal-corpo { display: flex; flex-direction: column; gap: 1rem; padding: 1.5rem; }
+.modal h2 { font-size: 1.25rem; }
+.modal .campo-texto { flex: none; }
+/* Os botões ficam sempre à vista, presos embaixo, enquanto a janela rola. */
+.modal-acoes {
+  position: sticky; bottom: 0; z-index: 3;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem;
+  margin: -.25rem -1.5rem -1.5rem; padding: .85rem 1.5rem 1.25rem; background: var(--cel);
+}
+.modal-erro { color: var(--erro); font-weight: 600; }
+/* A pergunta antes de marcar (Pago, Agendado, Atendido): curta e com o texto maior. */
+.modal-confirmar { width: min(28rem, calc(100vw - 2rem)); }
+.confirmar-texto { font-size: 1.1rem; line-height: 1.45; }
+.modal .faixa { padding: .85rem 1rem; border-radius: var(--raio-p); }

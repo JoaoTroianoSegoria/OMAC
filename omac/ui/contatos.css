@@ -1,6 +1,8 @@
 /* OMAC — Contatos (e a janela de contato) e o grupo Backup. Tokens e componentes vêm de estilo.css. */
 
 /* ---------- Lista ---------- */
+.ct-agenda { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; row-gap: .65rem; }
+.ct-agenda > .painel-coluna, #ct-caixa { grid-column: 1; min-width: 0; }
 .ct-barra { align-items: flex-end; flex-wrap: wrap; }
 .ct-busca { flex: 1 1 16rem; }
 .ct-busca-caixa { position: relative; display: block; }
@@ -9,22 +11,91 @@
 .ct-filtros { flex-wrap: wrap; align-self: flex-end; }
 .ct-filtros .escolha { flex: 0 1 auto; min-height: 2.2rem; padding: .3rem .9rem; }
 
-.ct-ligacoes { display: flex; flex-wrap: wrap; gap: .35rem; }
+#ct-corpo section { scroll-margin-top: var(--topo); }
+.ct-letra {
+  position: sticky; top: var(--topo); z-index: 2; padding: .35rem .25rem;
+  font-size: 1rem; color: var(--acento); background: var(--folha); border-bottom: 1px solid var(--linha);
+}
+.topo-solto .ct-letra { top: 0; }
+.topo-solto #ct-corpo section { scroll-margin-top: 0; }
+.ct-linhas { content-visibility: auto; contain-intrinsic-block-size: calc(var(--linhas) * 4rem); }
+.ct-linhas table, .ct-linhas tbody { display: block; border-spacing: 0; }
+.ct-linhas tr {
+  position: relative; display: grid; align-items: center; min-height: 4rem; padding: .55rem .25rem;
+  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "avatar nome editar" "avatar detalhe editar";
+  gap: .1rem .8rem; border-bottom: 1px solid var(--linha);
+}
+.ct-linhas button { scroll-margin-top: calc(var(--topo) + 2.5rem); }
+.ct-linhas tr:hover { background: var(--passar); }
+.ct-linhas td { padding: 0; overflow-wrap: anywhere; }
+.ct-nome { grid-area: nome; align-self: end; font-weight: 600; }
+.ct-nome .ficha-nome { text-decoration: none; }
+.ct-nome .ficha-nome::after { content: ""; position: absolute; inset: 0; }
+.ct-editar { grid-area: editar; position: relative; }
+.ct-detalhe { grid-area: detalhe; align-self: start; color: var(--texto-2); font-size: .85rem; }
+.ct-tel { color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.ct-sem-tel { color: var(--aviso-texto); font-weight: 600; }
+.ct-avatar { grid-area: avatar; }
+.ct-iniciais {
+  display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%;
+  font-size: .9rem; font-weight: 600; color: var(--texto); background: color-mix(in srgb, var(--tom) 21%, var(--folha));
+}
+.ct-tom-0 { --tom: var(--pago); }
+.ct-tom-1 { --tom: var(--a-receber); }
+.ct-tom-2 { --tom: var(--nao-pago); }
+.ct-tom-3 { --tom: var(--aviso-borda); }
+.ct-tom-4 { --tom: var(--acento); }
+#ct-qtd { padding-top: .75rem; }
+
+/* Uma coluna própria, antes da barra de rolagem da folha. */
+#ct-indice {
+  grid-column: 2; grid-row: 1 / 3; align-self: start; margin-inline: .55rem .5rem;
+  position: sticky; top: calc(var(--topo) + .9rem); z-index: 3;
+  display: grid; grid-template-rows: repeat(26, 1fr); height: min(39rem, calc(100vh - var(--topo) - 3rem));
+  touch-action: none; user-select: none;
+}
+#ct-indice.baixo { display: none; }
+#ct-indice button {
+  border: 0; padding: 0; width: 1.8rem; font-size: .78rem; line-height: 1; font-weight: 700;
+  color: var(--acento); background: none; border-radius: var(--raio-p);
+}
+#ct-indice button:disabled { pointer-events: none; font-weight: 400; color: var(--texto-3); opacity: .48; }
+[data-contraste="alto"] #ct-indice button:disabled { opacity: 1; }
+[data-contraste="alto"] #ct-indice button:enabled { text-decoration: underline; }
+#ct-indice button:is(:hover, :focus):enabled { color: var(--acento-texto); background: var(--acento); }
+#ct-bolha {
+  position: absolute; right: calc(100% + .65rem); transform: translateY(-50%); pointer-events: none;
+  width: 3.75rem; height: 3.75rem; display: grid; place-items: center; border-radius: 50%;
+  font-size: 2rem; font-weight: 700;
+}
+
+/* Vínculos na ficha do paciente. */
 .etiqueta-acento { color: var(--acento-forte); background: var(--acento-suave); }
 [data-tema="escuro"] .etiqueta-acento { color: var(--acento); }
 
 /* ---------- Conferir contatos ---------- */
-.ct-conferir { gap: .6rem; border-left: .3rem solid var(--aviso-borda); }
-.ct-conferir h2 { display: flex; align-items: center; gap: .55rem; font-size: 1.05rem; }
+.ct-conferir { display: grid; gap: .4rem; padding-bottom: .9rem; border-bottom: 1px solid var(--linha); }
+.ct-conferir-topo { display: flex; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums; }
+.ct-conferir h2 { display: flex; flex: 1; align-items: center; gap: .55rem; font-size: 1.05rem; }
 .ct-conferir h2 .ic { color: var(--acento); }
-.ct-conferir-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; }
-.ct-conferir-item { display: flex; flex-direction: column; gap: .5rem; padding: .75rem .9rem; border: 1px solid var(--solido-borda); border-radius: var(--raio-p); }
-.ct-conferir-item p { margin: 0; }
-.ct-tel { color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.ct-conferir-lista { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.ct-conferir-item { display: flex; flex-direction: column; gap: .6rem; overflow-wrap: anywhere; }
 .ct-conferir-botoes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ct-conferir-botoes .btn { white-space: normal; }
 
 /* ---------- Janela de contato ---------- */
 .modal-largo { width: min(44rem, calc(100vw - 2rem)); }
+#ct-contato { container: contato / inline-size; }
+.ct-bloco { display: flex; flex-direction: column; gap: .75rem; }
+.ct-bloco + .ct-bloco { padding-top: 1rem; border-top: 1px solid var(--linha); }
+.ct-bloco h3 { margin: 0; font-size: .92rem; color: var(--acento); }
+.ct-bloco .opcao-texto { cursor: pointer; }
+.ct-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1rem; }
+#ag-alta-campos { grid-column: 1 / -1; }
+#ct-orto-campos legend { font-size: .84rem; color: var(--texto-2); }
+.ag-situacoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#ct-orto-campos .escolha { padding-inline: .2rem; font-size: .82rem; white-space: normal; }
+.ct-orto-desligar { display: flex; align-items: center; gap: .6rem; }
 .ct-carregado { display: flex; align-items: center; gap: .6rem; margin: 0; }
 .ct-resp-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; }
 .ct-resp {
@@ -39,6 +110,17 @@
 .ct-resp-campo-tel { grid-area: tel; }
 .ct-resp-campo-cpf { grid-area: cpf; }
 .ct-resp > .btn-linha { grid-area: tirar; }
+.ct-resp .campo { min-width: 0; }
+.ct-resp .btn-linha { margin-bottom: .35rem; }
+#ct-resp-lista .ct-resp {
+  grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1rem;
+  grid-template-areas: "nome papel" "tel cpf" "tirar tirar";
+}
+#ct-resp-lista .btn-linha { justify-self: end; margin: 0; }
+@container contato (max-width: 36rem) {
+  .ct-grade, #ct-resp-lista .ct-resp { grid-template-columns: minmax(0, 1fr); }
+  #ct-resp-lista .ct-resp { grid-template-areas: "nome" "papel" "tel" "cpf" "tirar"; }
+}
 .ct-cpf-sugestao { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin: 0; }
 .ct-cpf-sugestao > span { flex: 1 1 12rem; }
 
@@ -58,10 +140,6 @@
 .emitir-form .campo { flex: 1 1 12rem; }
 .emitir-form-botoes { display: flex; gap: .5rem; }
 .pg-emitir { min-height: 1.9rem; padding: .15rem .7rem; }
-.ct-resp .campo { min-width: 0; }
-.ct-resp .btn-linha { margin-bottom: .35rem; }
-.ct-orto-chave { padding: .25rem 0; }
-.ct-orto-desligar { display: flex; align-items: center; gap: .6rem; margin: 0; }
 @media (max-width: 40rem) {
   .ct-resp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "nome nome tirar" "papel tel tel" "cpf cpf cpf"; }
 }
@@ -74,5 +152,4 @@
 .bk-quando .campo { align-self: flex-start; min-width: 12rem; }
 
 [data-contraste="alto"] .etiqueta-acento { color: var(--texto); background: none; }
-[data-contraste="alto"] .ct-conferir { border-left-color: var(--texto); }
 [data-contraste="alto"] .ct-conferir h2 .ic { color: inherit; }

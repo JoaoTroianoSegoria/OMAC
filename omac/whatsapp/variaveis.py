@@ -47,6 +47,7 @@ VARIAVEIS_DO_TRATAMENTO = {
     "nome-do-paciente": "Nome do paciente",
     "primeiro-nome-do-paciente": "Só o primeiro nome do paciente",
     "mes-atual": "O mês de hoje (novembro)",
+    "mes-seguinte": "O mês que vem (dezembro)",
     "assinatura": "*Assistente Fulano:* (o nome das Configurações)",
 }
 # Pedir avaliação e as mensagens soltas (Lembretes → Mensagens): só quem recebe e de quem é.
@@ -217,6 +218,7 @@ def valores_tratamento(assistente: str, destinatario: str, paciente: str, hoje: 
         "nome-do-paciente": nome_bonito(paciente),
         "primeiro-nome-do-paciente": _primeiro(paciente),
         "mes-atual": MESES[hoje.month - 1].lower(),
+        "mes-seguinte": MESES[hoje.month % 12].lower(),
         "dia-da-consulta": data_da_consulta(consulta) if consulta else "",
         "valor": _reais(Decimal(valor_centavos) / 100) if valor_centavos else "",
         "chave-pix": " ".join(str(chave_pix or "").split()),

@@ -273,13 +273,13 @@ def main() -> None:
                 pagina.evaluate("mostrarValores(true)")
                 pagina.wait_for_timeout(300)
                 if "mes" in extras:
-                    pagina.select_option("#sel-mes", str(extras["mes"]))
+                    pagina.evaluate("mes => mudarMes(2026, mes)", extras["mes"])
                     pagina.wait_for_selector("#notas-vazio:not([hidden])")
                 if view != "relatorio":
                     pagina.click(f'.menu-item[data-view="{view}"]')
                 if extras.get("aba") in ("extrato", "regras"):
                     pagina.click(f'[data-acao="rel-aba"][data-aba="{extras["aba"]}"]')
-                    pagina.wait_for_selector("#ext-corpo tr" if extras["aba"] == "extrato" else "#regras-corpo tr")
+                    pagina.wait_for_selector("#ext-corpo li" if extras["aba"] == "extrato" else "#regras-corpo li")
                 if "escolher" in extras:
                     for numero in ("801", "802"):
                         pagina.check(f'#tabela-corpo .rel-escolher[data-numero="{numero}"]')

@@ -13,8 +13,21 @@ modulos.relatorio = {
     desenharIlha();
   },
   carregar() { return modulos[moduloDaAba()].carregar(); },
-  // Sem a pasta dos extratos não há regras para mostrar.
-  aoAplicarConfig(cfg) { $('#rel-abas [data-aba="regras"]').hidden = !cfg.pasta_extratos; },
+  aoAplicarConfig(cfg) {
+    $('#rel-abas [data-aba="regras"]').hidden = !cfg.pasta_extratos;
+    mostrarPastaDoRelatorio();
+    $$(".rel-avisos").forEach(ajustarAvisos);
+  },
+  ligar() {
+    for (const faixa of $$(".rel-avisos")) {
+      // O núcleo já guarda a escolha de recolher. Lembre também de quem pediu para abrir.
+      faixa.querySelector(".faixa-cab").addEventListener("click", () => { faixa.dataset.escolheu = "1"; });
+    }
+    $("#rel-ilha-lista").addEventListener("toggle", (e) => {
+      $(".rel-ilha-info").setAttribute("aria-expanded", String(e.newState === "open"));
+    });
+  },
+  aoSair() { $("#rel-ilha-lista").hidePopover(); },
   antesDeMostrar: mostrarAbaDoRelatorio,
   irParaAba: () => {},
 };
@@ -24,7 +37,12 @@ const moduloDaAba = () => (relatorio.aba === "notas" ? "notas" : "extrato");
 Object.assign(acoes, {
   "rel-aba": (alvo) => { mostrarAbaDoRelatorio(alvo.dataset.aba); modulos.relatorio.aoMostrar(); },
   "rel-atualizar": () => modulos.relatorio.carregar(),
-  "rel-tirar": (alvo) => escolherParaEnviar(Number(alvo.dataset.numero), false),
+  "rel-tirar": (alvo) => {
+    const indice = $$("#rel-ilha-lista button").indexOf(alvo);
+    escolherParaEnviar(Number(alvo.dataset.numero), false);
+    const botoes = $$("#rel-ilha-lista button");
+    (botoes[indice] || botoes.at(-1) || $("#rel-busca")).focus();
+  },
   "rel-limpar-selecao": limparSelecao,
   "rel-enviar-lote": abrirLote,
 });
@@ -36,38 +54,93 @@ function mostrarAbaDoRelatorio(aba) {
   $("#rel-extrato").hidden = aba !== "extrato";
   $("#ext-regras").hidden = aba !== "regras";
   // Botões, pasta e mês de cada aba. As regras valem para todos os meses.
-  $$("[data-rel-acao]").forEach((b) => { b.hidden = b.dataset.relAcao !== moduloDaAba() || aba === "regras"; });
-  $$("[data-rel-pasta]").forEach((c) => { c.hidden = c.dataset.relPasta !== moduloDaAba(); });
-  $("#rel-barra").hidden = aba === "regras";
-  $("#rel-atualizar").hidden = aba === "regras";
+  mostrarPastaDoRelatorio();
   $("#rel-lidas").hidden = aba !== "notas" || !$("#rel-lidas span").textContent;
   const fora = aba === "notas" && notasEstado.escopo !== "mes";
   $("#sel-mes").disabled = fora;
   $("#sel-ano").disabled = fora;
   desenharIlha();
+  document.dispatchEvent(new Event("omac-mes"));
+}
+
+function mostrarPastaDoRelatorio() {
+  const pasta = relatorio.aba === "notas" ? estado.cfg.pasta_notas : estado.cfg.pasta_extratos;
+  const ocultar = relatorio.aba === "regras" || !pasta;
+  $("#rel-barra").hidden = ocultar;
+  $("#rel-atualizar").hidden = ocultar;
+  $$("[data-rel-acao]").forEach((b) => { b.hidden = ocultar || b.dataset.relAcao !== relatorio.aba; });
+  $$("[data-rel-pasta]").forEach((c) => { c.hidden = c.dataset.relPasta !== relatorio.aba; });
+}
+
+/* ---------- Avisos das duas pastas ---------- */
+
+function ajustarAvisos(faixa) {
+  if (faixa.dataset.escolheu) return;
+  const lista = faixa.querySelector("ul");
+  const recolhida = lista.children.length > 2 || estado.cfg.avisos_recolhidos.includes(faixa.dataset.recolhivel);
+  faixa.classList.toggle("recolhida", recolhida);
+  lista.hidden = recolhida;
+  faixa.querySelector(".faixa-cab").setAttribute("aria-expanded", String(!recolhida));
+  faixa.querySelector(".faixa-acao").textContent = recolhida ? "Ver avisos" : "Minimizar";
+}
+
+function desenharAvisos(faixa, itens) {
+  mostrarQtdAvisos(faixa, itens.length);
+  faixa.querySelector("ul").replaceChildren(...itens.map(([origem, motivo, botao]) => {
+    const li = document.createElement("li");
+    li.append(texto("b", origem), texto("span", motivo));
+    if (botao) li.append(botao);
+    return li;
+  }));
+  ajustarAvisos(faixa);
 }
 
 /* ---------- Ilha das notas escolhidas ---------- */
 
+function mostrarIlha(mostrar) {
+  const ilha = $("#rel-ilha");
+  if (!mostrar) $("#rel-ilha-lista").hidePopover();
+  if (mostrar === (!ilha.hidden && !ilha.inert)) return;
+  ilha.inert = !mostrar;
+  const fim = () => {
+    ilha.hidden = ilha.inert;
+    ilha.inert = false;
+  };
+  const [movimento] = ilha.getAnimations();
+  if (semAnimacao() || estado.view !== "relatorio") {
+    movimento?.cancel();
+    return fim();
+  }
+  if (movimento) return movimento.reverse();
+  ilha.hidden = false;
+  ilha.animate([
+    { transform: "translateY(calc(100% + 1rem))", opacity: 0 },
+    { transform: "translateY(0)", opacity: 1 },
+  ], {
+    duration: 300, direction: mostrar ? "normal" : "reverse",
+    easing: getComputedStyle(ilha).getPropertyValue("--mola"),
+  }).onfinish = fim;
+}
+
 function desenharIlha() {
   const escolhidas = [...notasEstado.selecao.values()].sort((a, b) => a.numero - b.numero);
-  const ilha = $("#rel-ilha");
-  ilha.hidden = escolhidas.length === 0 || relatorio.aba !== "notas";
-  if (!escolhidas.length) return;
+  const mostrar = escolhidas.length > 0 && relatorio.aba === "notas";
+  const primaria = !mostrar && $("#notas-vazio").hidden;
+  $('#view-relatorio [data-formato="xlsx"]').classList.toggle("btn-primario", primaria);
+  for (const b of $$("#notas-vazio .btn:not([data-acao='abrir-pasta'])")) b.classList.toggle("btn-primario", !mostrar);
+  mostrarIlha(mostrar);
+  if (!mostrar) {
+    $("#rel-ilha-lista").replaceChildren();
+    return;
+  }
   const total = escolhidas.reduce((soma, n) => soma + n.valor_centavos, 0);
-  $("#rel-ilha-titulo").textContent = escolhidas.length === 1 ? "1 nota escolhida" : `${escolhidas.length} notas escolhidas`;
+  $("#rel-ilha-titulo").textContent = plural(escolhidas.length, "nota", "notas");
   $("#rel-ilha-total").replaceChildren(dinheiro(total));
   $("#rel-ilha-lista").replaceChildren(...escolhidas.map((n) => {
-    const li = Object.assign(document.createElement("li"), { className: "rel-chip" });
+    const li = document.createElement("li");
     li.append(texto("span", `Nº ${n.numero} · ${n.paciente} · `));
     li.lastChild.append(dinheiro(n.valor_centavos));
-    const x = Object.assign(document.createElement("button"), { type: "button", className: "rel-chip-tirar" });
-    x.dataset.acao = "rel-tirar";
-    x.dataset.numero = n.numero;
-    x.title = "Tirar da escolha";
-    x.setAttribute("aria-label", `Tirar a nota ${n.numero} da escolha`);
-    x.innerHTML = '<svg class="ic"><use href="#i-fechar"/></svg>';
-    li.append(x);
+    li.append(botaoIcone("rel-tirar", "i-fechar", `Tirar a nota ${n.numero} da escolha`, { numero: n.numero }));
     return li;
   }));
 }

@@ -1,43 +1,80 @@
-/* OMAC — Lembretes → Mensagens (1.18.0): nova mensagem e histórico. Também a lista da ficha. */
-
-.mn-nova, .mn-historico { display: flex; flex-direction: column; gap: .85rem; }
-.mn-nova h2, .mn-historico h2 { margin: 0; font-size: 1.15rem; }
-.mn-historico > .dica { margin: -.5rem 0 0; }
+/* OMAC — Mensagens e histórico (também na ficha do paciente). */
+.mn-colunas { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 2.5rem; }
+.mn-nova, .mn-historico, .mn-conversa { display: flex; flex-direction: column; min-width: 0; gap: .85rem; }
+.mn-nova h2, .mn-historico h2 { font-size: 1.15rem; }
 .mn-nova .campo-texto { flex: none; }
-.mn-nova textarea { resize: vertical; min-height: 7rem; }
-
-.mn-pessoas { list-style: none; margin: .45rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.mn-nova textarea { min-height: 7rem; }
+#mn-topicos { display: grid; gap: .1rem; }
+.mn-topico {
+  display: flex; align-items: center; gap: .7rem; padding: .38rem .7rem; min-height: 2.2rem;
+  text-align: left; border: 0; border-radius: var(--raio-p); background: none;
+}
+.mn-topico::before { content: ""; flex: none; width: .9rem; height: .9rem; border: .1rem solid var(--texto-3); border-radius: 50%; }
+.mn-topico:hover { background: var(--passar); }
+.mn-topico[aria-pressed="true"] { color: var(--acento); font-weight: 600; background: var(--acento-suave); }
+.mn-topico[aria-pressed="true"]::before { border: .29rem solid currentColor; background: var(--folha); }
+.mn-pessoas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
 .mn-pessoas:empty { display: none; }
+.mn-pessoas .rel-chip { max-width: 100%; overflow-wrap: anywhere; }
+#mn-variaveis .btn { white-space: normal; }
 
-.cfg-previa .mn-previa-quem { align-self: flex-start; }
-.cfg-previa .mn-previa-quem select { min-width: 14rem; }
-.cfg-previa-texto.dica { color: var(--texto-3); }
+/* A conversa acompanha o editor até o começo do histórico. */
+.mn-conversa {
+  position: sticky; top: calc(var(--topo) + 1rem); padding: 1.25rem; border-radius: var(--raio);
+  background: var(--cel); max-height: calc(100vh - var(--topo) - 4rem); overflow: auto; overflow-wrap: anywhere;
+}
+.topo-solto .mn-conversa { top: 1rem; }
+.mn-destino { font-size: 1.05rem; font-weight: 650; }
+.mn-previa-quem { width: 100%; }
+#mn-previa { white-space: pre-wrap; }
+#mn-previa:not(.dica) {
+  position: relative; align-self: flex-end; max-width: 93%; padding: .8rem 1rem;
+  border-radius: var(--raio-m) 0 var(--raio-m) var(--raio-m);
+  background: color-mix(in srgb, var(--pago) 17%, var(--folha)); line-height: 1.55;
+}
+#mn-previa:not(.dica)::after {
+  content: ""; position: absolute; top: 0; left: calc(100% - 1px); width: .7rem; height: .85rem;
+  background: inherit; clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+[data-contraste="alto"] :is(.mn-conversa, #mn-previa:not(.dica)) { border: 2px solid currentColor; }
 
-.mn-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
-.mn-filtros .campo { flex: 1 1 9rem; min-width: 9rem; }
-.mn-limpar { margin-bottom: .2rem; }
-
-.mn-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
-.mn-dia { margin: .6rem 0 .1rem; font-size: .8rem; font-weight: 700; color: var(--texto-3); }
-.mn-dia:first-child { margin-top: 0; }
-.mn-item details { border-radius: var(--raio-p); background: var(--vidro-forte); border: 1px solid var(--linha); }
+.mn-historico { border-top: 1px solid var(--linha); padding-top: 1.35rem; margin-top: 1.25rem; }
+.mn-filtros { display: flex; align-items: flex-end; gap: .75rem; }
+.mn-filtros .campo { flex: 1 1 10rem; min-width: 0; }
+.mn-filtros .campo-texto { flex: 0 0 11rem; }
+.mn-limpar { min-height: 2.55rem; }
+.mn-lista { list-style: none; margin: 0; padding: 0; }
+.mn-dia { padding: 1.2rem 0 .35rem; font-size: 1rem; font-weight: 650; }
+.mn-dia:first-child { padding-top: 0; }
+.mn-item { border-bottom: 1px solid var(--linha); }
 .mn-item summary {
-  display: grid; grid-template-columns: 5.5rem minmax(10rem, 16rem) 1fr; align-items: center; gap: .75rem;
-  padding: .5rem .8rem; cursor: pointer; list-style: none;
+  display: grid; grid-template-columns: 3.3rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 1rem;
+  align-items: center; gap: .85rem; padding: .75rem .35rem; cursor: pointer; list-style: none;
 }
 .mn-item summary::-webkit-details-marker { display: none; }
-.mn-item summary:hover { color: var(--acento-forte); }
+.mn-item summary:hover { background: var(--passar); }
+.mn-item summary::after {
+  content: ""; width: .45rem; height: .45rem; border: solid var(--texto-2); border-width: 0 2px 2px 0;
+  transform: rotate(45deg); grid-column: -2; grid-row: 1;
+}
+.mn-item details[open] summary::after { transform: rotate(225deg); }
 .mn-hora { font-variant-numeric: tabular-nums; color: var(--texto-3); font-size: .85rem; }
-.mn-titulo { font-weight: 600; }
-.mn-para { color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mn-texto { margin: 0; padding: .1rem .8rem .75rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--texto-2); }
-[data-visual="otimizado"] .mn-item details { background: var(--solido); border-color: var(--solido-borda); }
+.mn-para, .mn-titulo { overflow-wrap: anywhere; }
+.mn-para { font-weight: 600; }
+.mn-titulo { font-size: .85rem; }
+.mn-inicio { color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mn-item details[open] .mn-inicio { display: none; }
+.mn-texto { padding: .2rem .35rem 1rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--texto-2); }
 
-@media (max-width: 900px) {
-  .mn-item summary { grid-template-columns: 4.5rem 1fr; }
-  .mn-para { grid-column: 2; white-space: normal; }
+@container folha (max-width: 55rem) {
+  .mn-colunas { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
+  .mn-conversa { position: static; max-height: none; }
+  .mn-item summary { grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 1fr) 1rem; gap: .3rem .6rem; }
+  .mn-inicio { grid-column: 2 / -2; }
+  .mn-filtros { flex-wrap: wrap; }
+  .mn-filtros .campo { flex: 1 1 11rem; }
 }
 
-/* Na ficha do paciente: a data vai no lugar da hora. */
-#ficha-mensagens .mn-item summary { grid-template-columns: 5.5rem minmax(8rem, 13rem) 1fr; }
+/* Na ficha a data vai no lugar da hora e não há trecho de prévia. */
+#ficha-mensagens .mn-item summary { grid-template-columns: 5.5rem minmax(0, 1fr) minmax(0, 1fr) 1rem; }
 #ficha-mensagens-todas { align-self: flex-start; }

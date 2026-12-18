@@ -22,6 +22,7 @@ ROTULOS_NOTA = {PACIENTE: "Para quem está na nota", RESPONSAVEL: "Para um respo
 
 # Tipos
 AGENDAR, CONFIRMAR, PIX_MANUTENCAO, RETORNO = "agendar", "confirmar", "pix_manutencao", "retorno"
+AGENDAR_PROXIMO = "agendar_proximo"
 COBRANCA, AVALIACAO, NOTA, NOTAS = "cobranca", "avaliacao", "nota", "notas"
 LEMBRETE_CONTAS, LEMBRETE_LIVRE = "lembrete_contas", "lembrete_livre"
 
@@ -54,6 +55,12 @@ TIPOS = [
          {PACIENTE: _ola("paciente") + "Vamos agendar a sua manutenção do aparelho para [mes-atual]?" + _FIM_AGENDAR,
           RESPONSAVEL: _ola("responsavel") + "Vamos agendar a manutenção do aparelho de [primeiro-nome-do-paciente] "
                                              "para [mes-atual]?" + _FIM_AGENDAR},
+         vr.VARIAVEIS_DO_TRATAMENTO, ROTULOS_PACIENTE),
+    Tipo(AGENDAR_PROXIMO, "Tratamentos", "Agendar a manutenção do mês seguinte",
+         "Aparece ao lado da mensagem deste mês quando o paciente já foi agendado ou atendido neste mês.",
+         {PACIENTE: _ola("paciente") + "Vamos agendar a sua manutenção do aparelho para [mes-seguinte]?" + _FIM_AGENDAR,
+          RESPONSAVEL: _ola("responsavel") + "Vamos agendar a manutenção do aparelho de [primeiro-nome-do-paciente] "
+                                             "para [mes-seguinte]?" + _FIM_AGENDAR},
          vr.VARIAVEIS_DO_TRATAMENTO, ROTULOS_PACIENTE),
     Tipo(CONFIRMAR, "Tratamentos", "Confirmar o dia da manutenção",
          "Vai no lugar de “Agendar manutenção” quando o dia da consulta já está marcado.",

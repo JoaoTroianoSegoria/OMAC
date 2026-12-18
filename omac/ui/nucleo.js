@@ -43,7 +43,7 @@ const api = () => window.pywebview.api;
 /* Um script vazio ou cortado não gera erro nenhum: sem esta conferência, a tela fica muda. */
 const MODULOS_ESPERADOS = ["inicio", "relatorio", "notas", "extrato", "lembretes", "modelos", "contatos", "tratamentos", "atendimentos",
   "backup", "resumo", "atualizacao", "configuracoes", "emitir", "menu", "mensagem", "textos",
-  "config", "cfgMenu"];
+  "config", "cfgMenu", "visual", "balao", "roda"];
 const ARQUIVO_DO_MODULO = { config: "cfg-menu", cfgMenu: "cfg-menu" };
 
 async function conferirModulos() {
@@ -207,6 +207,8 @@ async function escolherPasta(chave) {
 
 function mostrarView(nome) {
   const anterior = estado.view;
+  const lugar = (v) => $$(".menu-item").findIndex((b) => b.dataset.view === v);
+  $(`#view-${nome}`).style.setProperty("--vem", lugar(nome) < lugar(anterior) ? -1 : 1);
   estado.view = nome;
   $$(".view").forEach((v) => {
     const ativa = v.id === `view-${nome}`;
@@ -225,6 +227,7 @@ function mostrarView(nome) {
   estado.viewAnterior = anterior; // as Configurações voltam para ela
   if (anterior && anterior !== nome) modulos[anterior]?.aoSair?.();
   modulos[nome]?.aoMostrar?.();
+  document.dispatchEvent(new Event("omac-mes")); // a roda dos meses aparece ou some
 }
 
 /* ---------- Mês e ano (são os mesmos em todos os módulos) ---------- */
@@ -243,6 +246,7 @@ function preencherSeletores(selMes, selAno, contagens) {
     return new Option(n ? `${nome} (${n})` : nome, String(i + 1));
   }));
   selMes.value = String(estado.mes);
+  document.dispatchEvent(new Event("omac-mes"));
 }
 
 function mudarMes(ano, mes) {
@@ -344,7 +348,7 @@ function celula(conteudo, classe = "") {
 /* ---------- Valores escondidos (o olho) ----------
  *
  * Todo valor em reais da tela passa por dinheiro(): o valor de verdade e "R$ ----" ficam
- * os dois no elemento, e o CSS mostra um ou outro conforme <html data-valores>. Assim o
+ * os dois no mesmo lugar, e o CSS mostra um ou outro conforme <html data-valores>: nada anda. Assim o
  * olho troca tudo na hora, em todas as telas, sem desenhar nada de novo. O app sempre
  * abre com os valores escondidos; depois de alguns minutos parado, eles se escondem de novo.
  */
@@ -356,6 +360,22 @@ function dinheiro(centavos, formatar = (v) => real.format(v)) {
   const oculto = Object.assign(document.createElement("span"), { className: "d-oculto", textContent: OCULTO });
   oculto.setAttribute("aria-label", "valor escondido");
   span.append(Object.assign(document.createElement("span"), { className: "d-real", textContent: formatar(centavos / 100) }), oculto);
+  return span;
+}
+
+/* Nas listas e nos totais o valor tem lugar para "R$ 99.999,99". Acima disso aparece curto
+ * ("R$ 123,5 mil") e inteiro no balão (data-balao, visual.js) e para o leitor de tela. */
+const realCurto = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 });
+
+function dinheiroCurto(centavos) {
+  if (Math.abs(centavos) < 1e7) return dinheiro(centavos);
+  const span = dinheiro(centavos, (v) => realCurto.format(v));
+  const inteiro = real.format(centavos / 100);
+  const curto = span.querySelector(".d-real");
+  curto.dataset.balao = inteiro;
+  curto.tabIndex = 0;
+  curto.setAttribute("role", "img");
+  curto.setAttribute("aria-label", inteiro);
   return span;
 }
 
@@ -429,7 +449,7 @@ function ligarTabelasLargas() {
     const tabela = caixa?.querySelector("table");
     if (tabela) caixa.classList.toggle("larga", tabela.offsetWidth > caixa.clientWidth + 1);
   };
-  const observador = new ResizeObserver((itens) => itens.forEach((i) => conferir(i.target.closest(".tabela-caixa"))));
+  const observador = new ResizeObserver((itens) => requestAnimationFrame(() => itens.forEach((i) => conferir(i.target.closest(".tabela-caixa")))));
   for (const caixa of $$(".tabela-caixa")) {
     observador.observe(caixa);
     const tabela = caixa.querySelector("table");
@@ -585,19 +605,26 @@ function mostrarToast(texto, { erro = false, acoes: botoes = [], fica = false } 
   for (const [rotulo, fn] of botoes) {
     const b = Object.assign(document.createElement("button"), { className: "btn btn-peq", textContent: rotulo });
     // Desfazer e Renomear valem uma vez só: o aviso sai junto. ("Abrir" e "Mostrar na pasta" ficam.)
-    b.addEventListener("click", ["Desfazer", "Renomear"].includes(rotulo) ? () => { t.remove(); fn(); } : fn);
+    b.addEventListener("click", ["Desfazer", "Renomear"].includes(rotulo) ? () => { tirarAviso(t); fn(); } : fn);
     caixa.append(b);
   }
   const fechar = Object.assign(document.createElement("button"), { className: "btn btn-peq btn-icone" });
   fechar.setAttribute("aria-label", "Fechar aviso");
   fechar.innerHTML = '<svg class="ic"><use href="#i-fechar"/></svg>';
-  fechar.addEventListener("click", () => t.remove());
+  fechar.addEventListener("click", () => tirarAviso(t));
   caixa.append(fechar);
   t.append(caixa);
 
   $("#toasts").append(t);
   // Erro fica até fechar; o resto some sozinho (com tempo de sobra para ler).
-  if (!erro && !fica) setTimeout(() => t.remove(), 12000);
+  if (!erro && !fica) setTimeout(() => tirarAviso(t), 12000);
+}
+
+/* Sai por onde entrou (para baixo). Sem animação, some direto. */
+function tirarAviso(t) {
+  if (semAnimacao() || !t.isConnected) return t.remove();
+  t.inert = true;
+  t.animate({ opacity: 0, transform: "translateY(.8rem) scale(.97)" }, { duration: 140, easing: "ease-in" }).finished.finally(() => t.remove());
 }
 
 /* Pergunta antes de fazer (marcar Pago, Agendado, Atendido...). Uma janela só para todos.

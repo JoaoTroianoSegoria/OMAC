@@ -4,7 +4,7 @@
  * Diferente dos outros campos das Configurações, estes só valem ao clicar em Salvar: o formato
  * muda a leitura de todas as notas, e uma mensagem pela metade não pode ir para o WhatsApp.
  *
- * Cada mensagem é um cartão. As que vão para o paciente ou para um responsável têm duas abas,
+ * As mensagens que vão para o paciente ou para um responsável têm duas abas,
  * cada uma com o seu texto; o que a pessoa escreveu e não salvou fica guardado ao trocar de aba.
  * A lista de mensagens vem do Python (whatsapp/catalogo.py): mensagem nova aparece sozinha.
  */
@@ -97,7 +97,9 @@ function preencherLeitura(cfg) {
 
 async function testarFormato() {
   const caixa = $("#cfg-formato-teste");
-  const r = await api().notas_testar_formato($("#cfg-formato").value);
+  const formato = $("#cfg-formato").value;
+  const r = await api().notas_testar_formato(formato);
+  if (formato !== $("#cfg-formato").value) return;
   caixa.className = "cfg-teste";
   if (r.erro) {
     caixa.classList.add("cfg-teste-erro");
@@ -171,23 +173,22 @@ function aplicarModelosDeMensagem(r) {
     }
   }
   if (JSON.stringify(tipos) !== JSON.stringify(feitos)) {
-    $("#cfg-msg-lista").replaceChildren(...r.grupos.flatMap((g) => [
-      texto("h2", g.nome, "cfg-msg-grupo"),
-      ...g.mensagens.map((m) => cartaoDaMensagem(m)),
-    ]));
+    $("#cfg-msg-lista").replaceChildren(...r.grupos.flatMap((g) =>
+      g.mensagens.map((m) => cartaoDaMensagem(m, g.nome))));
     desenharAtalhosDasMensagens(r.grupos); // cfg-menu.js
   }
   for (const tipo of tipos) mostrarVersao(tipo);
 }
 
-function cartaoDaMensagem(m) {
+function cartaoDaMensagem(m, grupo) {
   const id = `cfg-msg-${m.tipo}`;
-  const cartao = Object.assign(document.createElement("section"), { className: "grupo vidro cfg-msg", id });
+  const cartao = Object.assign(document.createElement("section"), { className: "grupo cfg-msg", hidden: true, id });
   cartao.dataset.tipo = m.tipo;
+  cartao.dataset.grupo = grupo;
   cartao.setAttribute("aria-labelledby", `${id}-titulo`);
   const titulo = texto("h3", m.titulo);
   titulo.id = `${id}-titulo`;
-  cartao.append(titulo, texto("p", m.dica, "dica"));
+  cartao.append(texto("span", grupo, "cfg-msg-grupo"), titulo, texto("p", m.dica, "dica"));
 
   if (m.versoes.length > 1) {
     const abas = Object.assign(document.createElement("div"), { className: "cfg-abas" });
@@ -212,18 +213,21 @@ function cartaoDaMensagem(m) {
   const variaveis = Object.assign(document.createElement("div"), { className: "cfg-variaveis" });
   variaveis.dataset.alvo = `${id}-texto`;
   variaveis.append(...m.variaveis.map((v) => {
-    const b = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-peq", textContent: `[${v.nome}]` });
+    const nome = v.nome === "assinatura" ? "Assinatura" : v.descricao.split(" (")[0];
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-peq", textContent: nome });
     b.dataset.acao = "cfg-variavel";
     b.dataset.variavel = v.nome;
-    b.title = v.descricao;
+    b.title = `[${v.nome}]`;
     return b;
   }));
   const area = Object.assign(document.createElement("textarea"), { id: `${id}-texto`, rows: 5, spellcheck: true });
   area.setAttribute("aria-label", `Texto da mensagem: ${m.titulo}`);
-  campo.append(variaveis, area);
+  const rotulo = texto("label", "Texto da mensagem", "rotulo-campo");
+  rotulo.htmlFor = area.id;
+  campo.append(rotulo, area);
 
   const previa = Object.assign(document.createElement("div"), { className: "cfg-previa" });
-  const previaTexto = texto("p", "", "cfg-previa-texto");
+  const previaTexto = texto("p", "", "cfg-previa-texto msg-balao");
   previaTexto.id = `${id}-previa`;
   previa.append(texto("span", "Como fica (com um exemplo inventado)", "cfg-previa-rotulo"), previaTexto);
 
@@ -239,7 +243,11 @@ function cartaoDaMensagem(m) {
   padrao.dataset.tipo = m.tipo;
   botoes.append(salvar, padrao);
 
-  form.append(campo, previa, erro, botoes);
+  const edicao = texto("div", campo, "cfg-edicao");
+  edicao.append(previa);
+  const inserir = texto("div", texto("span", "Inserir no texto", "rotulo-campo"), "cfg-inserir");
+  inserir.append(variaveis);
+  form.append(edicao, inserir, erro, botoes);
   cartao.append(form);
   return cartao;
 }
@@ -282,7 +290,10 @@ function trocarAba(tipo, versao) {
 
 async function mostrarPrevia(tipo) {
   const { versao } = ajustes.mensagens.get(tipo);
-  const r = await api().mensagens_previa(tipo, versao, $(`#cfg-msg-${tipo}-texto`).value);
+  const area = $(`#cfg-msg-${tipo}-texto`);
+  const valor = area.value;
+  const r = await api().mensagens_previa(tipo, versao, valor);
+  if (area.value !== valor) return;
   if (r.erro || ajustes.mensagens.get(tipo).versao !== versao) return; // trocou de aba no meio
   $(`#cfg-msg-${tipo}-previa`).textContent = r.texto;
   const erro = $(`#cfg-msg-${tipo}-erro`);
@@ -300,24 +311,30 @@ function nomeDaMensagem(tipo) {
 async function salvarMensagem(tipo) {
   const m = ajustes.mensagens.get(tipo);
   const versao = m.versao;
-  const r = await api().mensagens_salvar(tipo, versao, $(`#cfg-msg-${tipo}-texto`).value);
+  const nome = nomeDaMensagem(tipo);
+  const valor = $(`#cfg-msg-${tipo}-texto`).value;
+  const r = await api().mensagens_salvar(tipo, versao, valor);
   if (r.erro) {
+    if (versao !== m.versao || cfgMenu.mensagem !== `cfg-msg-${tipo}`) return mostrarToast(r.erro, { erro: true });
     $(`#cfg-msg-${tipo}-erro`).textContent = r.erro;
     $(`#cfg-msg-${tipo}-erro`).hidden = false;
     return;
   }
-  delete m.rascunhos[versao];
+  if (m.rascunhos[versao] === valor) delete m.rascunhos[versao];
   estado.cfg = r.config;
   aplicarModelosDeMensagem(r);
-  mostrarToast(`Mensagem ${nomeDaMensagem(tipo)} salva.`);
+  mostrarToast(`Mensagem ${nome} salva.`);
 }
 
 async function mensagemPadrao(tipo) {
   const m = ajustes.mensagens.get(tipo);
-  const r = await api().mensagens_padrao(tipo, m.versao);
+  const { versao } = m;
+  const nome = nomeDaMensagem(tipo);
+  const anterior = m.rascunhos[versao];
+  const r = await api().mensagens_padrao(tipo, versao);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
-  delete m.rascunhos[m.versao];
+  if (m.rascunhos[versao] === anterior) delete m.rascunhos[versao];
   estado.cfg = r.config;
   aplicarModelosDeMensagem(r);
-  mostrarToast(`A mensagem ${nomeDaMensagem(tipo)} voltou ao texto padrão.`);
+  mostrarToast(`A mensagem ${nome} voltou ao texto padrão.`);
 }
