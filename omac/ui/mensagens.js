@@ -11,6 +11,9 @@
 
 const mn = {
   carregado: false,
+  pedido: 0,
+  pedidoPrevia: 0,
+  pedidoHistorico: 0,
   topicos: [],
   contatos: [],
   tipo: "avaliacao",
@@ -44,6 +47,12 @@ Object.assign(acoes, {
 
 omacQuandoPronto(() => {
   $("#form-mn").addEventListener("submit", (e) => { e.preventDefault(); enviarMn(); });
+  $("#mn-versoes").addEventListener("keydown", (e) => {
+    if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    escolherVersaoMn(mn.versao === "paciente" ? "responsavel" : "paciente");
+    $(`#mn-aba-${mn.versao}`).focus();
+  });
   $("#mn-pessoa").addEventListener("change", adicionarPessoaMn);
   $("#mn-pessoa").addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); adicionarPessoaMn(); }
@@ -68,16 +77,13 @@ omacQuandoPronto(() => {
 
 /* Chamado ao abrir a aba. */
 async function carregarMensagens() {
-  if (!mn.carregado) {
-    const r = await api().mensagens_avulsas();
-    if (r.erro) return mostrarToast(r.erro, { erro: true });
-    mn.topicos = r.topicos;
-    mn.contatos = r.contatos;
-    mn.carregado = true;
+  const pedido = ++mn.pedido;
+  const r = await api().mensagens_avulsas();
+  if (pedido !== mn.pedido) return;
+  if (r.erro && !mn.carregado) return mostrarToast(r.erro, { erro: true });
+  if (!r.erro) {
+    Object.assign(mn, { topicos: r.topicos, contatos: r.contatos, carregado: true });
     desenharTopicosMn();
-  } else {
-    const r = await api().mensagens_avulsas(); // textos das Configurações e contatos novos
-    if (!r.erro) Object.assign(mn, { topicos: r.topicos, contatos: r.contatos });
   }
   $("#mn-contatos").replaceChildren(...mn.contatos.map((c) => new Option(c.nome)));
   escolherTopicoMn(mn.tipo);
@@ -94,9 +100,19 @@ function verHistoricoDe(contatoId) {
 
 const topicoMn = () => mn.topicos.find((t) => t.tipo === mn.tipo) || mn.topicos[0];
 
+const rotulosMn = {
+  "nome-do-paciente": "nome do paciente",
+  "primeiro-nome-do-paciente": "primeiro nome do paciente",
+  "nome-do-responsavel": "nome de quem recebe",
+  "primeiro-nome-do-responsavel": "primeiro nome de quem recebe",
+  "mes-atual": "mês atual",
+  "dia-da-consulta": "dia da consulta",
+  assinatura: "assinatura",
+};
+
 function desenharTopicosMn() {
   $("#mn-topicos").replaceChildren(...mn.topicos.map((t) => {
-    const b = Object.assign(document.createElement("button"), { type: "button", className: "escolha", textContent: t.titulo });
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "mn-topico", textContent: t.tipo === "livre" ? "Escrever uma mensagem livre" : t.titulo });
     b.dataset.acao = "mn-topico";
     b.dataset.tipo = t.tipo;
     return b;
@@ -108,12 +124,12 @@ function escolherTopicoMn(tipo) {
   const t = topicoMn();
   if (!t) return;
   mn.tipo = t.tipo;
-  $$("#mn-topicos .escolha").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tipo === mn.tipo)));
+  $$("#mn-topicos .mn-topico").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tipo === mn.tipo)));
   $("#mn-variaveis").replaceChildren(...t.variaveis.map((v) => {
-    const b = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-peq", textContent: `[${v.nome}]` });
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-peq", textContent: rotulosMn[v.nome] || v.descricao });
     b.dataset.acao = "cfg-variavel"; // a mesma de Configurações → Mensagens (põe onde está o cursor)
     b.dataset.variavel = v.nome;
-    b.title = v.descricao;
+    b.title = `[${v.nome}]`;
     return b;
   }));
   mostrarTextoMn();
@@ -140,6 +156,7 @@ function mostrarTextoMn() {
 }
 
 function marcarVersoesMn() {
+  $("#mn-editor").setAttribute("aria-labelledby", `mn-aba-${mn.versao}`);
   for (const v of ["paciente", "responsavel"]) {
     const aba = $(`#mn-aba-${v}`);
     aba.setAttribute("aria-selected", String(v === mn.versao));
@@ -181,11 +198,8 @@ function tirarPessoaMn(id) {
 function desenharPessoasMn() {
   $("#mn-pessoas").replaceChildren(...mn.pessoas.map((p) => {
     const li = Object.assign(document.createElement("li"), { className: "rel-chip" });
-    const x = Object.assign(document.createElement("button"), { type: "button", className: "rel-chip-tirar" });
-    x.dataset.acao = "mn-tirar";
-    x.dataset.id = p.id;
-    x.setAttribute("aria-label", `Tirar ${p.nome}`);
-    x.innerHTML = '<svg class="ic"><use href="#i-fechar"/></svg>';
+    const x = botaoIcone("mn-tirar", "i-fechar", `Tirar ${p.nome}`, { id: p.id });
+    x.className = "rel-chip-tirar";
     li.append(texto("span", p.nome), x);
     return li;
   }));
@@ -198,13 +212,35 @@ function desenharPessoasMn() {
 
 let mnPreviaTimer = 0;
 function agendarPreviaMn() {
+  mn.pedidoPrevia++;
   clearTimeout(mnPreviaTimer);
   mnPreviaTimer = setTimeout(() => mostrarPreviaMn(), 250);
+}
+
+// Mantém a grafia da mensagem original, inclusive no histórico, respeitando o olho.
+function trechoMn(conteudo) {
+  const trecho = document.createDocumentFragment();
+  const partes = conteudo.split(/(R\$[ \u00a0]*\d+(?:\.\d{3})*(?:,\d{1,2})?)/g);
+  partes.forEach((parte, i) => {
+    if (i % 2 === 0) trecho.append(parte);
+    else {
+      const valor = Number(parte.slice(2).replaceAll(".", "").replace(",", "."));
+      trecho.append(dinheiro(Math.round(valor * 100), () => parte));
+    }
+  });
+  return trecho;
+}
+
+function balaoMn(conteudo) {
+  return conteudo.split(/\*([^*\n]+)\*/g).map((parte, i) =>
+    i % 2 ? texto("strong", trechoMn(parte)) : trechoMn(parte));
 }
 
 /* A prévia é da pessoa escolhida, para quem ela costuma receber (paciente ou responsável).
  * `seguirPessoa`: muda a aba do texto para a versão que essa pessoa recebe. */
 async function mostrarPreviaMn(seguirPessoa = false) {
+  clearTimeout(mnPreviaTimer);
+  const pedido = ++mn.pedidoPrevia;
   const tipo = mn.tipo;
   const rotulo = $("#mn-previa-rotulo");
   if (!mn.previaDe) {
@@ -215,7 +251,14 @@ async function mostrarPreviaMn(seguirPessoa = false) {
     return;
   }
   const r = await api().mensagens_previa_avulsa(tipo, modelosMn(), mn.previaDe, "");
-  if (r.erro || tipo !== mn.tipo) return;
+  if (pedido !== mn.pedidoPrevia || tipo !== mn.tipo) return;
+  if (r.erro) {
+    rotulo.textContent = "Prévia indisponível";
+    $("#mn-previa").textContent = r.erro;
+    $("#mn-previa").classList.add("dica");
+    mostrarAvisoMn("");
+    return;
+  }
   const d = r.destino;
   const versao = d.papel ? "responsavel" : "paciente";
   if (seguirPessoa && versao !== mn.versao) {
@@ -224,9 +267,9 @@ async function mostrarPreviaMn(seguirPessoa = false) {
     return;
   }
   const pessoa = mn.pessoas.find((p) => p.id === mn.previaDe);
-  rotulo.textContent = d.papel ? `Como fica para ${d.nome} (${d.papel} de ${pessoa?.nome || ""})` : `Como fica para ${d.nome}`;
+  rotulo.textContent = d.papel ? `${d.nome} (${d.papel} de ${pessoa?.nome || ""})` : d.nome;
   $("#mn-previa").classList.remove("dica");
-  $("#mn-previa").textContent = r.texto;
+  $("#mn-previa").replaceChildren(...balaoMn(r.texto));
   const avisos = [];
   if (r.desconhecidas.length) avisos.push(`Não conheço ${r.desconhecidas.map((v) => `[${v}]`).join(", ")}: vai sair do jeito que está escrito. Use os botões para pôr as variáveis certas.`);
   if (r.sem_consulta) avisos.push(`${pessoa?.nome || "Esta pessoa"} não tem o dia da consulta marcado em Tratamentos: a mensagem vai sem o dia.`);
@@ -321,7 +364,9 @@ function terminarFilaMn() {
 /* ---------- Histórico ---------- */
 
 async function carregarHistoricoMn() {
+  const pedido = ++mn.pedidoHistorico;
   const r = await api().mensagens_historico(mn.filtros);
+  if (pedido !== mn.pedidoHistorico) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   preencherFiltroMn("#mn-f-pessoa", r.pessoas.map((p) => [p.id, p.nome]), mn.filtros.pessoa);
   preencherFiltroMn("#mn-f-tipo", r.tipos.map((t) => [t.tipo, t.titulo]), mn.filtros.tipo);
@@ -343,15 +388,23 @@ function preencherFiltroMn(sel, opcoes, valor) {
   select.value = valor;
 }
 
+function diaDoHistorico(data, hoje) {
+  if (data === hoje) return "Hoje";
+  if (Date.parse(hoje) - Date.parse(data) === 86400000) return "Ontem";
+  const [ano, mes, dia] = data.split("-");
+  return `${Number(dia)} de ${MESES[mes - 1].toLowerCase()}${ano === hoje.slice(0, 4) ? "" : " de " + ano}`;
+}
+
 /* Um dia por grupo; cada mensagem abre e mostra o texto que foi. Usado também na ficha. */
 /* `daFicha`: o id da pessoa da ficha (não repete "de Fulano" na ficha do próprio Fulano). */
 function linhasDoHistorico(itens, { comData = true, daFicha = "" } = {}) {
+  const hoje = hojeISO();
   let dia = "";
   const linhas = [];
   for (const x of itens) {
     if (comData && x.data !== dia) {
       dia = x.data;
-      linhas.push(texto("li", dataBR(x.data), "mn-dia"));
+      linhas.push(texto("li", diaDoHistorico(x.data, hoje), "mn-dia"));
     }
     const li = texto("li", "", "mn-item");
     const det = document.createElement("details");
@@ -360,10 +413,12 @@ function linhasDoHistorico(itens, { comData = true, daFicha = "" } = {}) {
     const para = x.papel ? `${x.para} (${x.papel}${de})` : x.para;
     resumo.append(
       texto("span", comData ? x.hora : dataBR(x.data), "mn-hora"),
-      texto("strong", x.titulo, "mn-titulo"),
-      texto("span", para, "mn-para"),
+      texto("strong", para, "mn-para"),
+      texto("span", x.titulo, "mn-titulo"),
     );
-    det.append(resumo, texto("p", x.texto || "(sem texto)", "mn-texto"));
+    const mensagem = x.texto || "(sem texto)";
+    if (comData) resumo.append(texto("span", trechoMn(mensagem), "mn-inicio"));
+    det.append(resumo, texto("p", trechoMn(mensagem), "mn-texto"));
     li.append(det);
     linhas.push(li);
   }

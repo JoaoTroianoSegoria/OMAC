@@ -1,85 +1,107 @@
-/* OMAC — Lembretes (notas a enviar, contas, lembretes livres, comandos) e as janelas.
- * Tokens e componentes vêm de estilo.css. */
-
+/* OMAC — Lembretes: notas a enviar, contas e lembretes. Tokens e componentes vêm de estilo.css. */
 .c-acao-nota { width: 8.75rem; white-space: nowrap; }
 .btn-enviada { color: var(--acento); }
-.c-acoes-envio { width: 11rem; text-align: right !important; white-space: nowrap; padding-left: 0 !important; padding-right: .75rem !important; }
 .c-telefone { width: 13rem; white-space: nowrap; }
-.envio-acoes { display: inline-flex; align-items: center; justify-content: flex-end; gap: .35rem; }
-#whats-qtd:empty { display: none; }
-#whats-qtd { color: var(--acento); font-variant-numeric: tabular-nums; }
-
 .grupo > .campo-texto { flex: none; }
-.form-conta { gap: .85rem; }
 .form-conta-campos { display: flex; flex-wrap: wrap; gap: 1rem; }
-.lb-repetir .escolha { flex: 1 1 auto; }
-.lb-livre-para { flex: 1 1 14rem; }
-.lb-livre-quando { display: inline-flex; align-items: center; gap: .3rem; margin-top: .15rem; }
-.lb-programados { display: flex; flex-direction: column; gap: .6rem; }
-.lb-programados-titulo { font-size: 1rem; margin: .25rem 0 0; color: var(--texto-2); }
-.lembretes-livres { margin: 0; }
 .form-conta-campos .campo { min-width: 8.5rem; }
 
+#whats-inicio:empty, #whats-contato-dica:empty { display: none; }
+#whats-corpo ul, #contas-corpo, .lb-livres { list-style: none; margin: 0; padding: 0; }
+.lb-nota, .lb-conta, .lb-livre {
+  display: flex; align-items: center; gap: .8rem; padding: .85rem .3rem; border-bottom: 1px solid var(--linha);
+}
+.lb-dados, .lb-livre-corpo {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; flex: 1; min-width: 0; overflow-wrap: anywhere;
+}
+.lb-livre-botoes { display: flex; align-items: center; gap: .25rem; }
+#whats-corpo { display: grid; gap: 1.4rem; overflow: clip; overflow-clip-margin: .35rem; }
+#whats-corpo h2, #lb-mes h2, #form-conta-titulo, .lb-programados-titulo { font-size: 1.08rem; letter-spacing: -.015em; }
+#whats-corpo h2 { display: flex; align-items: baseline; gap: .65rem; padding: .35rem .3rem; }
+#whats-corpo h2 .dica { font-weight: 500; }
+.lb-nota .dinheiro { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; margin-right: .5rem; }
+.lb-nota .btn-linha { color: var(--ok); }
+.lb-nota .btn-linha .ic { width: 1.4rem; height: 1.4rem; }
+
+/* Contas. A base da régua e a marca de hoje vêm do Início. */
+#lb-mes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+#lb-regua { width: 100%; position: relative; }
+#lb-regua .rg-dia { position: static; display: flex; flex-direction: column; }
+#lb-regua .rg-coluna { flex: 1; height: auto; min-height: 2.6rem; gap: .2rem; align-items: center; }
+#lb-regua .rg-dia small { margin-top: .3rem; }
+.lb-ponto {
+  display: grid; place-items: center; width: min(100%, 1.2rem); aspect-ratio: 1; border-radius: 50%;
+  background: var(--cor); color: var(--folha); font-weight: 800; font-size: .8rem; line-height: 1; cursor: help;
+}
+.lb-ponto:is(:hover, :focus)::after {
+  content: attr(aria-label); position: absolute; bottom: calc(100% - .25rem); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: 95%; z-index: 1; pointer-events: none; padding: .5rem .8rem; overflow-wrap: anywhere;
+  border-radius: var(--raio-p); background: var(--acento); color: var(--acento-texto); font-size: .9rem; font-weight: 600; line-height: 1.35;
+}
+.lb-barra-contas { align-items: center; }
+.lb-barra-texto { flex: 1 1 16rem; font-weight: 600; overflow-wrap: anywhere; }
+.lb-conta .lb-livre-botoes { min-width: 6.8rem; justify-content: flex-end; }
+.lb-passado {
+  background: none; border: 0; padding: 0; color: var(--erro); font-weight: 600; font-size: .85rem;
+  text-decoration: underline; text-underline-offset: .18em; text-decoration-color: var(--nao-pago);
+}
+#form-conta { padding-block: .5rem 1rem; border-bottom: 1px solid var(--linha); }
+
+/* Lembretes livres */
+.lb-adicionar { display: flex; align-items: center; gap: .6rem; }
+#lb-detalhes { padding: 1rem .2rem; border-bottom: 1px solid var(--linha); }
+#lb-detalhes > .campo { flex: none; }
+#form-livre textarea { min-height: 4.5rem; }
+.lb-repetir .escolha { flex: 1 1 auto; }
+.lb-livre-para { flex: 1 1 14rem; }
+.lb-programados-titulo, .lb-feitos summary { color: var(--texto-2); }
+.lb-feitos summary { cursor: pointer; font-weight: 600; }
+.lb-livre-obs { color: var(--texto-2); white-space: pre-wrap; }
+.lb-circulo { display: grid; place-items: center; width: 2rem; height: 2rem; cursor: pointer; }
+.lb-circulo input, .lb-visto { grid-area: 1 / 1; }
+#lembretes .lb-circulo input, .lb-circulo input {
+  appearance: none; box-shadow: none; background: none; transition: none; margin: 0; width: 1.45rem; height: 1.45rem; border: .13rem solid var(--texto-3);
+  border-radius: 50%; cursor: pointer;
+}
+.lb-visto { pointer-events: none; display: grid; place-items: center; }
+.lb-visto::before, .lb-visto::after { content: ""; grid-area: 1 / 1; }
+.lb-visto::before { width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--ok); transform: scale(0); transition: transform .2s var(--mola); }
+.lb-visto::after {
+  width: .7rem; height: .4rem; transform: translateY(-.08rem) rotate(-45deg);
+  border-left: .14rem solid var(--ok-texto); border-bottom: .14rem solid var(--ok-texto);
+  clip-path: inset(0 100% 0 0); transition: clip-path .2s ease-in;
+}
+.lb-circulo input:checked + .lb-visto::before { transform: scale(1); }
+.lb-circulo input:checked + .lb-visto::after { clip-path: inset(0); }
+.lb-feito .lb-livre-corpo > :is(strong, p) { text-decoration: line-through; color: var(--texto-2); }
+.btn-feito[aria-pressed="true"] { background: var(--ok); color: var(--ok-texto); }
+
+@container folha (max-width: 42rem) {
+  #whats-abas .escolha { padding-inline: .55rem; }
+  #lb-regua { padding-inline: .2rem; gap: .06rem; }
+  #lb-regua small { font-size: min(.74rem, 2.25cqi); }
+  .lb-ponto { font-size: min(.8rem, 2.55cqi); }
+  .lb-conta, .lb-nota, .lb-livre { gap: .45rem; }
+  .lb-adicionar .btn { padding-inline: .65rem; }
+  .lb-adicionar .btn .ic { display: none; }
+}
+@container folha (max-width: 32rem) {
+  .lb-nota { display: grid; grid-template-columns: 1fr auto auto; }
+  .lb-nota .lb-dados { grid-column: 1 / -1; }
+  .lb-adicionar .campo { flex-basis: 8rem; }
+  .lb-adicionar .btn, .lb-barra-contas .btn { white-space: normal; }
+  .lb-conta, .lb-livre { flex-wrap: wrap; }
+  .lb-conta .lb-dados, .lb-livre-corpo { flex-basis: 11rem; }
+  .lb-livre-botoes { margin-left: auto; }
+}
+
+#lembretes .lb-livre { padding-inline: 0; }
+#lembretes-enviar { white-space: normal; overflow-wrap: anywhere; }
 .lembretes-lista { margin: 0; gap: .45rem; font-size: 1.05rem; }
 .lembretes-lista:empty { display: none; }
 .lembrete-conta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
 .lembrete-conta .btn[aria-pressed="true"] { color: var(--acento); border-color: var(--acento); }
 .lembrete-conta.paga > span { text-decoration: line-through; color: var(--texto-3); }
 
-.c-paga { width: 9.5rem; white-space: nowrap; }
-.paga-caixa { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; margin-right: .5rem; }
-
 [data-contraste="alto"] .modal-erro,
 [data-contraste="alto"] .lembrete-conta .btn[aria-pressed="true"] { color: var(--texto); }
-[data-contraste="alto"] #whats-qtd { color: inherit; }
-
-/* ---------- Contas: enviar lembrete ---------- */
-.lb-barra-contas { align-items: center; flex-wrap: wrap; }
-.lb-barra-texto { flex: 1 1 16rem; margin: 0; font-weight: 600; }
-#contas-tabela .c-acoes-alta { width: 8rem; }
-
-/* ---------- Lembretes livres ---------- */
-.lb-livres { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
-.lb-livre { display: flex; align-items: flex-start; gap: .75rem; padding: .85rem 1rem; }
-.lb-livre-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .25rem; }
-.lb-livre-obs { margin: 0; color: var(--texto-2); white-space: pre-wrap; overflow-wrap: anywhere; }
-.lb-livre-botoes { display: flex; align-items: center; gap: .25rem; flex-shrink: 0; }
-/* Feito (1.18.0): em vez do risco, que quase não se via, o bloco fica verde e o botão, cheio. */
-.lb-livre { transition: background-color .25s ease, border-color .25s ease, box-shadow .25s ease; }
-/* Base sólida por baixo do verde: no vidro, a cor do fundo da tela apagava o verde. */
-.lb-feito.lb-livre { background: linear-gradient(var(--ok-fundo), var(--ok-fundo)), var(--cel); box-shadow: inset 0 0 0 2px var(--ok-borda); }
-.lb-feito strong { color: var(--texto-2); }
-.btn-feito[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--ok-texto); animation: lb-feito-pulso .35s ease; }
-.btn-feito[aria-pressed="true"] .ic { color: var(--ok-texto); }
-@keyframes lb-feito-pulso { 50% { transform: scale(1.08); } }
-[data-visual="otimizado"] .lb-livre, [data-movimento="reduzido"] .lb-livre { transition: none; }
-[data-visual="otimizado"] .btn-feito[aria-pressed="true"],
-[data-movimento="reduzido"] .btn-feito[aria-pressed="true"] { animation: none; }
-@media (prefers-reduced-motion: reduce) { .lb-livre { transition: none; } .btn-feito[aria-pressed="true"] { animation: none; } }
-[data-contraste="alto"] .lb-feito.lb-livre { box-shadow: inset 0 0 0 3px var(--ok); }
-.lb-feitos { gap: .75rem; }
-.lb-feitos summary { cursor: pointer; font-weight: 600; }
-.lb-feitos .lb-livre { background: none; box-shadow: none; border: 1px solid var(--solido-borda); }
-#form-livre textarea { min-height: 4.5rem; }
-
-/* ---------- Comandos ---------- */
-.lb-categorias-barra { align-items: center; flex-wrap: wrap; }
-.lb-categorias { flex: 1 1 20rem; flex-wrap: wrap; }
-.lb-categorias .escolha { flex: 0 1 auto; }
-.lb-categoria-cab { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
-.lb-categoria-cab h2 { font-size: 1.15rem; }
-.lb-categoria-ferramentas { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
-#lb-categoria-botoes { display: inline-flex; gap: .15rem; }
-.lb-seta-esq { transform: rotate(-90deg); }
-.lb-seta-dir { transform: rotate(90deg); }
-.lb-comandos { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
-.lb-comando { display: flex; flex-direction: column; gap: .5rem; padding: .85rem 1rem; min-width: 0; }
-.lb-comando-cab { display: flex; align-items: center; gap: .5rem; }
-.lb-comando-rodape { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: auto; padding-top: .25rem; }
-.lb-comando-texto {
-  margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--texto-2);
-  max-height: 9.5rem; overflow: auto; font-size: .92rem; line-height: 1.45;
-}
-.lb-comando-variaveis summary { cursor: pointer; font-weight: 600; font-size: .88rem; }
-.lb-comando-variaveis[open] { display: flex; flex-direction: column; gap: .5rem; }

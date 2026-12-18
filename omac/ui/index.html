@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="extrato.css">
   <link rel="stylesheet" href="relatorio.css">
   <link rel="stylesheet" href="lembretes.css">
+  <link rel="stylesheet" href="textos.css">
   <link rel="stylesheet" href="modelos.css">
   <link rel="stylesheet" href="tratamentos.css">
   <link rel="stylesheet" href="atendimentos.css">
@@ -551,7 +552,7 @@
         <header class="topo">
           <div>
             <h1 id="t-whats">Lembretes</h1>
-            <p class="sub">Notas a enviar, contas e lembretes. No WhatsApp, quem aperta enviar é <strong>você</strong></p>
+            <p class="sub">No WhatsApp, quem aperta enviar é <strong>você</strong></p>
           </div>
           <div class="topo-acoes">
             <button class="btn olho" type="button" data-acao="olho" aria-pressed="false" aria-label="Mostrar os valores" title="Mostrar os valores"><svg class="ic"><use href="#i-olho-fechado"/></svg><span>Valores</span></button>
@@ -567,20 +568,8 @@
 
         <!-- Notas a enviar -->
         <div class="painel-coluna" id="whats-enviar">
-          <div class="tabela-caixa vidro" id="whats-tabela">
-            <table class="tabela">
-              <caption class="so-leitor">Notas que ainda não foram enviadas</caption>
-              <thead>
-                <tr>
-                  <th scope="col" class="c-num">Nº</th>
-                  <th scope="col">Enviar para</th>
-                  <th scope="col" class="c-valor">Valor</th>
-                  <th scope="col" class="c-data">Atendimento</th>
-                  <th scope="col" class="c-acoes-envio"><span class="so-leitor">Ações</span></th>
-                </tr>
-              </thead>
-              <tbody id="whats-corpo"></tbody>
-            </table>
+          <div id="whats-tabela" aria-label="Notas que ainda não foram enviadas" role="region">
+            <div id="whats-corpo"></div>
           </div>
           <div class="vazio vidro" id="whats-vazio" hidden>
             <span class="vazio-icone"><svg class="ic"><use href="#i-ok"/></svg></span>
@@ -593,7 +582,24 @@
 
         <!-- Contas -->
         <div class="painel-coluna" id="whats-contas" hidden>
-          <form class="grupo vidro form-conta" id="form-conta">
+          <div id="lb-mes" hidden>
+            <h2 id="contas-th-mes" title="Marque a conta quando pagar. Sem marcar, ela aparece no mês seguinte.">Este mês</h2>
+            <div class="rg-legenda">
+              <p class="cor-pago"><i class="marca-cor"></i>Paga</p>
+              <p class="cor-nao"><i class="marca-cor"></i>Vencida</p>
+              <p class="cor-receber"><i class="marca-cor"></i>A vencer</p>
+            </div>
+            <div class="rg" id="lb-regua" role="list" aria-labelledby="contas-th-mes"></div>
+          </div>
+          <div class="barra lb-barra-contas" id="lb-barra-contas" hidden>
+            <p class="lb-barra-texto" id="lb-barra-texto"></p>
+            <button class="btn btn-primario" type="button" data-acao="lb-lembrar-todas"><svg class="ic"><use href="#i-whats"/></svg><span>Enviar lembrete das contas em aberto</span></button>
+          </div>
+          <div class="form-acoes">
+            <button class="btn btn-peq" type="button" id="lb-nova-conta" data-acao="lb-nova-conta" aria-controls="form-conta" aria-expanded="false"><svg class="ic"><use href="#i-mais"/></svg>Nova conta</button>
+            <button class="btn btn-peq" type="button" data-acao="whats-ver-lembretes">Ver os lembretes de hoje</button>
+          </div>
+          <form class="painel-coluna" id="form-conta" aria-labelledby="form-conta-titulo" hidden>
             <h2 id="form-conta-titulo">Nova conta</h2>
             <p class="dica">O lembrete aparece quando o app abre pela primeira vez no dia, um dia antes do vencimento e no próprio dia. Conta marcada como paga para de avisar no mês.</p>
             <div class="form-conta-campos">
@@ -607,29 +613,13 @@
               </div>
             </div>
             <div class="form-acoes">
-              <button class="btn btn-primario" type="submit"><svg class="ic"><use href="#i-mais"/></svg><span id="form-conta-salvar">Adicionar conta</span></button>
+              <button class="btn" type="submit"><svg class="ic"><use href="#i-mais"/></svg><span id="form-conta-salvar">Adicionar conta</span></button>
               <button class="btn" type="button" id="form-conta-cancelar" data-acao="whats-conta-cancelar" hidden>Cancelar</button>
-              <button class="btn" type="button" data-acao="whats-ver-lembretes">Ver os lembretes de hoje</button>
             </div>
           </form>
-          <div class="barra vidro lb-barra-contas" id="lb-barra-contas" hidden>
-            <p class="lb-barra-texto" id="lb-barra-texto"></p>
-            <button class="btn btn-primario" type="button" data-acao="lb-lembrar-todas"><svg class="ic"><use href="#i-whats"/></svg><span>Enviar lembrete das contas em aberto</span></button>
-          </div>
-          <div class="tabela-caixa vidro" id="contas-tabela">
-            <table class="tabela">
-              <caption class="so-leitor">Contas com lembrete</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Conta</th>
-                  <th scope="col" class="c-data">Vence todo dia</th>
-                  <th scope="col" class="c-paga" id="contas-th-mes" title="Marque quando a conta deste mês for paga. Sem marcar, ela aparece como não paga no mês seguinte.">Este mês</th>
-                  <th scope="col" class="c-paga" id="contas-th-passado">Mês passado</th>
-                  <th scope="col" class="c-acoes-alta"><span class="so-leitor">Ações</span></th>
-                </tr>
-              </thead>
-              <tbody id="contas-corpo"></tbody>
-            </table>
+          <div id="contas-tabela" hidden>
+            <span class="so-leitor" id="contas-th-passado"></span>
+            <ul id="contas-corpo" aria-label="Contas com lembrete"></ul>
           </div>
           <p class="dica" id="whats-contato-dica"></p>
         </div>
@@ -637,60 +627,62 @@
 
         <!-- Lembretes livres -->
         <div class="painel-coluna" id="whats-livres" hidden>
-          <form class="grupo vidro form-conta" id="form-livre">
-            <h2 id="form-livre-titulo">Novo lembrete</h2>
-            <div class="campo campo-texto">
-              <label class="rotulo-campo" for="livre-titulo">O que lembrar</label>
-              <input id="livre-titulo" type="text" autocomplete="off" placeholder="Ex.: Ligar para o laboratório" required>
-            </div>
-            <div class="campo campo-texto">
-              <label class="rotulo-campo" for="livre-obs">Observação (opcional)</label>
-              <textarea id="livre-obs" rows="2" placeholder="Detalhes, telefone, o que for preciso"></textarea>
-            </div>
-            <fieldset class="opcao">
-              <legend>Repetir</legend>
-              <div class="escolhas lb-repetir" id="lb-repetir">
-                <button class="escolha" type="button" data-acao="lb-repetir" data-repetir="nao" aria-pressed="true">Não repete</button>
-                <button class="escolha" type="button" data-acao="lb-repetir" data-repetir="dia" aria-pressed="false">Todo dia</button>
-                <button class="escolha" type="button" data-acao="lb-repetir" data-repetir="semana" aria-pressed="false">Toda semana</button>
-                <button class="escolha" type="button" data-acao="lb-repetir" data-repetir="mes" aria-pressed="false">Todo mês</button>
-                <button class="escolha" type="button" data-acao="lb-repetir" data-repetir="data" aria-pressed="false">Num dia</button>
-              </div>
-            </fieldset>
-            <fieldset class="opcao" id="livre-termina-campo" hidden>
-              <legend>Ao marcar Feito</legend>
-              <div class="escolhas lb-repetir" id="lb-termina">
-                <button class="escolha" type="button" data-acao="lb-termina" data-termina="nao" aria-pressed="true">Volta na próxima vez</button>
-                <button class="escolha" type="button" data-acao="lb-termina" data-termina="sim" aria-pressed="false">Termina</button>
-              </div>
-            </fieldset>
-            <div class="form-conta-campos">
-              <div class="campo" id="livre-dia-semana-campo" hidden>
-                <label class="rotulo-campo" for="livre-dia-semana">Dia da semana</label>
-                <span class="select"><select id="livre-dia-semana">
-                  <option value="0">Segunda</option><option value="1">Terça</option><option value="2">Quarta</option>
-                  <option value="3">Quinta</option><option value="4">Sexta</option><option value="5">Sábado</option>
-                  <option value="6">Domingo</option>
-                </select></span>
-              </div>
-              <div class="campo" id="livre-dia-mes-campo" hidden>
-                <label class="rotulo-campo" for="livre-dia-mes">Dia do mês</label>
-                <span class="select"><select id="livre-dia-mes"></select></span>
-              </div>
-              <div class="campo campo-texto" id="livre-data-campo" hidden>
-                <label class="rotulo-campo" for="livre-data">Data</label>
-                <input id="livre-data" type="date">
-              </div>
-              <div class="campo campo-texto lb-livre-para" id="livre-para-campo">
-                <label class="rotulo-campo" for="livre-para">Enviar pelo WhatsApp para</label>
-                <input id="livre-para" type="text" autocomplete="off" list="livre-para-nomes">
-                <datalist id="livre-para-nomes"></datalist>
-              </div>
-            </div>
-            <p class="dica" id="livre-repetir-dica" hidden></p>
-            <div class="form-acoes">
+          <form id="form-livre" aria-labelledby="form-livre-titulo">
+            <h2 class="so-leitor" id="form-livre-titulo">Novo lembrete</h2>
+            <div class="lb-adicionar">
+              <label class="campo campo-texto">
+                <span class="so-leitor">O que lembrar?</span>
+                <input id="livre-titulo" type="text" autocomplete="off" placeholder="O que lembrar?" aria-controls="lb-detalhes" required>
+              </label>
               <button class="btn btn-primario" type="submit"><svg class="ic"><use href="#i-mais"/></svg><span id="form-livre-salvar">Adicionar lembrete</span></button>
               <button class="btn" type="button" id="form-livre-cancelar" data-acao="lb-livre-cancelar" hidden>Cancelar</button>
+            </div>
+            <div class="painel-coluna" id="lb-detalhes" hidden>
+              <div class="campo campo-texto">
+                <label class="rotulo-campo" for="livre-obs">Observação (opcional)</label>
+                <textarea id="livre-obs" rows="2" placeholder="Detalhes, telefone, o que for preciso"></textarea>
+              </div>
+              <fieldset class="opcao">
+                <legend>Repetir</legend>
+                <div class="escolhas lb-repetir" id="lb-repetir">
+                  <button class="escolha" type="button" data-acao="lb-repetir" data-repetir="nao" aria-pressed="true">Não repete</button>
+                  <button class="escolha" type="button" data-acao="lb-repetir" data-repetir="dia" aria-pressed="false">Todo dia</button>
+                  <button class="escolha" type="button" data-acao="lb-repetir" data-repetir="semana" aria-pressed="false">Toda semana</button>
+                  <button class="escolha" type="button" data-acao="lb-repetir" data-repetir="mes" aria-pressed="false">Todo mês</button>
+                  <button class="escolha" type="button" data-acao="lb-repetir" data-repetir="data" aria-pressed="false">Num dia</button>
+                </div>
+              </fieldset>
+              <fieldset class="opcao" id="livre-termina-campo" hidden>
+                <legend>Ao marcar Feito</legend>
+                <div class="escolhas lb-repetir" id="lb-termina">
+                  <button class="escolha" type="button" data-acao="lb-termina" data-termina="nao" aria-pressed="true">Volta na próxima vez</button>
+                  <button class="escolha" type="button" data-acao="lb-termina" data-termina="sim" aria-pressed="false">Termina</button>
+                </div>
+              </fieldset>
+              <div class="form-conta-campos">
+                <div class="campo" id="livre-dia-semana-campo" hidden>
+                  <label class="rotulo-campo" for="livre-dia-semana">Dia da semana</label>
+                  <span class="select"><select id="livre-dia-semana">
+                    <option value="0">Segunda</option><option value="1">Terça</option><option value="2">Quarta</option>
+                    <option value="3">Quinta</option><option value="4">Sexta</option><option value="5">Sábado</option>
+                    <option value="6">Domingo</option>
+                  </select></span>
+                </div>
+                <div class="campo" id="livre-dia-mes-campo" hidden>
+                  <label class="rotulo-campo" for="livre-dia-mes">Dia do mês</label>
+                  <span class="select"><select id="livre-dia-mes"></select></span>
+                </div>
+                <div class="campo campo-texto" id="livre-data-campo" hidden>
+                  <label class="rotulo-campo" for="livre-data">Data</label>
+                  <input id="livre-data" type="date">
+                </div>
+                <div class="campo campo-texto lb-livre-para" id="livre-para-campo">
+                  <label class="rotulo-campo" for="livre-para">Enviar pelo WhatsApp para</label>
+                  <input id="livre-para" type="text" autocomplete="off" list="livre-para-nomes">
+                  <datalist id="livre-para-nomes"></datalist>
+                </div>
+              </div>
+              <p class="dica" id="livre-repetir-dica" hidden></p>
             </div>
           </form>
           <ul class="lb-livres" id="lb-livres" aria-label="Lembretes em aberto"></ul>
@@ -703,7 +695,7 @@
             <h2 class="lb-programados-titulo" id="lb-programados-titulo">Próximos</h2>
             <ul class="lb-livres" id="lb-programados-lista"></ul>
           </section>
-          <details class="grupo vidro lb-feitos" id="lb-feitos" hidden>
+          <details class="lb-feitos" id="lb-feitos" hidden>
             <summary><span id="lb-feitos-titulo">Feitos</span></summary>
             <ul class="lb-livres lb-livres-feitos" id="lb-feitos-lista" aria-label="Lembretes feitos"></ul>
           </details>
@@ -711,45 +703,47 @@
 
         <!-- Mensagens (1.18.0): mandar uma mensagem para uma ou várias pessoas e o histórico -->
         <div class="painel-coluna" id="whats-mensagens" hidden>
-          <form class="grupo vidro mn-nova" id="form-mn" aria-labelledby="mn-titulo">
-            <h2 id="mn-titulo">Nova mensagem</h2>
-            <fieldset class="opcao">
-              <legend>Mensagem</legend>
-              <div class="escolhas" id="mn-topicos" role="group" aria-label="Qual mensagem"></div>
-            </fieldset>
-            <div class="campo campo-texto">
-              <label class="rotulo-campo" for="mn-pessoa">Para quem</label>
-              <span class="ct-busca-caixa"><svg class="ic"><use href="#i-busca"/></svg><input id="mn-pessoa" type="search" autocomplete="off" list="mn-contatos" placeholder="Digite o nome do contato e escolha"></span>
-              <datalist id="mn-contatos"></datalist>
-              <ul class="mn-pessoas" id="mn-pessoas" aria-label="Quem vai receber"></ul>
-              <p class="dica" id="mn-pessoas-dica">Pode escolher várias pessoas. Para cada uma, o OMAC abre uma conversa por vez, e lá você escolhe se vai para o paciente ou para o responsável.</p>
-            </div>
-            <div class="cfg-abas" id="mn-versoes" role="tablist" aria-label="Para quem vai o texto">
-              <button class="cfg-aba" type="button" role="tab" data-acao="mn-versao" data-versao="paciente" id="mn-aba-paciente"><span>Para o paciente</span><small class="cfg-aba-marca"></small></button>
-              <button class="cfg-aba" type="button" role="tab" data-acao="mn-versao" data-versao="responsavel" id="mn-aba-responsavel"><span>Para o responsável</span><small class="cfg-aba-marca"></small></button>
-            </div>
-            <div class="campo campo-texto">
-              <div class="cfg-variaveis" id="mn-variaveis" data-alvo="mn-texto"></div>
-              <textarea id="mn-texto" rows="7" spellcheck="true" aria-label="Texto da mensagem"></textarea>
-              <p class="dica">O que você mudar aqui vale só para este envio. Para mudar de vez, use Configurações → Mensagens.</p>
-            </div>
-            <div class="cfg-previa">
-              <span class="cfg-previa-rotulo" id="mn-previa-rotulo">Como fica</span>
+          <div class="mn-colunas">
+            <form class="mn-nova" id="form-mn" aria-labelledby="mn-titulo">
+              <h2 id="mn-titulo">Nova mensagem</h2>
+              <fieldset class="opcao">
+                <legend>Mensagem</legend>
+                <div id="mn-topicos" role="group" aria-label="Qual mensagem"></div>
+              </fieldset>
+              <div class="campo campo-texto">
+                <label class="rotulo-campo" for="mn-pessoa">Para quem</label>
+                <span class="ct-busca-caixa"><svg class="ic"><use href="#i-busca"/></svg><input id="mn-pessoa" type="search" autocomplete="off" list="mn-contatos" placeholder="Digite o nome do contato e escolha"></span>
+                <datalist id="mn-contatos"></datalist>
+                <ul class="mn-pessoas" id="mn-pessoas" aria-label="Quem vai receber"></ul>
+                <p class="dica" id="mn-pessoas-dica">Pode escolher várias pessoas. Para cada uma, o OMAC abre uma conversa por vez, e lá você escolhe se vai para o paciente ou para o responsável.</p>
+              </div>
+              <div class="cfg-abas" id="mn-versoes" role="tablist" aria-label="Para quem vai o texto">
+                <button class="cfg-aba" type="button" role="tab" aria-controls="mn-editor" data-acao="mn-versao" data-versao="paciente" id="mn-aba-paciente"><span>Para o paciente</span><small class="cfg-aba-marca"></small></button>
+                <button class="cfg-aba" type="button" role="tab" aria-controls="mn-editor" data-acao="mn-versao" data-versao="responsavel" id="mn-aba-responsavel"><span>Para o responsável</span><small class="cfg-aba-marca"></small></button>
+              </div>
+              <div class="campo campo-texto" id="mn-editor" role="tabpanel" aria-labelledby="mn-aba-paciente">
+                <textarea id="mn-texto" rows="7" spellcheck="true" aria-label="Texto da mensagem"></textarea>
+                <div class="cfg-variaveis" id="mn-variaveis" data-alvo="mn-texto"></div>
+                <p class="dica">O que você mudar aqui vale só para este envio. Para mudar de vez, use Configurações → Mensagens.</p>
+              </div>
+              <div class="faixa faixa-aviso" id="mn-aviso" hidden>
+                <svg class="ic"><use href="#i-alerta"/></svg>
+                <div id="mn-aviso-texto"></div>
+              </div>
+              <p class="modal-erro" id="mn-erro" role="alert" hidden></p>
+              <div class="form-acoes">
+                <button class="btn btn-primario" type="submit" id="mn-enviar" disabled><svg class="ic"><use href="#i-whats"/></svg><span id="mn-enviar-texto">Enviar</span></button>
+                <button class="btn" type="button" data-acao="mn-restaurar" id="mn-restaurar" hidden>Voltar ao texto das Configurações</button>
+              </div>
+            </form>
+            <aside class="mn-conversa" aria-label="Prévia da conversa">
+              <span class="mn-destino" id="mn-previa-rotulo">Como fica</span>
               <span class="select mn-previa-quem" id="mn-previa-quem-campo" hidden><select id="mn-previa-quem" aria-label="Ver como fica para"></select></span>
-              <p class="cfg-previa-texto" id="mn-previa"></p>
-            </div>
-            <div class="faixa faixa-aviso" id="mn-aviso" hidden>
-              <svg class="ic"><use href="#i-alerta"/></svg>
-              <div id="mn-aviso-texto"></div>
-            </div>
-            <p class="modal-erro" id="mn-erro" role="alert" hidden></p>
-            <div class="form-acoes">
-              <button class="btn btn-primario" type="submit" id="mn-enviar" disabled><svg class="ic"><use href="#i-whats"/></svg><span id="mn-enviar-texto">Enviar</span></button>
-              <button class="btn" type="button" data-acao="mn-restaurar" id="mn-restaurar" hidden>Voltar ao texto das Configurações</button>
-            </div>
-          </form>
+              <p aria-live="polite" id="mn-previa"></p>
+            </aside>
+          </div>
 
-          <section class="grupo vidro mn-historico" aria-labelledby="mn-hist-titulo">
+          <section class="mn-historico" aria-labelledby="mn-hist-titulo">
             <h2 id="mn-hist-titulo">Histórico</h2>
             <p class="dica">Toda mensagem que você confirmou que enviou, em qualquer tela do OMAC.</p>
             <div class="mn-filtros">
@@ -788,7 +782,7 @@
         </header>
 
         <div class="painel-coluna" id="whats-comandos">
-          <div class="barra vidro lb-categorias-barra">
+          <div class="barra lb-categorias-barra">
             <div class="escolhas lb-categorias" id="lb-categorias" role="group" aria-label="Categorias"></div>
             <div class="lb-categorias-acoes">
               <button class="btn btn-peq" type="button" data-acao="lb-categoria-nova"><svg class="ic"><use href="#i-mais"/></svg><span>Nova categoria</span></button>
@@ -801,8 +795,9 @@
               <span id="lb-categoria-botoes"></span>
             </div>
           </div>
+          <span class="so-leitor" id="lb-copia-aviso" role="status"></span>
           <ul class="lb-comandos" id="lb-comandos" aria-label="Textos da categoria"></ul>
-          <p class="dica" id="lb-comandos-dica" hidden>O botão <strong>Copiar</strong> copia o texto exatamente como está, sem espaço ou linha a mais. Depois é só colar com <kbd>Ctrl</kbd> + <kbd>V</kbd>.</p>
+          <p class="dica" id="lb-comandos-dica" hidden>Clique no cartão ou em <strong>Copiar</strong> para copiar o texto inteiro, sem espaço ou linha a mais. Depois é só colar com <kbd>Ctrl</kbd> + <kbd>V</kbd>.</p>
           <div class="vazio vidro" id="lb-comandos-vazio" hidden>
             <span class="vazio-icone"><svg class="ic"><use href="#i-copiar"/></svg></span>
             <h2 id="lb-comandos-vazio-titulo"></h2>
@@ -1241,7 +1236,7 @@
           </div>
         </header>
 
-        <div class="barra vidro md-barra" id="md-barra" hidden>
+        <div class="barra md-barra" id="md-barra" hidden>
           <div class="campo campo-texto md-busca">
             <label class="rotulo-campo" for="md-busca">Pesquisar</label>
             <span class="ct-busca-caixa"><svg class="ic"><use href="#i-busca"/></svg><input id="md-busca" type="search" autocomplete="off" placeholder="Título do modelo"></span>
@@ -1255,11 +1250,11 @@
           <h2 id="md-vazio-titulo"></h2>
           <p id="md-vazio-texto"></p>
           <div class="vazio-acoes" id="md-vazio-acoes">
-            <button class="btn btn-primario" data-acao="md-novo"><svg class="ic"><use href="#i-mais"/></svg><span>Adicionar modelo</span></button>
+            <button class="md-adicionar" data-acao="md-novo"><svg class="ic"><use href="#i-mais"/></svg><span>Adicionar modelo</span></button>
           </div>
         </div>
 
-        <p class="dica" id="md-dica" hidden><strong>Imprimir</strong> manda direto para a impressora padrão. Para escolher outra impressora ou o número de cópias, use <strong>Abrir</strong> e depois <kbd>Ctrl</kbd> + <kbd>P</kbd>. Abrir mostra uma cópia: o que você escrever nela não muda o modelo.</p>
+        <p class="dica" id="md-dica" hidden><strong>Imprimir</strong> manda direto para a impressora padrão. Para escolher outra impressora ou o número de cópias, clique na folha para abrir uma cópia e depois aperte <kbd>Ctrl</kbd> + <kbd>P</kbd>. O que você escrever na cópia não muda o modelo.</p>
       </section>
 
       <section class="view" id="view-config" aria-labelledby="t-config" hidden>
@@ -1746,7 +1741,7 @@
       <h2 id="md-modelo-titulo"></h2>
       <div class="campo">
         <span class="rotulo-campo" id="md-arquivo-rotulo">Arquivo</span>
-        <div class="md-arquivo" aria-labelledby="md-arquivo-rotulo">
+        <div class="md-arquivo" role="group" aria-labelledby="md-arquivo-rotulo">
           <svg class="ic"><use href="#i-notas"/></svg>
           <span class="md-arquivo-nome" id="md-arquivo-nome"></span>
           <button class="btn btn-peq" type="button" data-acao="md-escolher-arquivo" id="md-escolher"></button>
