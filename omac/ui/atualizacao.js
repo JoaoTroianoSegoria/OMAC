@@ -4,7 +4,7 @@
 "use strict";
 
 const CINCO_MINUTOS = 5 * 60 * 1000;
-const att = { dados: null, tag: "", bits: 64, andando: false, timer: 0 };
+const att = { versao: "", pedido: 0, dados: null, tag: "", bits: 64, andando: false, timer: 0 };
 
 modulos.atualizacao = {
   // Nada disso é urgente: espera a primeira tela aparecer, para não disputar com ela.
@@ -31,7 +31,12 @@ function descreverBuild(versao, b) {
 /* Configurações → Sistema → Atualizações. */
 async function prepararAtualizacao() {
   const r = await api().atualizacao_info();
-  if (r.erro) return;
+  if (r.erro) {
+    $("#atualizacao-estado").textContent = `OMAC ${$("#sobre-versao").textContent}, sem verificação`;
+    return;
+  }
+  att.versao = r.versao;
+  $("#atualizacao-estado").textContent = `OMAC ${r.versao} instalado`;
   $("#atualizacao-instalada").textContent = `${descreverBuild(r.versao, r.build)} · ${r.bits} bits`;
   $("#atualizacao-procurar").disabled = !r.disponivel;
   $("#atualizacao-indisponivel").hidden = r.disponivel;
@@ -87,7 +92,29 @@ Object.assign(acoes, {
 
 async function procurarAtualizacao(pedidoNaTela, deFundo = false) {
   if (att.andando || $("#atualizacao").open) return;
-  const r = await api().atualizacao_procurar(pedidoNaTela, deFundo);
+  if ($("#atualizacao-procurar").disabled) return;
+  const pedido = ++att.pedido;
+  const modo = estado.cfg.atualizacao_modo;
+  const situacao = $("#atualizacao-estado");
+  const nome = `OMAC ${att.versao || $("#sobre-versao").textContent}`;
+  if (pedidoNaTela) {
+    situacao.textContent = `${nome}, procurando atualizações…`;
+    $("#atualizacao-procurar").disabled = true;
+  }
+  let r;
+  try {
+    r = await api().atualizacao_procurar(pedidoNaTela, deFundo);
+  } finally {
+    if (pedidoNaTela) $("#atualizacao-procurar").disabled = false;
+  }
+  if (pedido !== att.pedido) return;
+  if (modo !== estado.cfg.atualizacao_modo) {
+    situacao.textContent = `${nome} instalado`;
+    return;
+  }
+  // O retorno vazio da consulta automática também pode significar que ela foi adiada.
+  if (r.versoes?.length) situacao.textContent = `${nome}, ${r.modo === "dev" ? "versões disponíveis" : "atualização disponível"}`;
+  else if (pedidoNaTela) situacao.textContent = r.erro || r.indisponivel ? `${nome}, sem verificação` : `${nome}, em dia`;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   if (!r.versoes?.length) {
     if (pedidoNaTela && !r.indisponivel) mostrarToast("Você já está com a versão mais recente.");
@@ -111,6 +138,7 @@ function abrirJanelaDeAtualizacao(r) {
   att.tag = (r.novas?.[0]) || r.versoes[0].tag;
   att.bits = r.bits;
   const dev = r.modo === "dev";
+  $("#atualizacao-detalhes").open = false;
   $("#atualizacao-titulo").textContent = dev ? "Atualizar o OMAC" : `Nova versão disponível: ${r.versoes[0].numero}`;
   $("#atualizacao-atual").textContent = `Você está com a ${descreverBuild(r.atual.versao, r.atual)}.`;
   $("#atualizacao-versoes-campo").hidden = !dev;
@@ -156,6 +184,7 @@ function escolherBits(bits) {
     b.disabled = !v.bits.includes(n) || (n === 64 && !att.dados.pode_64);
     b.setAttribute("aria-pressed", String(n === bits));
   }
+  $("#atualizacao-resumo").textContent = `Versão ${v.numero} · ${bits} bits · novidades e opções`;
   const igual = bits === att.dados.bits;
   $("#atualizacao-bits-dica").textContent = !att.dados.pode_64
     ? "Este Windows é de 32 bits: só o programa de 32 bits funciona nele."
@@ -194,7 +223,7 @@ async function acompanharAtualizacao() {
     pct = 5 + Math.round((p.feito / p.total) * 88);
     texto = `Baixando… ${megas(p.feito)} de ${megas(p.total)} MB`;
   }
-  $("#atualizacao-cheio").style.width = `${pct}%`;
+  $("#atualizacao-cheio").style.transform = `scaleX(${pct / 100})`;
   $("#atualizacao-barra").setAttribute("aria-valuenow", String(pct));
   $("#atualizacao-etapa").textContent = texto;
   if (etapa === "erro") return mostrarErroDaAtualizacao(p.erro);

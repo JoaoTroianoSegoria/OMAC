@@ -15,12 +15,13 @@
 "use strict";
 
 const emissao = {
+  pedido: 0,
   dados: null, // contatos_cpf: {id, nome, pessoas, escolhido, site, categoria, proximo_numero}
   atendimento: null,
   escolhido: "",
   editando: false,
   categorias: [],
-  copiados: new Set(), // ids dos comandos já copiados nesta emissão (o ✓)
+  copiados: new Set(), // campo ou comando e conteúdo copiado nesta emissão
 };
 
 // Variáveis dos comandos (iguais em maiúscula ou minúscula). As do dependente só existem
@@ -30,6 +31,11 @@ const RE_VARIAVEL = /\[([^\[\]\n]{1,40})\]/g;
 
 modulos.emitir = {
   ligar() {
+    // notas.js também troca o nome ao abrir e ao escolher outra pessoa.
+    $("#nt-renomear-para").addEventListener("input", realcarNomeDaNota);
+    new MutationObserver(realcarNomeDaNota).observe($("#nt-renomear"), {
+      attributes: true, subtree: true, attributeFilter: ["open", "aria-pressed"],
+    });
     $("#form-emitir-cpf").addEventListener("submit", (e) => { e.preventDefault(); salvarCpfDaEmissao($("#emitir-cpf-campo").value); });
     $("#form-emitir-dep").addEventListener("submit", (e) => { e.preventDefault(); salvarDependente(); });
     $("#emitir-categoria").addEventListener("change", (e) => escolherCategoriaDaEmissao(e.target.value));
@@ -57,13 +63,16 @@ Object.assign(acoes, {
 
 /* `atendimento` (opcional): a linha da ficha, para a data, o valor e o tratamento. */
 async function abrirEmissao(contatoId, atendimento = null) {
+  const pedido = ++emissao.pedido;
   const [r, cmds] = await Promise.all([api().contatos_cpf(contatoId), api().comandos_listar()]);
+  if (pedido !== emissao.pedido) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   emissao.dados = r;
   emissao.atendimento = atendimento;
   emissao.escolhido = r.escolhido;
   emissao.editando = false;
   emissao.copiados = new Set();
+  $("#emitir-confirmacao").textContent = "";
   emissao.categorias = cmds.erro ? [] : cmds.categorias;
   $("#emitir-titulo").textContent = `Emitir nota: ${r.nome}`;
   const linha = $("#emitir-atendimento");
@@ -118,10 +127,8 @@ function desenharEmissao() {
     return b;
   }));
   $("#emitir-nome").textContent = p.nome;
-  const cpf = $("#emitir-cpf");
-  cpf.textContent = p.cpf || "Sem CPF guardado";
-  cpf.classList.toggle("emitir-falta", !p.cpf);
-  $("#emitir-copiar-cpf").hidden = !p.cpf;
+  $("#emitir-cpf").textContent = p.cpf;
+  $("#emitir-linha-cpf").hidden = !p.cpf;
   $("#emitir-alterar-cpf").hidden = !p.cpf || emissao.editando;
   $("#emitir-linha-data").hidden = !a;
   if (a) {
@@ -147,7 +154,7 @@ function desenharEmissao() {
   if (digitar) $("#emitir-cpf-campo").value = p.cpf || "";
   $("#emitir-erro").hidden = true;
 
-  // Sem responsável: com o CPF do paciente faltando, a faixa; com ele, só o botão pequeno.
+  // Sem responsável: com o CPF do paciente faltando, a pergunta; com ele, só o botão pequeno.
   const paciente = r.pessoas.find((x) => x.contato_id === r.id) || r.pessoas[0];
   const semResponsavel = r.pessoas.length < 2 && $("#form-emitir-resp").hidden;
   $("#emitir-resp-oferta").hidden = !semResponsavel || !!paciente.cpf;
@@ -157,10 +164,10 @@ function desenharEmissao() {
   $("#emitir-dependente").hidden = !dep;
   if (dep) {
     $("#emitir-dep-nome").textContent = dep.nome;
-    $("#emitir-dep-dados").textContent = [
-      dep.cpf ? `CPF ${dep.cpf}` : "sem CPF",
-      dep.nascimento ? `nasc. ${dataBR(dep.nascimento)}` : "sem data de nascimento",
-    ].join(" · ");
+    $("#emitir-dep-documento").textContent = dep.cpf || "Sem CPF";
+    $("#emitir-dep-nascimento").textContent = dep.nascimento ? dataBR(dep.nascimento) : "Sem data de nascimento";
+    $("#emitir-dep-documento").parentElement.disabled = !dep.cpf;
+    $("#emitir-dep-nascimento").parentElement.disabled = !dep.nascimento;
   }
   desenharComandosDaEmissao();
 }
@@ -173,15 +180,53 @@ function escolherQuemRecebeANota(id) {
   api().contatos_nota_para(emissao.dados.id, id); // só lembra a escolha; não precisa esperar
 }
 
-async function copiarDaEmissao(campo) {
+function camposDaEmissao() {
   const p = pessoaDaEmissao();
-  const a = emissao.atendimento;
-  const valores = { nome: p.nome, cpf: p.cpf, data: a ? dataBR(dataDaEmissao()) : "", valor: valorDaEmissao() };
-  const rotulos = { nome: "Nome", cpf: "CPF", data: "Data", valor: "Valor" };
-  const valor = valores[campo];
+  const dep = dependenteDaEmissao();
+  return {
+    nome: p.nome, cpf: p.cpf, data: emissao.atendimento ? dataBR(dataDaEmissao()) : "", valor: valorDaEmissao(),
+    "dep-nome": dep?.nome, "dep-documento": dep?.cpf, "dep-nascimento": dep?.nascimento && dataBR(dep.nascimento),
+  };
+}
+
+// Só os dados entram na contagem. Os textos prontos são opcionais.
+function marcarCopias() {
+  const campos = camposDaEmissao();
+  let total = 0, feitos = 0, seguinte = null;
+  for (const b of $$("#emitir .emitir-copia")) {
+    const { campo, id } = b.dataset;
+    const valor = campo ? campos[campo] : b.pronto;
+    const copiado = !!valor && emissao.copiados.has(JSON.stringify([campo || id, valor]));
+    if (campo && valor) {
+      total++;
+      if (copiado) feitos++;
+      else seguinte ||= b;
+    }
+    b.classList.toggle("emitir-copiado", copiado);
+    b.querySelector("use").setAttribute("href", copiado ? "#i-ok" : "#i-copiar");
+    if (b === seguinte) b.setAttribute("aria-current", "step");
+    else b.removeAttribute("aria-current");
+    b.setAttribute("aria-description", copiado ? "Já copiado" : b === seguinte ? "A seguir" : "");
+    b.title = copiado ? "Já copiado. Copiar novamente" : b === seguinte ? "A seguir · Copiar" : "Copiar";
+  }
+  $("#emitir-progresso").textContent = `${feitos} de ${total} copiados`;
+}
+
+async function copiarDaEmissao(campo) {
+  const valor = camposDaEmissao()[campo];
   if (!valor) return;
-  if (await copiarTexto(valor)) mostrarToast(`${rotulos[campo]} copiado: ${campo === "valor" ? dinheiroTexto(a.valor_centavos) : valor}`);
-  else mostrarToast("Não consegui copiar. Selecione o texto e use Ctrl+C.", { erro: true });
+  const rotulo = $(`#emitir [data-campo="${campo}"] .rotulo-campo`).lastChild.textContent;
+  await registrarCopia(campo, valor, rotulo);
+}
+
+async function registrarCopia(chave, valor, rotulo) {
+  const copiados = emissao.copiados;
+  const ok = await copiarTexto(valor);
+  if (copiados !== emissao.copiados || !$("#emitir").open) return;
+  if (!ok) return mostrarToast("Não consegui copiar. Selecione o texto e use Ctrl+C.", { erro: true });
+  copiados.add(JSON.stringify([chave, valor]));
+  marcarCopias();
+  $("#emitir-confirmacao").textContent = `Copiado: ${rotulo}.`;
 }
 
 function lembrarDasMudancas(r) {
@@ -191,7 +236,9 @@ function lembrarDasMudancas(r) {
 
 async function salvarCpfDaEmissao(valor) {
   const p = pessoaDaEmissao();
-  const r = await api().contatos_salvar_cpf(emissao.dados.id, p.contato_id, valor);
+  const dados = emissao.dados;
+  const r = await api().contatos_salvar_cpf(dados.id, p.contato_id, valor);
+  if (dados !== emissao.dados || p !== pessoaDaEmissao()) return;
   if (r.erro) {
     $("#emitir-erro").textContent = r.erro;
     $("#emitir-erro").hidden = false;
@@ -207,7 +254,9 @@ async function salvarCpfDaEmissao(valor) {
 /* ---------- Adicionar responsável (paciente sem nenhum) ---------- */
 
 async function abrirFormResponsavel() {
+  const dados = emissao.dados;
   if (!contatos.lista.length) await carregarContatos(); // a lista de nomes do campo
+  if (dados !== emissao.dados || !$("#emitir").open) return;
   const linha = linhaDeResponsavel(null);
   linha.querySelector(".btn-linha")?.remove(); // o "tirar" do cadastro: aqui é o Cancelar
   $("#emitir-resp-lista").replaceChildren(linha);
@@ -220,12 +269,14 @@ async function abrirFormResponsavel() {
 
 async function salvarResponsavelDaEmissao() {
   const li = $("#emitir-resp-lista li");
-  const r = await api().contatos_adicionar_responsavel(emissao.dados.id, {
+  const dados = emissao.dados;
+  const r = await api().contatos_adicionar_responsavel(dados.id, {
     nome: li.querySelector(".ct-resp-nome").value,
     papel: li.querySelector(".ct-resp-papel").value,
     telefone: li.querySelector(".ct-resp-tel").value,
     cpf: li.querySelector(".ct-resp-cpf").value,
   });
+  if (dados !== emissao.dados) return;
   if (r.erro) {
     $("#emitir-erro").textContent = r.erro;
     $("#emitir-erro").hidden = false;
@@ -253,8 +304,10 @@ function abrirFormDependente() {
 async function salvarDependente() {
   const dep = dependenteDaEmissao();
   const id = emissao.dados.id;
+  const nascimento = $("#emitir-dep-nasc").value;
   let r = await api().contatos_salvar_cpf(id, dep.contato_id, $("#emitir-dep-cpf").value);
-  if (!r.erro) r = await api().contatos_salvar_nascimento(id, dep.contato_id, $("#emitir-dep-nasc").value);
+  if (!r.erro) r = await api().contatos_salvar_nascimento(id, dep.contato_id, nascimento);
+  if (dep !== dependenteDaEmissao()) return;
   if (r.erro) {
     $("#emitir-erro").textContent = r.erro;
     $("#emitir-erro").hidden = false;
@@ -324,15 +377,23 @@ const ROTULOS_DA_FALTA = {
 };
 
 /* O texto pronto, o que falta preencher e se o comando precisa de dependente (e não tem). */
-function preencherComando(texto) {
+function preencherComando(texto, destino = null) {
   const v = valoresDaEmissao();
   const usadas = [...texto.matchAll(RE_VARIAVEL)].map((m) => m[1].trim().toLowerCase()).filter((n) => n in v);
   const semDependente = !dependenteDaEmissao() && usadas.some((n) => VARIAVEIS_DO_DEPENDENTE.includes(n));
   const faltam = semDependente ? [] : [...new Set(usadas.filter((n) => !v[n]))].map((n) => (ROTULOS_DA_FALTA[n] || (() => n))(v));
-  const pronto = texto.replace(RE_VARIAVEL, (todo, nome) => {
+  let inicio = 0;
+  const pronto = texto.replace(RE_VARIAVEL, (todo, nome, pos) => {
     const chave = nome.trim().toLowerCase();
-    return chave in v && v[chave] ? v[chave] : todo;
+    const valor = Object.hasOwn(v, chave) && v[chave] ? v[chave] : todo;
+    if (destino) {
+      destino.append(texto.slice(inicio, pos), chave === "valor" && v.valor
+        ? dinheiro(emissao.atendimento.valor_centavos, valorDaEmissao) : valor);
+      inicio = pos + todo.length;
+    }
+    return valor;
   });
+  if (destino) destino.append(texto.slice(inicio));
   return { pronto, faltam, semDependente };
 }
 
@@ -344,26 +405,21 @@ function desenharComandosDaEmissao() {
   vazio.textContent = !emissao.categorias.length ? "Nenhum texto pronto ainda. Crie em Textos prontos, no menu."
     : !categoria ? "Escolha a categoria com os textos que você usa para emitir a nota."
       : "Essa categoria não tem textos. Crie em Textos prontos, no menu.";
-  if (!categoria) return lista.replaceChildren();
-  lista.replaceChildren(...categoria.comandos.map((c) => {
-    const { pronto, faltam, semDependente } = preencherComando(c.texto);
-    const li = Object.assign(document.createElement("li"), { className: "emitir-comando" });
-    li.classList.toggle("emitir-comando-inativo", semDependente);
-    const cab = Object.assign(document.createElement("div"), { className: "emitir-comando-cab" });
-    const nome = texto("strong", c.nome);
-    if (emissao.copiados.has(c.id)) nome.append(texto("span", " ✓", "emitir-copiado"));
-    const b = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-peq" });
+  lista.replaceChildren(...(categoria?.comandos || []).map((c) => {
+    const trecho = texto("span", "", "emitir-comando-texto");
+    const { pronto, faltam, semDependente } = preencherComando(c.texto, trecho);
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "emitir-copia", pronto });
     b.dataset.acao = "emitir-copiar-comando";
     b.dataset.id = c.id;
-    b.innerHTML = '<svg class="ic"><use href="#i-copiar"/></svg><span>Copiar</span>';
     b.setAttribute("aria-label", `Copiar ${c.nome}`);
     b.disabled = semDependente;
-    cab.append(nome, b);
-    li.append(cab, texto("p", pronto, "emitir-comando-texto"));
+    b.append(texto("span", c.nome, "rotulo-campo"), trecho, $("#emitir-copiar-cpf svg").cloneNode(true));
+    const li = texto("li", b);
     if (semDependente) li.append(texto("p", "Esta nota não tem dependente.", "dica"));
     else if (faltam.length) li.append(texto("p", `Falta ${faltam.join(", ")}.`, "emitir-comando-falta"));
     return li;
   }));
+  marcarCopias();
 }
 
 async function copiarComandoDaEmissao(id) {
@@ -379,11 +435,19 @@ async function copiarComandoDaEmissao(id) {
     else if (!pessoaDaEmissao().cpf) $("#emitir-cpf-campo").focus();
     return;
   }
-  if (await copiarTexto(pronto)) {
-    emissao.copiados.add(id);
-    desenharComandosDaEmissao();
-    mostrarToast(`Copiado: ${comando.nome}`);
-  } else {
-    mostrarToast("Não consegui copiar. Selecione o texto e use Ctrl+C.", { erro: true });
-  }
+  await registrarCopia(id, pronto, comando.nome);
+}
+
+/* Renomear: compara só o nome, sem a extensão que o campo omite. */
+function realcarNomeDaNota() {
+  const de = $("#nt-renomear-de").textContent.replace(/\.pdf$/i, "");
+  const para = $("#nt-renomear-para").value.replace(/\.pdf$/i, "");
+  const limite = Math.min(de.length, para.length);
+  let inicio = 0, fim = 0;
+  while (inicio < limite && de[inicio] === para[inicio]) inicio++;
+  while (fim < limite - inicio && de.at(-1 - fim) === para.at(-1 - fim)) fim++;
+  const corte = para.length - fim;
+  const trecho = texto("mark", para.slice(inicio, corte));
+  $("#nt-previa").replaceChildren(para.slice(0, inicio), trecho, para.slice(corte), ".pdf");
+  trecho.hidden = de === para;
 }
