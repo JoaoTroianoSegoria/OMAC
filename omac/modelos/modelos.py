@@ -12,17 +12,17 @@ import uuid
 from datetime import date
 from pathlib import Path
 
+from ..dados import esquema
 from ..texto import normalizar
 
-PASTA = "modelos"
+PASTA = esquema.PASTA_MODELOS
 TIPOS = {
     ".pdf": "PDF",
     ".docx": "Word", ".doc": "Word", ".odt": "Documento", ".rtf": "Documento", ".txt": "Texto",
     ".png": "Imagem", ".jpg": "Imagem", ".jpeg": "Imagem",
 }
 LIMITE_MB = 50
-# Nome de um arquivo guardado pelo OMAC: id + extensão conhecida. Nada de pastas no meio.
-RE_GUARDADO = re.compile(r"^[0-9a-f]{12}(" + "|".join(re.escape(e) for e in TIPOS) + r")$")
+RE_GUARDADO = esquema.RE_ARQUIVO_DE_MODELO  # as extensões de TIPOS (conferido nos testes)
 
 
 class ModeloInvalido(ValueError):

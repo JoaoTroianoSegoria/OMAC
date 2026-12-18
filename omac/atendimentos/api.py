@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import date
 
-from .. import config
 from ..contatos import contatos as ct
 from ..dados import esquema
 from ..inicio.registro import widget
@@ -180,11 +179,10 @@ class AtendimentosApi(ApiBase):
         vendo = str(dados.get("vendo") or "")
         antes_data = fc.buscar(self._atendimentos(), atendimento_id)["data"][:7] if atendimento_id else ""
         antes_mes = self._mes_do_atendimento(atendimento_id) if atendimento_id else ""
-        with self._armazem.editar(esquema.CONTATOS) as d:
-            contatos = d["contatos"]
-            contato = ct.obter(contatos, dados.get("nome"), "", hoje)
-
-        with self._armazem.editar(esquema.ATENDIMENTOS) as d:
+        # Contato (novo, se for o caso), atendimento e o Atendido da ortodontia gravam juntos: um erro
+        # não deixa só parte (e salvar de novo não duplica o atendimento).
+        with self._armazem.editar_juntos(esquema.CONTATOS, esquema.ATENDIMENTOS, esquema.TRATAMENTOS) as (dc, d, dt):
+            contato = ct.obter(dc["contatos"], dados.get("nome"), "", hoje)
             atendimentos, listas = d["atendimentos"], lst.todas(d)
             if atendimento_id:
                 atendimento = fc.alterar(atendimentos, atendimento_id, contato["id"], dados, hoje)
@@ -194,7 +192,7 @@ class AtendimentosApi(ApiBase):
             if "lista_id" in dados or not atendimento_id:
                 atendimento["lista_id"] = lst.certa(dados.get("lista_id"), listas)
             salvo.update(atendimento, lista_id=lst.da(atendimento, listas))
-        marcado = self._atendido_pela_ficha(contato["id"], salvo, hoje)
+            marcado = self._atendido_pela_ficha(dt["tratamentos"], contato["id"], salvo, hoje)
         agora = self._mes_do_atendimento(salvo["id"])
         fica = bool(vendo) and antes_mes == vendo and salvo["data"][:7] == antes_data
         destino = vendo if fica else agora
@@ -203,19 +201,20 @@ class AtendimentosApi(ApiBase):
             r["saiu"] = {"nome": contato["nome"], "ano": int(agora[:4]), "mes": int(agora[5:7])}
         return {**r, "atendido_marcado": contato["nome"] if marcado else ""}
 
-    def _atendido_pela_ficha(self, contato_id: str, atendimento: dict, hoje: date) -> bool:
+    @staticmethod
+    def _atendido_pela_ficha(tratamentos: list[dict], contato_id: str, atendimento: dict, hoje: date) -> bool:
         """Atendimento de manutenção de quem está em Tratamentos: marca o Atendido do mês, com o dia
-        do atendimento. Só marca (nunca desmarca) e não mexe em mês já marcado."""
+        do atendimento. Só marca (nunca desmarca) e não mexe em mês já marcado. Mexe em
+        `tratamentos` (gravado junto com o atendimento)."""
         if "MANUTENCAO" not in normalizar(atendimento.get("tratamento") or ""):
             return False
         dia = atendimento["data"]
         if dia > hoje.isoformat():
             return False
-        with self._armazem.editar(esquema.TRATAMENTOS) as d:
-            t = orto.do_contato(d["tratamentos"], contato_id)
-            if t is None or orto.situacao(t) == orto.FINALIZADO or dia[:7] in t["atendidos"]:
-                return False
-            t["atendidos"] = {**t["atendidos"], dia[:7]: dia}
+        t = orto.do_contato(tratamentos, contato_id)
+        if t is None or orto.situacao(t) == orto.FINALIZADO or dia[:7] in t["atendidos"]:
+            return False
+        t["atendidos"] = {**t["atendidos"], dia[:7]: dia}
         return True
 
     # --- Cobrar pelo WhatsApp (só quem ainda não pagou) -------------------------------------
@@ -325,7 +324,7 @@ class AtendimentosApi(ApiBase):
             salvo = exp.exportar(lista, destino, ano, mes, nome_lista)
         except PermissionError:
             return {"erro": "Não consegui salvar: o arquivo está aberto no Excel? Feche e tente de novo."}
-        self._cfg = config.salvar({**self._cfg, "pasta_saida": str(salvo.parent)})
+        self._mudar_cfg({"pasta_saida": str(salvo.parent)})
         return {"caminho": str(salvo), "qtd": len(lista)}
 
     # --- Widget do Início --------------------------------------------------------------------

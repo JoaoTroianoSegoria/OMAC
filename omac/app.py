@@ -9,7 +9,7 @@ import time
 import traceback
 from pathlib import Path
 
-from . import APP_NOME, APP_NOME_COMPLETO, __version__, fechamento, sistema
+from . import APP_NOME, APP_NOME_COMPLETO, __version__, config, fechamento, sistema
 from . import janela as janela_pos
 from .atendimentos.api import AtendimentosApi
 from .atualizacao.api import AtualizacaoApi
@@ -122,6 +122,12 @@ def autoteste_tela(pasta: str, saida: str) -> int:
     pasta_ui = Path(sistema.recurso("omac/ui"))
     relatorio["pacote"] = {p.name: p.stat().st_size for p in sorted(pasta_ui.iterdir())}
 
+    # Numa pasta de dados à parte: nunca abre (nem grava) os dados de verdade de quem roda o teste.
+    import tempfile
+
+    temporaria = tempfile.mkdtemp(prefix="omac-autoteste-")
+    os.environ["APPDATA"] = os.environ["XDG_CONFIG_HOME"] = temporaria
+    relatorio["pasta_dados"] = str(config.pasta_dados())
     api = Api()
     api._cfg.update(pasta_notas=str(Path(pasta).resolve()),
                     pasta_extratos=str((Path(pasta) / PASTA_EXTRATOS_TESTE).resolve()),
@@ -172,6 +178,11 @@ def main() -> int:
 
     import webview
 
+    # Um por vez: dois OMAC na mesma pasta poderiam desfazer a gravação um do outro.
+    motivo = sistema.travar_instancia(config.pasta_dados())
+    if motivo:
+        sistema.avisar_sem_abrir(motivo)
+        return 0
     sistema.corrigir_inicio_automatico()
     arrumar_atualizacao()  # termina a troca de pasta de uma atualização, se houve uma
     api = Api()

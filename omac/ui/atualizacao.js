@@ -43,7 +43,9 @@ async function prepararAtualizacao() {
 /* Na abertura depois de uma troca: deu certo? */
 async function mostrarResultadoDaTroca() {
   const r = await api().atualizacao_resultado();
-  if (!r || r.erro || r.ok === undefined) return;
+  // Uma troca que falhou traz "ok: false" e o motivo em "erro": tem que chegar ao aviso (antes da
+  // 1.20.2 o "erro" fazia parar aqui). Sem "ok" é erro da própria chamada, ou não houve troca.
+  if (!r || r.ok === undefined) return;
   if (r.ok && r.voltou) mostrarToast(`O OMAC voltou para a versão ${r.para}.`);
   else if (r.ok) mostrarToast(`OMAC atualizado: ${r.de} → ${r.para}.`);
   else mostrarToast(`A atualização não terminou e o OMAC continua na versão de antes. (${r.erro})`, { erro: true, fica: true });
@@ -217,7 +219,10 @@ function mostrarErroDaAtualizacao(texto) {
 
 async function voltarVersaoAnterior() {
   const ok = await confirmarAcao(
-    "Voltar para a versão anterior do OMAC? Ele fecha e abre de novo na versão de antes. Os dados continuam como estão.",
+    "Voltar para a versão anterior do OMAC? Ele fecha e abre de novo na versão de antes. Isso volta só o "
+    + "programa: os dados (contatos, atendimentos, lembretes) continuam como estão agora. Se uma versão "
+    + "estragou algum dado, restaure a cópia feita antes de atualizar (pasta “OMAC - backup antes de "
+    + "atualizar”, em Configurações → Backup → Restaurar).",
     "Voltar");
   if (!ok) return;
   const r = await api().atualizacao_voltar();

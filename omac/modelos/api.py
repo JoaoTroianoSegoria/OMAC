@@ -51,10 +51,12 @@ class ModelosApi(ApiBase):
     @seguro
     def modelos_listar(self):
         # Sobras de modelos apagados (o desfazer já passou): só na primeira lista da sessão.
-        if not getattr(self, "_modelos_limpos", False):
-            self._modelos_limpos = True
-            for sobra in md.sem_uso(self._pasta_modelos(), self._lista_de_modelos()):
-                sobra.unlink(missing_ok=True)
+        # Com a trava e só com os dados bons: no meio de uma troca, um arquivo pode parecer sem uso.
+        with self._armazem.trava():
+            if not getattr(self, "_modelos_limpos", False) and not self._armazem.bloqueio:
+                self._modelos_limpos = True
+                for sobra in md.sem_uso(self._pasta_modelos(), self._lista_de_modelos()):
+                    sobra.unlink(missing_ok=True)
         return self._vista_modelos()
 
     @seguro

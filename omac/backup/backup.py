@@ -7,6 +7,10 @@
   só arquivo novo ou alterado. Nada é apagado do espelho.
 - Restaurar guarda os dados atuais em `antes-de-restaurar/` antes de trocar, e recusa um
   backup feito por uma versão mais nova do app.
+- 1.20.2: antes de trocar qualquer coisa, o backup inteiro é conferido (`conferir`): todo arquivo
+  que o manifesto lista tem que estar no zip, abrir, ter o formato certo e as ligações por id
+  certas. Um zip incompleto ou estragado é recusado. A troca é de todos os arquivos ou de nenhum
+  (dados/arquivo.gravar_juntos).
 """
 
 from __future__ import annotations
@@ -20,13 +24,16 @@ from calendar import monthrange
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from .. import __version__
-from ..dados import esquema
+from .. import __version__, config
+from ..dados import esquema, migracoes
+from ..dados.arquivo import TrocaIncompleta, gravar_juntos
+from ..extrato import regras
 from ..modelos import modelos as md
 
 GUARDAR = 12
 MANIFESTO = "manifesto.json"
-PADRAO_NOME = re.compile(r"^OMAC-backup-(\d{4}-\d{2}-\d{2})\.zip$")
+# Com a hora (1.20.2), só nas cópias de antes de atualizar: OMAC-backup-AAAA-MM-DD_HH-MM-SS.zip
+PADRAO_NOME = re.compile(r"^OMAC-backup-(\d{4}-\d{2}-\d{2})(?:_\d{2}-\d{2}-\d{2})?\.zip$")
 PASTA_ANTES = "antes-de-restaurar"
 
 
@@ -101,12 +108,13 @@ def _e_de_modelo(nome: str) -> bool:
     return pasta == md.PASTA and bool(md.RE_GUARDADO.match(arquivo))
 
 
-def fazer(pasta_dados: Path, pasta_backup: str, agora: datetime) -> Path:
+def fazer(pasta_dados: Path, pasta_backup: str, agora: datetime, com_hora: bool = False) -> Path:
     destino = _pasta_de_backup(pasta_backup)
     arquivos = [n for n in esquema.DO_BACKUP if (pasta_dados / n).is_file()] + _arquivos_de_modelos(pasta_dados)
     manifesto = {"app": "OMAC", "versao": __version__, "data": agora.isoformat(timespec="seconds"),
                  "arquivos": arquivos}
-    final = destino / f"OMAC-backup-{agora:%Y-%m-%d}.zip"
+    quando = f"{agora:%Y-%m-%d_%H-%M-%S}" if com_hora else f"{agora:%Y-%m-%d}"
+    final = destino / f"OMAC-backup-{quando}.zip"
     temporario = final.with_name(final.name + ".tmp")
     with zipfile.ZipFile(temporario, "w", zipfile.ZIP_DEFLATED) as z:
         for nome in arquivos:
@@ -160,45 +168,210 @@ def espelhar(origem: str, destino: Path) -> int:
 
 
 def ler_manifesto(zip_caminho: Path) -> dict:
+    """O manifesto do backup, já conferido: só devolve se o backup inteiro estiver bom."""
     try:
         with zipfile.ZipFile(zip_caminho) as z:
+            entradas = z.namelist()
             manifesto = json.loads(z.read(MANIFESTO).decode("utf-8"))
-            nomes = set(z.namelist())
+            if (entradas.count(MANIFESTO) != 1 or not isinstance(manifesto, dict) or manifesto.get("app") != "OMAC"
+                    or not isinstance(manifesto.get("arquivos"), list)
+                    or not re.fullmatch(r"\d+\.\d+\.\d+", str(manifesto.get("versao", "")))):
+                raise BackupInvalido("Esse arquivo não é um backup do OMAC.")
+            if versao_em_numeros(manifesto.get("versao", "")) > versao_em_numeros(__version__):
+                raise BackupInvalido(f"Esse backup foi feito na versão {manifesto['versao']}, mais nova que esta "
+                                     f"({__version__}). Baixe a versão nova do OMAC para restaurar.")
+            # Só os arquivos de dados conhecidos: um zip nunca escreve fora da pasta dos dados.
+            declarados = [n for n in manifesto["arquivos"] if _conhecido(n)]
+            no_zip = [n for n in entradas if _conhecido(n)]
+            if len(set(declarados)) != len(declarados) or len(set(no_zip)) != len(no_zip):
+                raise BackupInvalido("Esse backup está com defeito: há arquivos repetidos. Nada foi trocado.")
+            faltando = [n for n in declarados if n not in no_zip]
+            if faltando:
+                raise BackupInvalido("Esse backup está incompleto: falta " + ", ".join(faltando)
+                                     + ". Nada foi trocado.")
+            sobrando = [n for n in no_zip if n not in declarados]
+            if sobrando:
+                raise BackupInvalido("Esse backup está com defeito: o manifesto não lista " + ", ".join(sobrando)
+                                     + ". Nada foi trocado.")
+            conferir({n: z.read(n) for n in declarados if not _e_de_modelo(n)})
     except (OSError, KeyError, ValueError, zipfile.BadZipFile) as e:
+        if isinstance(e, BackupInvalido):
+            raise
         raise BackupInvalido("Esse arquivo não é um backup do OMAC.") from e
-    if manifesto.get("app") != "OMAC" or not isinstance(manifesto.get("arquivos"), list):
-        raise BackupInvalido("Esse arquivo não é um backup do OMAC.")
-    # Só os arquivos de dados conhecidos: um zip nunca escreve fora da pasta dos dados.
-    arquivos = [n for n in manifesto["arquivos"] if (n in esquema.DO_BACKUP or _e_de_modelo(n)) and n in nomes]
-    return {**manifesto, "arquivos": arquivos}
+    return {**manifesto, "arquivos": declarados}
 
 
-def restaurar(zip_caminho: Path, pasta_dados: Path, agora: datetime) -> dict:
-    manifesto = ler_manifesto(zip_caminho)
-    if versao_em_numeros(manifesto.get("versao", "")) > versao_em_numeros(__version__):
-        raise BackupInvalido(f"Esse backup foi feito na versão {manifesto['versao']}, mais nova que esta "
-                             f"({__version__}). Baixe a versão nova do OMAC para restaurar.")
+def _conhecido(nome) -> bool:
+    return isinstance(nome, str) and (nome in esquema.DO_BACKUP or _e_de_modelo(nome))
+
+
+# O que cada arquivo precisa ter para o OMAC funcionar: a lista principal e, nos itens de cada
+# lista, os campos sem os quais nada funciona (todos existem desde a 1.6.0). Campos que surgiram
+# depois têm valor padrão e não entram aqui: um backup antigo continua valendo.
+PRINCIPAL = {
+    esquema.CONTATOS: ("contatos", list),
+    esquema.TRATAMENTOS: ("tratamentos", list),
+    esquema.ATENDIMENTOS: ("atendimentos", list),
+    esquema.LEMBRETES: ("contas", list),
+    esquema.NOTAS_ENVIADAS: ("enviadas", dict),
+    esquema.COMANDOS: ("categorias", list),
+    esquema.MODELOS: ("modelos", list),
+    esquema.MENSAGENS_ENVIADAS: ("enviadas", list),
+}
+DIA = "dia"  # tipo especial: inteiro de 1 a 31
+DATA = "data"  # tipo especial: "AAAA-MM-DD"
+
+
+CAMPOS = {  # campo → tipo (texto não pode ser vazio)
+    (esquema.CONTATOS, "contatos"): {"id": str, "nome": str},
+    (esquema.TRATAMENTOS, "tratamentos"): {"id": str, "contato_id": str},
+    (esquema.ATENDIMENTOS, "atendimentos"): {"id": str, "contato_id": str, "data": DATA},
+    (esquema.LEMBRETES, "contas"): {"nome": str, "dia": DIA},
+    (esquema.LEMBRETES, "livres"): {"id": str, "titulo": str},
+    (esquema.COMANDOS, "categorias"): {"id": str, "nome": str},
+    (esquema.MODELOS, "modelos"): {"id": str, "titulo": str, "arquivo": str},
+    (esquema.MENSAGENS_ENVIADAS, "enviadas"): {"id": str, "contato_id": str, "data": str, "tipo": str},
+}
+
+
+def _campo_bom(valor, tipo) -> bool:
+    if tipo == DIA:
+        return isinstance(valor, int) and not isinstance(valor, bool) and 1 <= valor <= 31
+    if tipo == DATA:
+        try:
+            return isinstance(valor, str) and date.fromisoformat(valor).isoformat() == valor
+        except (TypeError, ValueError):
+            return False
+    return isinstance(valor, str) and bool(valor)
+
+
+def conferir(arquivos: dict[str, bytes]) -> None:
+    """Confere os arquivos de dados de um backup antes de qualquer troca. Recusa com o motivo."""
+    lidos = {}
+    for nome, conteudo in arquivos.items():
+        try:
+            dados = json.loads(conteudo.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as e:
+            raise BackupInvalido(f"Esse backup está com defeito: “{nome}” não abre. Nada foi trocado.") from e
+        defeito = BackupInvalido(f"Esse backup está com defeito: “{nome}” não tem o formato certo. "
+                                 "Nada foi trocado.")
+        if not isinstance(dados, dict):
+            raise defeito
+        if nome == esquema.REGRAS:
+            try:  # a mesma leitura do extrato
+                [regras.validar(r) for r in dados["regras"]]
+            except (ValueError, KeyError, TypeError, AttributeError) as e:
+                raise defeito from e
+            continue
+        if nome == esquema.CONFIG:
+            try:
+                config.normalizar(dados)
+            except Exception as e:  # noqa: BLE001 — qualquer erro aqui impediria o OMAC de abrir
+                raise defeito from e
+            continue
+        try:
+            dados = migracoes.atualizar(nome, dados)
+        except (ValueError, KeyError, TypeError) as e:
+            raise BackupInvalido(f"Esse backup está com defeito: “{nome}” ({e}). Nada foi trocado.") from e
+        _conferir_formato(nome, dados, defeito)
+        lidos[nome] = dados
+    _conferir_ligacoes(lidos)
+
+
+def _conferir_formato(nome: str, dados: dict, defeito: BackupInvalido) -> None:
+    chave, tipo = PRINCIPAL[nome]
+    if not isinstance(dados.get(chave), tipo):
+        raise defeito
+    listas = {chave} if tipo is list else set()
+    listas |= {lista for lista in esquema.ITENS.get(nome, {}) if lista in dados}
+    for lista in listas:
+        itens = dados[lista]
+        if not isinstance(itens, list) or not all(isinstance(i, dict) for i in itens):
+            raise defeito
+        campos = CAMPOS.get((nome, lista), {})
+        if any(not _campo_bom(i.get(c), tipo) for i in itens for c, tipo in campos.items()):
+            raise defeito
+        # O arquivo de um modelo é sempre "<id>.<extensão>" na pasta dos modelos: outro nome poderia
+        # levar o OMAC a apagar um arquivo fora dela.
+        if nome == esquema.MODELOS and any(not md.RE_GUARDADO.fullmatch(m["arquivo"])
+                                           or not m["arquivo"].startswith(m["id"] + ".") for m in itens):
+            raise defeito
+        # Responsáveis: a tela de Contatos lê o contato e o papel de cada um.
+        if nome == esquema.CONTATOS and lista == "contatos" and any(
+                not isinstance(r, dict) or not _campo_bom(r.get("contato_id"), str) or not isinstance(r.get("papel"), str)
+                for c in itens for r in _lista_ou_defeito(c.get("responsaveis", []))):
+            raise defeito
+        if "id" in campos and len({i["id"] for i in itens}) != len(itens):
+            raise BackupInvalido(f"Esse backup está com defeito: “{nome}” tem itens repetidos. Nada foi trocado.")
+
+
+def _lista_ou_defeito(valor) -> list:
+    return valor if isinstance(valor, list) else [None]
+
+
+def _conferir_ligacoes(lidos: dict) -> None:
+    """Tratamentos e atendimentos apontam para contatos que existem no backup. (Mensagens e
+    lembretes podem apontar para um contato apagado: isso é normal e não é conferido.)"""
+    dependentes = [(n, lidos[n][PRINCIPAL[n][0]]) for n in (esquema.TRATAMENTOS, esquema.ATENDIMENTOS)
+                   if n in lidos]
+    if not any(itens for _, itens in dependentes):
+        return
+    ids = {c["id"] for c in lidos.get(esquema.CONTATOS, {}).get("contatos", [])}
+    for nome, itens in dependentes:
+        soltos = sum(1 for i in itens if i["contato_id"] not in ids)
+        if soltos:
+            raise BackupInvalido(f"Esse backup está com defeito: {soltos} item(ns) de “{nome}” apontam para "
+                                 "contatos que não estão nele. Nada foi trocado.")
+
+
+def restaurar(zip_caminho: Path, pasta_dados: Path, agora: datetime, ajustar_config=None) -> dict:
+    """Troca os dados pelos do backup, todos de uma vez (arquivo.gravar_juntos): se der erro no
+    meio, os de antes voltam. `ajustar_config` mexe na configuração do backup antes de gravar
+    (as escolhas de backup são deste computador e não voltam com os dados)."""
+    manifesto = ler_manifesto(zip_caminho)  # confere o backup inteiro (e a versão) antes de mexer em algo
     if not any(n in esquema.DO_BACKUP for n in manifesto["arquivos"]):
         raise BackupInvalido("Esse backup não tem nenhum arquivo de dados.")
-    guarda = pasta_dados / PASTA_ANTES / f"{agora:%Y-%m-%d_%H-%M-%S}"
-    guarda.mkdir(parents=True, exist_ok=True)
+    guarda = _pasta_unica(pasta_dados / PASTA_ANTES, f"{agora:%Y-%m-%d_%H-%M-%S}")
     atuais_de_modelos = _arquivos_de_modelos(pasta_dados)
     for nome in [*esquema.DO_BACKUP, *atuais_de_modelos]:
         if (pasta_dados / nome).is_file():
             (guarda / nome).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(pasta_dados / nome, guarda / nome)
+            if (guarda / nome).read_bytes() != (pasta_dados / nome).read_bytes():
+                raise OSError(f"A cópia de segurança de {nome} não ficou igual. Nada foi trocado.")
+    trocas: dict[str, bytes | None] = {}
     with zipfile.ZipFile(zip_caminho) as z:
         for nome in manifesto["arquivos"]:
-            (pasta_dados / nome).parent.mkdir(parents=True, exist_ok=True)
-            temporario = pasta_dados / f"{nome}.tmp"
-            temporario.write_bytes(z.read(nome))
-            os.replace(temporario, pasta_dados / nome)
-    # Arquivo de modelo que não estava no backup: já foi guardado acima, sai da pasta.
-    for nome in atuais_de_modelos:
-        if nome not in manifesto["arquivos"]:
-            (pasta_dados / nome).unlink(missing_ok=True)
-    # Arquivo que existe agora mas não estava no backup (ex.: comandos.json novo): fica guardado e sai.
-    for nome in esquema.ARQUIVOS:
-        if nome not in manifesto["arquivos"] and (pasta_dados / nome).is_file():
-            (pasta_dados / nome).unlink()
+            trocas[nome] = z.read(nome)
+    if ajustar_config and esquema.CONFIG in trocas:
+        cfg = ajustar_config(json.loads(trocas[esquema.CONFIG].decode("utf-8")))
+        trocas[esquema.CONFIG] = json.dumps(cfg, ensure_ascii=False, indent=2).encode("utf-8")
+    # O que existe agora e não estava no backup (um modelo, um comandos.json novo): fica guardado e sai.
+    for nome in [*atuais_de_modelos, *esquema.ARQUIVOS]:
+        if nome not in trocas and (pasta_dados / nome).is_file():
+            trocas[nome] = None
+    # Backup sem contatos: os dados continuam no formato atual (sem o contatos.json, sobras da 1.5
+    # na pasta fariam a migração da 1.5 rodar de novo). Um backup nunca traz arquivos da 1.5.
+    if trocas.get(esquema.CONTATOS) is None:
+        vazio = {"versao": esquema.ARQUIVOS[esquema.CONTATOS]["versao"], "contatos": [], "a_conferir": []}
+        trocas[esquema.CONTATOS] = json.dumps(vazio).encode("utf-8")
+    try:
+        gravar_juntos(pasta_dados, [(pasta_dados / nome, conteudo) for nome, conteudo in trocas.items()])
+    except TrocaIncompleta:
+        raise
+    except OSError as e:
+        raise OSError(f"A restauração não terminou ({e.strerror or e}). "
+                      "Os dados de antes continuam como estavam.") from e
     return {**manifesto, "guardados_em": str(guarda)}
+
+
+def _pasta_unica(base: Path, nome: str) -> Path:
+    """Uma pasta nova (duas restaurações no mesmo segundo não usam a mesma)."""
+    for n in range(1, 1000):
+        pasta = base / (nome if n == 1 else f"{nome}_{n}")
+        try:
+            pasta.mkdir(parents=True)
+            return pasta
+        except FileExistsError:
+            continue
+    raise OSError("Não consegui criar a pasta para guardar os dados atuais.")

@@ -48,14 +48,16 @@ class ExtratoApi(ApiBase):
 
     @seguro
     def extrato_salvar_regra(self, nova: dict, antiga: dict | None = None):
-        regras = rg.adicionar(self._regras(), nova, antiga)
-        rg.salvar(config.caminho_regras(), regras)
+        with self._gravando():
+            regras = rg.adicionar(self._regras(), nova, antiga)
+            rg.salvar(config.caminho_regras(), regras)
         return {"regras": regras}
 
     @seguro
     def extrato_apagar_regra(self, regra: dict):
-        regras = rg.remover(self._regras(), regra)
-        rg.salvar(config.caminho_regras(), regras)
+        with self._gravando():
+            regras = rg.remover(self._regras(), regra)
+            rg.salvar(config.caminho_regras(), regras)
         return {"regras": regras}
 
     @seguro
@@ -69,8 +71,9 @@ class ExtratoApi(ApiBase):
         )
         if not escolha:
             return {"cancelado": True}
-        regras, qtd = rg.importar(self._regras(), Path(caminho_unico(escolha)))
-        rg.salvar(config.caminho_regras(), regras)
+        with self._gravando():
+            regras, qtd = rg.importar(self._regras(), Path(caminho_unico(escolha)))
+            rg.salvar(config.caminho_regras(), regras)
         return {"regras": regras, "qtd": qtd}
 
     @seguro
@@ -104,7 +107,7 @@ class ExtratoApi(ApiBase):
             salvo = fechamento.gerar(destino, itens, notas)
         except PermissionError:
             return {"erro": "Não consegui salvar: o arquivo está aberto no Excel? Feche e tente de novo."}
-        self._cfg = config.salvar({**self._cfg, "pasta_saida": str(salvo.parent)})
+        self._mudar_cfg({"pasta_saida": str(salvo.parent)})
         return {
             "caminho": str(salvo),
             "com_notas": notas is not None,

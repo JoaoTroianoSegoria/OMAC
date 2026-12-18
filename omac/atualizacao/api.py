@@ -22,6 +22,7 @@ from . import github as gh
 from . import troca
 
 ARQUIVO_RESULTADO = "atualizacao-resultado.json"
+PASTA_BACKUP_ANTES = "OMAC - backup antes de atualizar"
 MAX_VISTAS = 30
 
 
@@ -64,7 +65,8 @@ class AtualizacaoApi(ApiBase):
             "modo": self._cfg["atualizacao_modo"],
             "bits": gh.bits_do_programa(),
             "pode_64": troca.windows_de_64_bits(),
-            "anterior": sistema.rodando_como_exe() and (anterior / "OMAC.exe").is_file(),
+            "anterior": sistema.rodando_como_exe() and (anterior / "OMAC.exe").is_file()
+            and troca.e_do_atualizador(anterior),
             "disponivel": sistema.rodando_como_exe(),
         }
 
@@ -125,14 +127,14 @@ class AtualizacaoApi(ApiBase):
     def atualizacao_marcar_vistas(self, tags: list):
         """Modo desenvolvedor: o aviso dessas versões (com o commit de agora) já apareceu."""
         novas = [f"{t}@{self._versoes_vistas[t].commit}" for t in tags or [] if t in self._versoes_vistas]
-        vistas = [v for v in self._cfg["atualizacao_vistas"] if v not in novas] + novas
-        self._cfg = config.salvar({**self._cfg, "atualizacao_vistas": vistas[-MAX_VISTAS:]})
+        self._mudar_cfg(lambda cfg: {"atualizacao_vistas":
+                                     ([v for v in cfg["atualizacao_vistas"] if v not in novas] + novas)[-MAX_VISTAS:]})
         return {}
 
     @seguro
     def atualizacao_adiar(self):
         """Mais tarde: pergunta de novo no dia seguinte."""
-        self._cfg = config.salvar({**self._cfg, "atualizacao_adiada_em": date.today().isoformat()})
+        self._mudar_cfg({"atualizacao_adiada_em": date.today().isoformat()})
         return {}
 
     @seguro
@@ -140,7 +142,7 @@ class AtualizacaoApi(ApiBase):
         """Não mostrar de novo: até sair uma estável mais nova que esta."""
         if gh.numero_da_versao(versao) is None:
             return {"erro": "Versão desconhecida."}
-        self._cfg = config.salvar({**self._cfg, "atualizacao_ignorada": versao})
+        self._mudar_cfg({"atualizacao_ignorada": versao})
         return {}
 
     # --- Atualizar -----------------------------------------------------------------------
@@ -174,9 +176,11 @@ class AtualizacaoApi(ApiBase):
         try:
             pasta = troca.pasta_do_programa()
             troca.conferir_permissao(pasta)
+            troca.conferir_pastas_livres(pasta)
             self._backup_antes()
             nova = troca.pasta_nova(pasta)
             nova.mkdir(exist_ok=True)
+            troca.marcar(nova)
             p.update(etapa="baixando", total=versao.arquivos[bits].tamanho)
             zip_baixado = troca.baixar(versao.arquivos[bits], nova / gh.nome_do_arquivo(bits),
                                        lambda feito, total: p.update(feito=feito))
@@ -192,10 +196,16 @@ class AtualizacaoApi(ApiBase):
             p.update(etapa="erro", erro=f"Não consegui preparar a atualização ({e.strerror or e}). Nada foi trocado.")
 
     def _backup_antes(self):
-        """Os dados não mudam na troca, mas por garantia vai uma cópia para uma pasta ao lado deles."""
-        pasta_backup = config.pasta_dados().parent / "OMAC - backup antes de atualizar"
+        """Os dados não mudam na troca, mas por garantia vai uma cópia para uma pasta ao lado deles.
+        Com a hora no nome (1.20.2): duas atualizações no mesmo dia (modo desenvolvedor) não trocam
+        a cópia boa da manhã pela da tarde. Ficam as 12 mais novas."""
+        pasta_backup = config.pasta_dados().parent / PASTA_BACKUP_ANTES
         pasta_backup.mkdir(parents=True, exist_ok=True)
-        bk.fazer(config.pasta_dados(), str(pasta_backup), datetime.now())
+        with self._armazem.trava():  # o zip nunca pega uma gravação pela metade
+            if self._armazem.bloqueio:
+                raise gh.ErroDeAtualizacao("Os dados estão com um problema; a atualização parou para não guardar uma "
+                                           "cópia com defeito. " + self._armazem.bloqueio)
+            bk.fazer(config.pasta_dados(), str(pasta_backup), datetime.now(), com_hora=True)
 
     @seguro
     def atualizacao_progresso(self):
@@ -220,10 +230,11 @@ class AtualizacaoApi(ApiBase):
             return {"erro": "Só no .exe, no Windows."}
         pasta = troca.pasta_do_programa()
         anterior = troca.pasta_anterior(pasta)
-        if not (anterior / "OMAC.exe").is_file():
-            return {"erro": "Não há uma versão anterior guardada."}
+        if not (anterior / "OMAC.exe").is_file() or not troca.e_do_atualizador(anterior):
+            return {"erro": "Não há uma versão anterior guardada pelo atualizador."}
         try:
             troca.conferir_permissao(pasta)
+            troca.conferir_pastas_livres(pasta, menos=(anterior,))
             troca.conferir_que_abre(anterior, None, pasta.parent)
         except gh.ErroDeAtualizacao as e:
             return {"erro": str(e)}

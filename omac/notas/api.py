@@ -6,7 +6,7 @@ import os
 from datetime import date
 from pathlib import Path
 
-from .. import config, sistema
+from .. import sistema
 from ..contatos import contatos as ct
 from ..contatos import cpf as cpfs
 from ..nucleo import ApiBase, seguro
@@ -217,7 +217,7 @@ class NotasApi(ApiBase):
             salvo = exp.exportar(notas, destino, ano, mes)
         except PermissionError:
             return {"erro": "Não consegui salvar: o arquivo está aberto no Excel? Feche e tente de novo."}
-        self._cfg = config.salvar({**self._cfg, "pasta_saida": str(salvo.parent), "formato": formato})
+        self._mudar_cfg({"pasta_saida": str(salvo.parent), "formato": formato})
         return {"caminho": str(salvo), "qtd": len(notas)}
 
     # --- Como ler as notas (Configurações → Notas fiscais) --------------------------------
@@ -255,9 +255,9 @@ class NotasApi(ApiBase):
         except FormatoInvalido as e:
             return {"erro": str(e)}
         dependente = self._cfg["servico_dependente"] if servico_dependente is None else servico_dependente
-        self._cfg = config.salvar({**self._cfg, "formato_arquivo": formato,
-                                   "servico_esperado": " ".join(str(servico or "").split()),
-                                   "servico_dependente": " ".join(str(dependente or "").split())})
+        self._mudar_cfg({"formato_arquivo": formato,
+                         "servico_esperado": " ".join(str(servico or "").split()),
+                         "servico_dependente": " ".join(str(dependente or "").split())})
         return {"config": self._cfg}
 
     @seguro

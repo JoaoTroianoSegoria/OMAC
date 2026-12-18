@@ -88,7 +88,9 @@ async function fazerBackupAgora() {
 
 async function verificarBackup() {
   const r = await api().backup_verificar();
-  if (r.erro) return;
+  // Só um erro da chamada para aqui. A resposta de um backup que falhou também traz "erro" (o motivo,
+  // para o aviso abaixo): antes da 1.20.2 ela parava aqui e o aviso nunca aparecia.
+  if (r.erro && !("feito" in r)) return;
   aplicarBackup(r);
   if (r.feito) {
     mostrarToast("Backup automático feito.");
@@ -132,7 +134,16 @@ async function escolherBackupParaRestaurar() {
 }
 
 async function restaurarBackup() {
-  const r = await api().backup_restaurar(backup.restaurando.caminho);
+  // Um clique só: um segundo clique enquanto troca restauraria de novo por cima.
+  const botao = $('#bk-restaurar [data-acao="bk-confirmar"]');
+  if (botao.disabled) return;
+  botao.disabled = true;
+  let r;
+  try {
+    r = await api().backup_restaurar(backup.restaurando.caminho);
+  } finally {
+    botao.disabled = false;
+  }
   if (r.erro) {
     $("#bk-restaurar-erro").textContent = r.erro;
     $("#bk-restaurar-erro").hidden = false;

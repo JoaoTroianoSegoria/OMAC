@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import threading
 import traceback
+from contextlib import contextmanager
 from datetime import date
 from functools import wraps
 from pathlib import Path
 
 from . import APP_NOME, APP_NOME_COMPLETO, __version__, config, sistema
-from .dados import Armazem, migracoes
+from .dados import Armazem, DadosIlegiveis, migracoes
+from .dados.arquivo import recuperar_pendentes
 from .notas.leitor import Regras
 from .notas.servico import ServicoNotas
 
@@ -46,8 +48,9 @@ class ApiBase:
     def __init__(self):
         self._janela = None
         pasta = config.pasta_dados()
-        # Antes de ler qualquer coisa: passa os dados de uma versão antiga para o formato atual.
-        erro = migracoes.preparar(pasta)
+        # Antes de ler qualquer coisa: um arquivo que ficou no meio de uma troca (o computador
+        # desligou) volta para o lugar, e os dados de uma versão antiga passam para o formato atual.
+        erro = recuperar_pendentes(pasta) or migracoes.preparar(pasta)
         self._armazem = Armazem(pasta)
         self._armazem.bloqueio = erro
         self._cfg = config.carregar()
@@ -72,10 +75,26 @@ class ApiBase:
             "erro_dados": self._armazem.bloqueio,
         }
 
+    @contextmanager
+    def _gravando(self):
+        """Para gravar fora do armazém (configuração, regras): a mesma trava e o mesmo "só leitura"."""
+        with self._armazem.trava():
+            if self._armazem.bloqueio:
+                raise DadosIlegiveis(self._armazem.bloqueio)
+            yield
+
+    def _mudar_cfg(self, mudar) -> dict:
+        """Grava mudanças na configuração (um dict, ou uma função da configuração atual que devolve
+        o dict). Sob a trava das gravações: uma restauração no meio nunca é desfeita por uma tela
+        que gravou a configuração antiga."""
+        with self._gravando():
+            novas = mudar(self._cfg) if callable(mudar) else mudar
+            self._cfg = config.salvar({**self._cfg, **(novas or {})})
+            return self._cfg
+
     @seguro
     def salvar_config(self, novas: dict):
-        self._cfg = config.salvar({**self._cfg, **(novas or {})})
-        return self._cfg
+        return self._mudar_cfg(novas or {})
 
     @seguro
     def escolher_pasta(self, chave: str = "pasta_notas"):
@@ -88,7 +107,7 @@ class ApiBase:
         if not escolha:
             return {"cancelado": True}
         pasta = caminho_unico(escolha)
-        self._cfg = config.salvar({**self._cfg, chave: pasta})
+        self._mudar_cfg({chave: pasta})
         return {"pasta": pasta, "config": self._cfg}
 
     @seguro

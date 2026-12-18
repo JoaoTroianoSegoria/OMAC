@@ -10,6 +10,7 @@ Regras (valem para qualquer arquivo novo):
 from __future__ import annotations
 
 import copy
+import re
 
 CONTATOS = "contatos.json"
 TRATAMENTOS = "tratamentos.json"
@@ -89,6 +90,12 @@ def completar_item(arquivo: str, item: dict, lista: str | None = None) -> dict:
     padrao = listas[lista] if lista else next(iter(listas.values()))
     return {**copy.deepcopy(padrao), **item}
 
+
+# A subpasta dos arquivos dos modelos e as extensões que o OMAC guarda (modelos/modelos.py).
+PASTA_MODELOS = "modelos"
+EXTENSOES_DE_MODELO = (".pdf", ".docx", ".doc", ".odt", ".rtf", ".txt", ".png", ".jpg", ".jpeg")
+# Nome de um arquivo de modelo guardado pelo OMAC: id + extensão conhecida. Nada de pastas no meio.
+RE_ARQUIVO_DE_MODELO = re.compile(r"^[0-9a-f]{12}(" + "|".join(re.escape(e) for e in EXTENSOES_DE_MODELO) + r")$")
 
 # O que vai no backup. O cache das notas fica de fora: ele é refeito lendo os PDFs.
 DO_BACKUP = [CONFIG, *ARQUIVOS, REGRAS]

@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+import json
+
 import shutil
 from datetime import date
 from pathlib import Path
@@ -49,10 +51,39 @@ CARTOES_ANTIGOS = {
 }
 
 
+# Arquivos do formato atual que a migração grava: se algum já existe, ela não pode rodar por cima.
+GRAVADOS_PELA_MIGRACAO = [esquema.TRATAMENTOS, esquema.ATENDIMENTOS, esquema.LEMBRETES, esquema.NOTAS_ENVIADAS]
+CHAVES_DA_1_5 = ("lembrete_nome", "lembrete_telefone")
+
+
+def tem_dados_da_1_5(pasta: Path) -> bool:
+    """Só o que é exclusivo da 1.5: os arquivos antigos ou a configuração no formato antigo.
+    (Ter só um config.json não diz nada: a versão atual também tem.)"""
+    if any((pasta / nome).exists() for nome in ANTIGOS):
+        return True
+    try:
+        cfg = json.loads((pasta / esquema.CONFIG).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(cfg, dict):
+        return False
+    cartoes = cfg.get("inicio_cartoes")
+    cartoes_antigos = isinstance(cartoes, list) and any(
+        isinstance(c, dict) and c.get("id") in CARTOES_ANTIGOS and c.get("id") not in ("hoje", "resumo")
+        for c in cartoes)
+    return any(cfg.get(k) for k in CHAVES_DA_1_5) or cartoes_antigos
+
+
 def precisa_migrar(pasta: Path) -> bool:
     if (pasta / esquema.CONTATOS).exists():
         return False
-    return any((pasta / nome).exists() for nome in [*ANTIGOS, esquema.CONFIG])
+    return tem_dados_da_1_5(pasta)
+
+
+def misturado(pasta: Path) -> list[str]:
+    """Dados da 1.5 e arquivos do formato atual ao mesmo tempo, sem contatos.json (uma migração
+    que parou no meio, por exemplo): os arquivos atuais que a migração apagaria."""
+    return [n for n in GRAVADOS_PELA_MIGRACAO if (pasta / n).exists()]
 
 
 def copiar_antigos(pasta: Path) -> Path:
@@ -208,6 +239,12 @@ def preparar(pasta: Path) -> str:
     """Roda ao abrir o app. Devolve "" ou a mensagem de erro (e aí nada é gravado)."""
     if not precisa_migrar(pasta):
         return ""
+    atuais = misturado(pasta)
+    if atuais:
+        # Rodar a migração agora apagaria o que está nesses arquivos (lembretes, notas enviadas…).
+        return ("Os dados estão misturados: há arquivos da versão 1.5 e também do formato novo ("
+                + ", ".join(atuais) + "), sem o arquivo de contatos. Para não apagar nada, o OMAC não "
+                "vai mexer neles. Restaure um backup em Configurações → Backup.")
     try:
         migrar_da_1_5(pasta)
     except (OSError, ValueError, KeyError, TypeError) as e:
