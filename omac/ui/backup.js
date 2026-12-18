@@ -91,6 +91,7 @@ async function fazerBackupAgora() {
   if (r.pasta_mudou) return mostrarToast(PASTA_MUDOU, { erro: true });
   const extra = r.copiados ? ` e ${plural(r.copiados, "arquivo copiado", "arquivos copiados")} das notas e extratos` : "";
   if (r.arquivos_erro) return mostrarToast(`Backup dos dados feito, mas faltou copiar notas ou extratos. ${r.arquivos_erro}`, { erro: true });
+  backup.avisados.clear();  // deu certo: se falhar de novo mais tarde, avisa
   toastDeArquivo(`Backup feito${extra}.`, r.arquivo);
 }
 

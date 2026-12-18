@@ -80,8 +80,9 @@ class BackupApi(ApiBase):
                                         "cópia com defeito. " + self._armazem.bloqueio)
             if dados:
                 try:
-                    # Com a trava das gravações: o zip nunca pega uma operação pela metade.
-                    with self._armazem.trava():
+                    # Com a trava das gravações: o zip nunca pega uma operação pela metade. E confere o
+                    # bloqueio de novo, já com ela: a gravação que estava na frente pode ter falhado.
+                    with self._gravando():
                         zip_feito = str(bk.fazer(pasta_dados, cfg["backup_pasta"], agora))
                 except (OSError, bk.BackupInvalido) as e:
                     traceback.print_exc()

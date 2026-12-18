@@ -301,6 +301,33 @@ def test_so_leitura_nao_copia_nem_os_arquivos(api):
     assert list(api.pendrive.iterdir()) == []
 
 
+def test_bloqueio_que_surge_enquanto_o_backup_espera_a_trava(api, monkeypatch):
+    """Codex, rodada 21: a gravação que estava na frente falhou e bloqueou os dados."""
+    import threading
+    segurando, soltar, r = threading.Event(), threading.Event(), {}
+
+    def gravacao_que_falha():
+        with api._armazem.trava():
+            segurando.set()
+            soltar.wait(5)
+            api._armazem.bloqueio = "Uma troca ficou pela metade."
+
+    original = api._gravando
+
+    def esperando():
+        soltar.set()  # o backup já passou da primeira conferência e vai esperar a trava
+        return original()
+
+    monkeypatch.setattr(api, "_gravando", esperando)
+    gravacao = threading.Thread(target=gravacao_que_falha)
+    gravacao.start()
+    assert segurando.wait(5)
+    r = api.backup_verificar()
+    gravacao.join(5)
+    assert r["falhou"] and "pela metade" in r["erro"]
+    assert list(api.pendrive.iterdir()) == []
+
+
 # --- Contatos: dependentes de uma vez só ---------------------------------------------------------
 
 
