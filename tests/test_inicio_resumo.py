@@ -211,7 +211,7 @@ def test_api_painel_avisa_do_backup(api):
     assert api.inicio_painel()["widgets"]["hoje"]["backup"]["atrasado"] is True
     api._cfg.update(backup_ultimo=f"{date.today().isoformat()}T10:00:00")
     assert api._widget_hoje(date.today())["backup"] == {"pasta": False, "automatico": False, "dias": 0,
-                                                         "erro": "", "atrasado": False}
+                                                         "erro": "", "arquivos_erro": "", "atrasado": False}
 
 
 def test_widgets_seguem_a_escolha_da_pessoa():

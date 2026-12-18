@@ -43,10 +43,8 @@ class AtendimentosApi(ApiBase):
             pendente = fc.pendencia(a, nota, int(a["data"][:4]) in anos_com_notas)
             por_id[a["id"]] = {"nota_numero": numero, "nota_situacao": nota, "pendente": pendente,
                                "mes": fc.mes_na_ficha(a, pendente, hoje)}
-        ultima = self._servico_notas.ultima()
-        presos = ultima.sem_acesso if sem_ler and ultima else []
         return {"por_id": por_id, "notas_lidas": notas is not None, "notas_sem_ler": sem_ler,
-                "nota_presa": presos[0] if presos else "",
+                "nota_presa": self._servico_notas.preso() if sem_ler else "",
                 "valores": {n.numero: int(round(n.valor * 100)) for n in notas or []},
                 "competencias": {n.numero: n.competencia.isoformat() for n in notas or []}}
 

@@ -29,6 +29,7 @@ class InicioApi(ApiBase):
             "automatico": cfg["backup_automatico"],
             "dias": dias,
             "erro": cfg["backup_erro"],
+            "arquivos_erro": cfg["backup_arquivos_erro"] if cfg["backup_arquivos"] else "",
             # Sem backup há mais de um mês (ou nunca): vale lembrar, mesmo sem o automático.
             "atrasado": dias is None or dias > 31,
         }}

@@ -89,7 +89,7 @@ class ApiBase:
         que gravou a configuração antiga."""
         with self._gravando():
             novas = mudar(self._cfg) if callable(mudar) else mudar
-            self._cfg = config.salvar({**self._cfg, **(novas or {})})
+            self._cfg = config.salvar(config.juntar(self._cfg, novas or {}))
             return self._cfg
 
     @seguro

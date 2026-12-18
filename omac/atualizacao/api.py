@@ -51,10 +51,6 @@ class AtualizacaoApi(ApiBase):
         return self.__dict__.setdefault("_trava_do_preparo", threading.Lock())
 
     @seguro
-    def atualizacao_disponivel_aqui(self):
-        return {"disponivel": sistema.rodando_como_exe()}
-
-    @seguro
     def atualizacao_info(self):
         """Para Configurações → Sistema → Atualizações."""
         pasta = troca.pasta_do_programa()
@@ -163,6 +159,8 @@ class AtualizacaoApi(ApiBase):
             return {"erro": "Este Windows é de 32 bits: escolha o programa de 32 bits."}
         if not gh.pode_trocar_sozinho(versao):
             return {"erro": "Essa versão é de antes da troca automática. Baixe pelo navegador."}
+        if not versao.arquivos[bits].sha256:
+            return {"erro": troca.SEM_SOMA}
         with self._trava_preparo:
             if self._preparo.get("etapa") in ("backup", "baixando", "conferindo"):
                 return {"erro": "Já tem uma atualização em andamento."}

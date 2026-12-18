@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 import zipfile
 from calendar import monthrange
 from datetime import date, datetime, timedelta
@@ -62,17 +63,27 @@ def ultima_data_marcada(cfg: dict, hoje: date) -> date:
     return date(anterior.year, anterior.month, min(dia, monthrange(anterior.year, anterior.month)[1]))
 
 
-def esta_na_hora(cfg: dict, agora: datetime) -> bool:
-    """Se o dia marcado caiu com o computador desligado, faz na próxima abertura."""
+def vencidos(cfg: dict, agora: datetime) -> tuple[bool, bool]:
+    """O que o automático tem para fazer: (o .zip dos dados, a cópia das notas e dos extratos).
+    Separados (1.21.1): tentar de novo só a cópia não pode gerar .zip novo a cada dia, que tiraria
+    os antigos da pasta. Se o dia marcado caiu com o computador desligado, faz na próxima abertura."""
     if not cfg["backup_automatico"] or not cfg["backup_pasta"]:
-        return False
-    if not cfg["backup_ultimo"]:
-        return True
+        return False, False
+    marcada = ultima_data_marcada(cfg, agora.date())
+    arquivos = cfg["backup_arquivos"] and (bool(cfg["backup_arquivos_erro"])
+                                           or _antes_de(cfg["backup_arquivos_ultimo"], marcada))
+    return _antes_de(cfg["backup_ultimo"], marcada), arquivos
+
+
+def esta_na_hora(cfg: dict, agora: datetime) -> bool:
+    return any(vencidos(cfg, agora))
+
+
+def _antes_de(feito: str, marcada: date) -> bool:
     try:
-        ultimo = datetime.fromisoformat(cfg["backup_ultimo"]).date()
-    except ValueError:
+        return datetime.fromisoformat(feito).date() < marcada
+    except ValueError:  # nunca feito
         return True
-    return ultimo < ultima_data_marcada(cfg, agora.date())
 
 
 def dias_desde(cfg: dict, hoje: date) -> int | None:
@@ -143,25 +154,117 @@ def limpar_antigos(pasta: Path, guardar: int = GUARDAR) -> list[str]:
     return apagados
 
 
+class CopiaIncompleta(Exception):
+    """A cópia das notas ou dos extratos não foi completa. `copiados`: quantos arquivos foram."""
+
+    def __init__(self, motivo: str, copiados: int = 0):
+        super().__init__(motivo)
+        self.copiados = copiados
+
+
+# Arquivos que o Windows e o Office criam sozinhos (o "~$" é a trava de uma planilha aberta).
+_SOBRAS = re.compile(r"^(~\$.*|thumbs\.db|desktop\.ini|\.omac-.*\.tmp)$", re.IGNORECASE)
+MAX_FALHAS = 20  # o pendrive saiu no meio: não insiste em milhares de arquivos
+
+
 def espelhar(origem: str, destino: Path) -> int:
-    """Copia para `destino` o que é novo ou mudou em `origem` (com as subpastas). Nunca apaga."""
-    if not origem or not Path(origem).is_dir():
+    """Copia para `destino` o que é novo ou mudou em `origem` (com as subpastas). Nunca apaga.
+    Copia o que der; se algo ficou de fora, termina com CopiaIncompleta (1.21.1). Antes de copiar,
+    quem chama confere as pastas com `conferir_pastas`."""
+    if not origem:
         return 0
-    copiados = 0
     raiz = Path(origem)
-    for arquivo in raiz.rglob("*"):
-        if not arquivo.is_file():
-            continue
-        alvo = destino / arquivo.relative_to(raiz)
-        st = arquivo.stat()
-        if alvo.exists():
-            at = alvo.stat()
-            if at.st_size == st.st_size and int(at.st_mtime) == int(st.st_mtime):
-                continue
-        alvo.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(arquivo, alvo)
-        copiados += 1
+    if not raiz.is_dir():
+        raise CopiaIncompleta(f"não encontrei a pasta “{origem}”")
+    copiados, falhas = 0, []
+
+    class Desistir(Exception):
+        pass
+
+    def falhou(e: OSError):
+        falhas.append(e)
+        if len(falhas) >= MAX_FALHAS:
+            raise Desistir
+
+    try:
+        for pasta, _, nomes in os.walk(raiz, onerror=falhou):
+            for nome in nomes:
+                if _SOBRAS.match(nome):
+                    continue
+                arquivo = Path(pasta) / nome
+                try:
+                    copiados += _copiar_se_mudou(arquivo, destino / arquivo.relative_to(raiz))
+                except OSError as e:
+                    falhou(e)
+    except Desistir:
+        pass
+    if falhas:
+        qual = Path(str(falhas[0].filename or "")).name
+        quantos = "1 item" if len(falhas) == 1 else f"{len(falhas)} itens ou mais" if len(falhas) >= MAX_FALHAS \
+            else f"{len(falhas)} itens"
+        raise CopiaIncompleta(f"não consegui copiar {quantos}" + (f" (“{qual}”: " if qual else " (")
+                              + f"{falhas[0].strerror or falhas[0]})", copiados)
     return copiados
+
+
+def conferir_pastas(base: Path, espelhos: dict[str, tuple[str, Path]]) -> dict[str, str]:
+    """`espelhos`: {nome: (origem, destino)}. Devolve {nome: motivo} dos que não podem ser copiados.
+
+    Olha todos juntos (1.21.1): o destino de um pode ser onde ficam os originais do outro, e a cópia
+    passaria por cima deles. E uma pasta dentro da própria cópia cresceria a cada vez."""
+    base = base.resolve()
+    origens = {nome: Path(o).resolve() for nome, (o, _) in espelhos.items() if o}
+    destinos = {nome: d.resolve() for nome, (_, d) in espelhos.items()}
+    motivos = {}
+    for nome, origem in origens.items():
+        destino = destinos[nome]
+        # A cópia escreveria onde ficam originais (dele ou do outro)? Ou copiaria uma cópia?
+        dentro = next((o for o in origens.values() if o.is_relative_to(destino)), None)
+        em_volta = next((o for o in origens.values() if destino.is_relative_to(o) or base.is_relative_to(o)), None)
+        if dentro or any(origem.is_relative_to(d) for d in destinos.values()):
+            motivos[nome] = (f"a pasta “{dentro or origem}” fica dentro das cópias do backup; escolha outra pasta "
+                             "para o backup, ou a pasta original")
+        elif em_volta:
+            motivos[nome] = f"a pasta do backup fica dentro de “{em_volta}”; escolha outra pasta para o backup"
+    return motivos
+
+
+def _igual(arquivo: Path, copia: Path) -> bool:
+    """A cópia é deste arquivo, como ele está agora? Data e tamanho iguais bastam. Datas quase iguais
+    tanto podem ser o arredondamento do pendrive (FAT: 2 segundos) como uma mudança: aí compara o
+    conteúdo."""
+    st, at = arquivo.stat(), copia.stat()
+    if st.st_size != at.st_size:
+        return False
+    diferenca = abs(st.st_mtime_ns - at.st_mtime_ns)
+    return diferenca == 0 or (diferenca <= 2_000_000_000 and _mesmo_conteudo(arquivo, copia))
+
+
+def _mesmo_conteudo(a: Path, b: Path) -> bool:
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        while bloco := fa.read(1 << 20):
+            if bloco != fb.read(1 << 20):
+                return False
+        return not fb.read(1)
+
+
+def _copiar_se_mudou(arquivo: Path, alvo: Path) -> bool:
+    if alvo.exists() and _igual(arquivo, alvo):
+        return False
+    alvo.parent.mkdir(parents=True, exist_ok=True)
+    # Parou no meio: a cópia boa de antes continua lá. O temporário é um nome só desta cópia.
+    fd, parcial = tempfile.mkstemp(prefix=".omac-", suffix=".tmp", dir=alvo.parent)
+    os.close(fd)
+    try:
+        shutil.copy2(arquivo, parcial)
+        os.replace(parcial, alvo)
+    except OSError:
+        try:
+            os.unlink(parcial)
+        except OSError:
+            pass
+        raise
+    return True
 
 
 # --- Restaurar ----------------------------------------------------------------------------

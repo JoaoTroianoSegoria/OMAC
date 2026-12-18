@@ -46,7 +46,11 @@ def test_baixar_confere_tamanho_e_sha256(tmp_path, monkeypatch):
     with pytest.raises(gh.ErroDeAtualizacao, match="diferente"):
         troca.baixar(gh.Arquivo("https://exemplo/b.zip", len(dados), "0" * 64), tmp_path / "b.zip")
     with pytest.raises(gh.ErroDeAtualizacao, match="diferente"):
-        troca.baixar(gh.Arquivo("https://exemplo/b.zip", len(dados) + 1), tmp_path / "c.zip")
+        troca.baixar(gh.Arquivo("https://exemplo/b.zip", len(dados) + 1, certo.sha256), tmp_path / "c.zip")
+    # Sem o SHA-256 do GitHub nem começa a baixar (1.21.1).
+    monkeypatch.setattr(troca, "urlopen", lambda *a, **k: pytest.fail("não deveria baixar"))
+    with pytest.raises(gh.ErroDeAtualizacao, match="SHA-256"):
+        troca.baixar(gh.Arquivo("https://exemplo/d.zip", len(dados)), tmp_path / "d.zip")
     assert not (tmp_path / "b.zip").exists() and not list(tmp_path.glob("*.part"))
 
 

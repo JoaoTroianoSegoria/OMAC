@@ -41,7 +41,11 @@ class ServicoNotas:
         pasta = self._pasta()
         if not pasta:
             raise SemPasta("Escolha a pasta das notas primeiro.")
-        if not Path(pasta).is_dir():
+        try:
+            existe = Path(pasta).is_dir()
+        except OSError as e:  # rede ou permissão: para quem usa as notas, é como não ter a pasta (1.21.1)
+            raise SemPasta(f"Não consegui abrir a pasta “{pasta}” ({e.strerror or e}).") from e
+        if not existe:
             raise SemPasta(f"Não encontrei a pasta “{pasta}”. Ela foi movida ou renomeada?")
         return Path(pasta)
 
@@ -97,6 +101,16 @@ class ServicoNotas:
     def ultima(self) -> Varredura | None:
         """A última leitura feita, de qualquer pasta, sem ler nada."""
         return self._ultima
+
+    def preso(self) -> str:
+        """O PDF que não abriu na última leitura; "" se não houver ou se a pasta inteira sumiu."""
+        try:
+            pasta = str(self.pasta())
+        except SemPasta:
+            return ""
+        if self._ultima is None or self._pasta_lida != pasta:
+            return ""
+        return self._ultima.sem_acesso[0] if self._ultima.sem_acesso else ""
 
     def atual(self) -> Varredura:
         """A última leitura da pasta escolhida, ou uma nova."""

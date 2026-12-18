@@ -42,13 +42,15 @@ const api = () => window.pywebview.api;
 
 /* Um script vazio ou cortado não gera erro nenhum: sem esta conferência, a tela fica muda. */
 const MODULOS_ESPERADOS = ["inicio", "relatorio", "notas", "extrato", "lembretes", "modelos", "contatos", "tratamentos", "atendimentos",
-  "backup", "resumo", "atualizacao", "configuracoes", "emitir", "menu", "mensagem", "textos"];
+  "backup", "resumo", "atualizacao", "configuracoes", "emitir", "menu", "mensagem", "textos",
+  "config", "cfgMenu"];
+const ARQUIVO_DO_MODULO = { config: "cfg-menu", cfgMenu: "cfg-menu" };
 
 async function conferirModulos() {
   for (const nome of MODULOS_ESPERADOS.filter((m) => !modulos[m])) {
     let detalhe = "";
     try {
-      const resposta = await fetch(`${nome}.js`);
+      const resposta = await fetch(`${ARQUIVO_DO_MODULO[nome] || nome}.js`);
       detalhe = `HTTP ${resposta.status}, ${(await resposta.text()).length} letras`;
     } catch (e) {
       detalhe = `não abriu (${e.message})`;

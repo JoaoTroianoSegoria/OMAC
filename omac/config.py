@@ -57,8 +57,10 @@ PADRAO = {
     "backup_dia_semana": 0,  # 0 = segunda ... 6 = domingo
     "backup_dia_mes": 1,  # 1 a 28
     "backup_arquivos": False,  # guardar também as notas e os extratos
-    "backup_ultimo": "",  # data e hora do último backup que deu certo
+    "backup_ultimo": "",  # data e hora do último backup (o .zip dos dados) que deu certo
     "backup_erro": "",  # o que deu errado na última tentativa automática
+    "backup_arquivos_ultimo": "",  # a última cópia completa das notas e dos extratos (1.21.1)
+    "backup_arquivos_erro": "",  # por que a última cópia das notas e dos extratos não foi completa
 }
 
 _VALIDOS = {
@@ -111,6 +113,18 @@ def salvar(cfg: dict) -> dict:
     return cfg
 
 
+def juntar(cfg: dict, novas: dict) -> dict:
+    """`cfg` com as mudanças. Trocou a pasta do backup, das notas ou dos extratos: o que a situação do
+    backup dizia era das pastas de antes, e não vale mais (1.21.1)."""
+    trocou = {k for k in ("backup_pasta", "pasta_notas", "pasta_extratos") if novas.get(k, cfg[k]) != cfg[k]}
+    zerar = {}
+    if trocou:
+        zerar.update(backup_arquivos_ultimo="", backup_arquivos_erro="")
+    if "backup_pasta" in trocou:
+        zerar.update(backup_ultimo="", backup_erro="")
+    return {**cfg, **zerar, **novas}
+
+
 def normalizar(cfg: dict) -> dict:
     limpo = {k: cfg.get(k, v) for k, v in PADRAO.items()}
     for chave, opcoes in _VALIDOS.items():
@@ -128,7 +142,8 @@ def normalizar(cfg: dict) -> dict:
                   "assistente_nome", "chave_pix", "atualizacao_adiada_em", "site_nota",
                   "formato_arquivo", "servico_esperado", "servico_dependente",
                   "emissao_categoria",
-                  "backup_pasta", "backup_ultimo", "backup_erro"):
+                  "backup_pasta", "backup_ultimo", "backup_erro",
+                  "backup_arquivos_ultimo", "backup_arquivos_erro"):
         limpo[chave] = str(limpo[chave] or "")
     try:
         limpo["lembrete_fechamento_dia"] = min(28, max(0, int(limpo["lembrete_fechamento_dia"])))
