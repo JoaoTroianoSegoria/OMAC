@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="configuracoes.css">
   <link rel="stylesheet" href="emitir.css">
   <link rel="stylesheet" href="inicio.css">
+  <link rel="stylesheet" href="resumo.css">
   <link rel="stylesheet" href="menu.css">
   <link rel="stylesheet" href="ficha.css">
   <link rel="stylesheet" href="mensagens.css">
@@ -258,7 +259,7 @@
       <section class="view" id="view-relatorio" aria-labelledby="t-relatorio" hidden>
         <header class="topo">
           <div>
-            <h1 id="t-relatorio">Relatório mensal</h1>
+            <h1 id="t-relatorio" tabindex="-1">Relatório mensal</h1>
             <p class="sub" id="rel-sub">Notas e extrato do mês, pela <strong>data de competência</strong></p>
           </div>
           <div class="topo-acoes">
@@ -269,7 +270,7 @@
             <button class="btn" data-acao="exportar" data-formato="csv" data-rel-acao="notas" title="Exportar como CSV" disabled>
               <svg class="ic"><use href="#i-baixar"/></svg><span>CSV</span>
             </button>
-            <button class="btn btn-primario" data-acao="exportar" data-formato="xlsx" data-rel-acao="notas" disabled>
+            <button class="btn btn-primario" data-acao="exportar" data-formato="xlsx" data-rel-acao="notas" title="Exportar Excel" disabled>
               <svg class="ic"><use href="#i-baixar"/></svg><span>Exportar Excel</span>
             </button>
             <button class="btn btn-primario" id="ext-exportar" data-acao="ext-exportar" data-rel-acao="extrato" title="Planilha do mês com extrato, notas e resumo" hidden disabled>
@@ -285,39 +286,6 @@
           <button class="escolha" data-acao="rel-aba" data-aba="regras" aria-pressed="false">Regras do extrato</button>
         </div>
         <p class="rel-lidas" id="rel-lidas" role="status" hidden><svg class="ic"><use href="#i-ok"/></svg><span></span></p>
-        </div>
-
-        <div class="barra vidro" id="rel-barra">
-          <div class="campo campo-pasta" data-rel-pasta="notas">
-            <span class="rotulo-campo">Pasta das notas</span>
-            <div class="pasta-linha">
-              <svg class="ic ic-suave"><use href="#i-pasta"/></svg>
-              <span class="pasta-texto" id="pasta-texto" data-pasta="pasta_notas">Nenhuma pasta escolhida</span>
-              <button class="btn btn-peq" data-acao="escolher-pasta" data-chave="pasta_notas">Alterar</button>
-              <button class="btn btn-peq btn-icone" data-acao="abrir-pasta" data-chave="pasta_notas" title="Abrir a pasta no Explorador" aria-label="Abrir a pasta no Explorador">
-                <svg class="ic"><use href="#i-abrir"/></svg>
-              </button>
-            </div>
-          </div>
-          <div class="campo campo-pasta" data-rel-pasta="extrato" hidden>
-            <span class="rotulo-campo">Pasta dos extratos</span>
-            <div class="pasta-linha">
-              <svg class="ic ic-suave"><use href="#i-pasta"/></svg>
-              <span class="pasta-texto" data-pasta="pasta_extratos">Nenhuma pasta escolhida</span>
-              <button class="btn btn-peq" data-acao="escolher-pasta" data-chave="pasta_extratos">Alterar</button>
-              <button class="btn btn-peq btn-icone" data-acao="abrir-pasta" data-chave="pasta_extratos" title="Abrir a pasta no Explorador" aria-label="Abrir a pasta no Explorador">
-                <svg class="ic"><use href="#i-abrir"/></svg>
-              </button>
-            </div>
-          </div>
-          <div class="campo" hidden>
-            <label class="rotulo-campo" for="sel-mes">Mês</label>
-            <span class="select"><select id="sel-mes" data-sel-mes></select></span>
-          </div>
-          <div class="campo" hidden>
-            <label class="rotulo-campo" for="sel-ano">Ano</label>
-            <span class="select"><select id="sel-ano" data-sel-ano></select></span>
-          </div>
         </div>
 
         <!-- Aba: notas fiscais -->
@@ -336,7 +304,23 @@
           </div>
 
           <div id="painel-notas" hidden>
-            <div class="barra vidro rel-pesquisa">
+            <div class="resumo" id="resumo">
+              <div class="cartao">
+                <span class="cartao-rotulo">Notas no mês</span>
+                <strong class="cartao-valor" id="res-qtd">0</strong>
+              </div>
+              <div class="cartao">
+                <span class="cartao-rotulo">Valor total</span>
+                <strong class="cartao-valor" id="res-total"></strong>
+              </div>
+              <div id="rel-entrega">
+                <span class="cartao-rotulo"><i class="marca-cor cor-pago"></i><span id="rel-enviadas"></span></span>
+                <span class="cartao-rotulo"><i class="marca-cor cor-receber"></i><span id="rel-faltam"></span></span>
+                <div class="prop" aria-hidden="true"><i class="cor-pago"></i><i class="cor-receber"></i></div>
+              </div>
+            </div>
+
+            <div class="barra rel-pesquisa">
               <div class="campo campo-texto rel-busca">
                 <label class="rotulo-campo" for="rel-busca">Pesquisar notas</label>
                 <span class="ct-busca-caixa"><svg class="ic"><use href="#i-busca"/></svg><input id="rel-busca" type="search" autocomplete="off" placeholder="Nome, dependente, número, valor ou data"></span>
@@ -361,37 +345,19 @@
               </div>
             </div>
 
-            <div class="resumo" id="resumo">
-              <div class="cartao vidro">
-                <span class="cartao-rotulo">Notas no mês</span>
-                <strong class="cartao-valor" id="res-qtd">0</strong>
-              </div>
-              <div class="cartao vidro">
-                <span class="cartao-rotulo">Valor total</span>
-                <strong class="cartao-valor" id="res-total"></strong>
-              </div>
-              <button class="cartao vidro cartao-avisos" id="res-avisos-cartao" data-acao="ver-avisos">
-                <span class="cartao-rotulo">Avisos</span>
-                <strong class="cartao-valor" id="res-avisos">0</strong>
-              </button>
-            </div>
-
             <div class="faixa faixa-info vidro" id="faixa-canceladas" hidden>
               <svg class="ic"><use href="#i-cancelada"/></svg>
               <div><strong id="canceladas-titulo"></strong><ul class="lista-simples" id="canceladas-lista"></ul></div>
             </div>
 
-            <div class="faixa faixa-aviso faixa-recolhivel vidro" id="faixa-avisos" data-recolhivel="notas" hidden tabindex="-1">
-              <svg class="ic"><use href="#i-alerta"/></svg>
-              <div class="faixa-corpo">
-                <button type="button" class="faixa-cab" data-acao="alternar-avisos" aria-controls="avisos-lista">
-                  <strong>Confira antes de mandar para a contabilidade</strong>
-                  <span class="faixa-qtd"></span>
-                  <span class="faixa-acao"></span>
-                  <svg class="ic faixa-seta"><use href="#i-seta"/></svg>
-                </button>
-                <ul class="lista-simples" id="avisos-lista"></ul>
-              </div>
+            <div class="rel-avisos" id="faixa-avisos" data-recolhivel="notas" hidden>
+              <button type="button" class="rel-alerta faixa-cab" id="res-avisos-cartao" data-acao="alternar-avisos" aria-controls="avisos-lista">
+                <svg class="ic"><use href="#i-alerta"/></svg>
+                <span><strong class="faixa-qtd" id="res-avisos"></strong> antes de mandar para a contabilidade</span>
+                <span class="faixa-acao"></span>
+                <svg class="ic faixa-seta"><use href="#i-seta"/></svg>
+              </button>
+              <ul class="lista-simples" id="avisos-lista"></ul>
             </div>
 
             <div class="tabela-caixa vidro" id="tabela-caixa">
@@ -403,8 +369,7 @@
                     <th scope="col" class="c-num">Nº</th>
                     <th scope="col">Paciente</th>
                     <th scope="col" class="c-valor">Valor</th>
-                    <th scope="col" class="c-data">Emissão</th>
-                    <th scope="col" class="c-data">Competência</th>
+                    <th scope="col" class="c-data">Emissão<span class="so-leitor"> e competência</span></th>
                     <th scope="col" class="c-acao c-acao-nota"><span class="so-leitor">Enviar, abrir e renomear o PDF</span></th>
                   </tr>
                 </thead>
@@ -415,7 +380,7 @@
                     <td></td>
                     <th scope="row" id="rod-qtd">Total</th>
                     <td class="c-valor" id="rod-total"></td>
-                    <td colspan="3"></td>
+                    <td colspan="2"></td>
                   </tr>
                 </tfoot>
               </table>
@@ -451,36 +416,31 @@
 
           <div class="painel-coluna" id="ext-painel" hidden>
             <div class="resumo" id="ext-resumo">
-              <div class="cartao vidro">
-                <span class="cartao-rotulo">Entradas</span>
-                <strong class="cartao-valor" id="ext-entradas"></strong>
+              <div class="ext-fluxos">
+                <span>Entradas</span><span class="ext-trilho cor-pago"><i></i></span><strong id="ext-entradas"></strong>
+                <span>Saídas</span><span class="ext-trilho cor-nao"><i></i></span><strong id="ext-saidas"></strong>
               </div>
-              <div class="cartao vidro">
-                <span class="cartao-rotulo">Saídas</span>
-                <strong class="cartao-valor" id="ext-saidas"></strong>
-              </div>
-              <div class="cartao vidro">
+              <div class="cartao">
                 <span class="cartao-rotulo">Saldo no fim do mês</span>
                 <strong class="cartao-valor" id="ext-saldo"></strong>
               </div>
-              <button class="cartao vidro cartao-avisos" id="ext-preencher-cartao" data-acao="ext-filtro" data-filtro="preencher">
-                <span class="cartao-rotulo">A preencher</span>
-                <strong class="cartao-valor" id="ext-preencher">0</strong>
-              </button>
             </div>
 
-            <div class="faixa faixa-aviso faixa-recolhivel vidro" id="ext-faixa-avisos" data-recolhivel="extrato" hidden>
-              <svg class="ic"><use href="#i-alerta"/></svg>
-              <div class="faixa-corpo">
-                <button type="button" class="faixa-cab" data-acao="alternar-avisos" aria-controls="ext-avisos">
-                  <strong>Confira antes de mandar para a contabilidade</strong>
-                  <span class="faixa-qtd"></span>
-                  <span class="faixa-acao"></span>
-                  <svg class="ic faixa-seta"><use href="#i-seta"/></svg>
-                </button>
-                <ul class="lista-simples" id="ext-avisos"></ul>
-              </div>
+            <div class="rel-avisos" id="ext-faixa-avisos" data-recolhivel="extrato" hidden>
+              <button type="button" class="rel-alerta faixa-cab" data-acao="alternar-avisos" aria-controls="ext-avisos">
+                <svg class="ic"><use href="#i-alerta"/></svg>
+                <span><strong class="faixa-qtd"></strong> antes de mandar para a contabilidade</span>
+                <span class="faixa-acao"></span>
+                <svg class="ic faixa-seta"><use href="#i-seta"/></svg>
+              </button>
+              <ul class="lista-simples" id="ext-avisos"></ul>
             </div>
+
+            <button class="rel-alerta" id="ext-preencher-cartao" data-acao="ext-filtro" data-filtro="preencher" hidden>
+              <svg class="ic"><use href="#i-alerta"/></svg>
+              <span>A preencher <strong id="ext-preencher"></strong></span>
+              <span class="faixa-acao">Ver lançamentos</span>
+            </button>
 
             <div class="escolhas ext-filtros" id="ext-filtros">
               <button class="escolha" data-acao="ext-filtro" data-filtro="todos">Todos</button>
@@ -489,21 +449,10 @@
               <button class="escolha" data-acao="ext-filtro" data-filtro="preencher">A preencher</button>
             </div>
 
-            <div class="tabela-caixa vidro" id="ext-tabela-caixa">
-              <table class="tabela ext-tabela">
-                <caption class="so-leitor" id="ext-legenda"></caption>
-                <thead>
-                  <tr>
-                    <th scope="col" class="c-data">Data</th>
-                    <th scope="col">Operação</th>
-                    <th scope="col">Descrição no banco</th>
-                    <th scope="col" class="c-valor">Valor</th>
-                    <th scope="col" class="c-valor">Saldo</th>
-                  </tr>
-                </thead>
-                <tbody id="ext-corpo"></tbody>
-              </table>
-            </div>
+            <section id="ext-tabela-caixa" aria-labelledby="ext-legenda">
+              <h2 class="so-leitor" id="ext-legenda"></h2>
+              <div id="ext-corpo"></div>
+            </section>
 
             <div class="vazio vidro" id="ext-vazio" hidden>
               <span class="vazio-icone"><svg class="ic"><use id="ext-vazio-ic" href="#i-banco"/></svg></span>
@@ -517,47 +466,34 @@
 
         <!-- Aba: regras do extrato -->
         <div class="painel-coluna" id="ext-regras" hidden>
-          <form class="grupo vidro form-regra" id="form-regra">
+          <form class="form-regra" id="form-regra" aria-labelledby="form-regra-titulo">
             <h2 id="form-regra-titulo">Nova regra</h2>
-            <p class="dica">Quando esse texto aparecer no extrato, o OMAC escreve a operação na planilha. Serve para todos os meses.</p>
             <div class="form-regra-campos">
-              <div class="campo">
-                <label class="rotulo-campo" for="regra-sentido">Vale para</label>
+              <div class="campo-texto">
+                <label for="regra-quando">Quando aparecer</label>
+                <input id="regra-quando" type="text" autocomplete="off" placeholder="Texto do extrato" required>
+              </div>
+              <div>
+                <label for="regra-sentido">numa<span class="so-leitor"> entrada ou saída</span></label>
                 <span class="select"><select id="regra-sentido">
-                  <option value="saida">Saída</option>
-                  <option value="entrada">Entrada</option>
-                </select></span>
+                  <option value="saida">saída</option>
+                  <option value="entrada">entrada</option>
+                </select></span>,
               </div>
-              <div class="campo campo-texto">
-                <label class="rotulo-campo" for="regra-quando">Quando aparecer</label>
-                <input id="regra-quando" type="text" autocomplete="off" placeholder="Ex.: NOME DO FORNECEDOR" required>
-              </div>
-              <div class="campo campo-texto">
-                <label class="rotulo-campo" for="regra-operacao">Colocar na planilha</label>
-                <input id="regra-operacao" type="text" autocomplete="off" list="regra-sugestoes" placeholder="Ex.: COMPRA DE MATERIAL" required>
+              <div class="campo-texto">
+                <label for="regra-operacao">escrever<span class="so-leitor"> a operação na planilha</span></label>
+                <input id="regra-operacao" type="text" autocomplete="off" list="regra-sugestoes" placeholder="Operação" required>
                 <datalist id="regra-sugestoes"></datalist>
               </div>
+              <div class="form-regra-acoes">
+                <button class="btn btn-primario" type="submit"><svg class="ic"><use href="#i-mais"/></svg><span id="form-regra-salvar">Adicionar regra</span></button>
+                <button class="btn" type="button" id="form-regra-cancelar" data-acao="ext-regra-cancelar" hidden>Cancelar</button>
+              </div>
             </div>
-            <div class="form-regra-acoes">
-              <button class="btn btn-primario" type="submit"><svg class="ic"><use href="#i-mais"/></svg><span id="form-regra-salvar">Adicionar regra</span></button>
-              <button class="btn" type="button" id="form-regra-cancelar" data-acao="ext-regra-cancelar" hidden>Cancelar</button>
-            </div>
+            <p class="dica">As regras preenchem a coluna Operação da planilha em todos os meses.</p>
           </form>
 
-          <div class="tabela-caixa vidro">
-            <table class="tabela">
-              <caption class="so-leitor">Regras de preenchimento da coluna Operação</caption>
-              <thead>
-                <tr>
-                  <th scope="col" class="c-sentido">Vale para</th>
-                  <th scope="col">Quando aparecer</th>
-                  <th scope="col">Colocar na planilha</th>
-                  <th scope="col" class="c-acoes-regra"><span class="so-leitor">Ações</span></th>
-                </tr>
-              </thead>
-              <tbody id="regras-corpo"></tbody>
-            </table>
-          </div>
+          <div id="regras-corpo"></div>
 
           <div class="regras-arquivo">
             <p class="dica">Para usar as mesmas regras em outro computador, salve em um arquivo e carregue lá.</p>
@@ -566,16 +502,48 @@
           </div>
         </div>
 
-        <!-- Notas escolhidas: ficam aqui embaixo enquanto a pesquisa muda -->
-        <div class="rel-ilha vidro" id="rel-ilha" role="region" aria-label="Notas escolhidas" hidden>
-          <div class="rel-ilha-info">
-            <strong id="rel-ilha-titulo"></strong>
-            <span class="rel-ilha-total" id="rel-ilha-total"></span>
-            <button class="btn btn-peq" type="button" data-acao="rel-limpar-selecao">Limpar</button>
+        <div class="barra" id="rel-barra">
+          <div class="campo campo-pasta" data-rel-pasta="notas">
+            <span class="so-leitor">Pasta das notas</span>
+            <div class="pasta-linha">
+              <svg class="ic ic-suave"><use href="#i-pasta"/></svg>
+              <span class="pasta-texto" id="pasta-texto" data-pasta="pasta_notas">Nenhuma pasta escolhida</span>
+              <button class="btn btn-peq" data-acao="escolher-pasta" data-chave="pasta_notas">Alterar</button>
+              <button class="btn btn-peq btn-icone" data-acao="abrir-pasta" data-chave="pasta_notas" title="Abrir a pasta no Explorador" aria-label="Abrir a pasta no Explorador">
+                <svg class="ic"><use href="#i-abrir"/></svg>
+              </button>
+            </div>
           </div>
-          <ul class="rel-ilha-lista" id="rel-ilha-lista" aria-label="Notas escolhidas"></ul>
-          <button class="btn btn-primario rel-ilha-enviar" type="button" data-acao="rel-enviar-lote"><svg class="ic"><use href="#i-whats"/></svg><span>Enviar</span></button>
+          <div class="campo campo-pasta" data-rel-pasta="extrato" hidden>
+            <span class="so-leitor">Pasta dos extratos</span>
+            <div class="pasta-linha">
+              <svg class="ic ic-suave"><use href="#i-pasta"/></svg>
+              <span class="pasta-texto" data-pasta="pasta_extratos">Nenhuma pasta escolhida</span>
+              <button class="btn btn-peq" data-acao="escolher-pasta" data-chave="pasta_extratos">Alterar</button>
+              <button class="btn btn-peq btn-icone" data-acao="abrir-pasta" data-chave="pasta_extratos" title="Abrir a pasta no Explorador" aria-label="Abrir a pasta no Explorador">
+                <svg class="ic"><use href="#i-abrir"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="campo" hidden>
+            <label class="rotulo-campo" for="sel-mes">Mês</label>
+            <span class="select"><select id="sel-mes" data-sel-mes></select></span>
+          </div>
+          <div class="campo" hidden>
+            <label class="rotulo-campo" for="sel-ano">Ano</label>
+            <span class="select"><select id="sel-ano" data-sel-ano></select></span>
+          </div>
         </div>
+
+        <div class="rel-ilha flutua" id="rel-ilha" role="region" aria-label="Notas escolhidas" hidden>
+          <button class="rel-ilha-info" type="button" data-acao="bolha" data-alvo="rel-ilha-lista" aria-expanded="false" aria-controls="rel-ilha-lista">
+            <span aria-live="polite"><strong id="rel-ilha-titulo"></strong> · <span id="rel-ilha-total"></span></span>
+            <svg class="ic"><use href="#i-seta"/></svg>
+          </button>
+          <button class="btn btn-peq" type="button" data-acao="rel-limpar-selecao">Limpar</button>
+          <button class="btn btn-primario" type="button" data-acao="rel-enviar-lote"><svg class="ic"><use href="#i-whats"/></svg><span>Enviar</span></button>
+        </div>
+        <ul class="bolha flutua" id="rel-ilha-lista" popover aria-label="Notas escolhidas"></ul>
       </section>
 
       <!-- ============ WHATSAPP ============ -->
@@ -1202,41 +1170,42 @@
           </div>
           <div class="topo-acoes">
             <button class="btn olho" type="button" data-acao="olho" aria-pressed="false" aria-label="Mostrar os valores" title="Mostrar os valores"><svg class="ic"><use href="#i-olho-fechado"/></svg><span>Valores</span></button>
-            <div class="campo rs-campo-ano">
-              <label class="rotulo-campo" for="rs-ano">Ano</label>
-              <span class="select"><select id="rs-ano"></select></span>
+            <div class="rs-anos">
+              <button class="btn-linha" type="button" id="rs-anterior" aria-label="Ano anterior" disabled><svg class="ic"><use href="#i-seta"/></svg></button>
+              <label class="so-leitor" for="rs-ano">Ano</label>
+              <select id="rs-ano"></select>
+              <button class="btn-linha" type="button" id="rs-proximo" aria-label="Próximo ano" disabled><svg class="ic"><use href="#i-seta"/></svg></button>
             </div>
           </div>
         </header>
 
-        <div class="faixa faixa-aviso vidro" id="rs-sem-notas" hidden>
-          <svg class="ic"><use href="#i-alerta"/></svg>
-          <span id="rs-sem-notas-texto"></span>
-        </div>
-
         <div class="resumo">
-          <div class="cartao vidro">
+          <div class="cartao">
             <span class="cartao-rotulo">Faturamento no ano</span>
             <strong class="cartao-valor" id="rs-total"></strong>
           </div>
-          <div class="cartao vidro">
+          <div class="cartao">
             <span class="cartao-rotulo" id="rs-media-rotulo">Média por mês</span>
             <strong class="cartao-valor" id="rs-media"></strong>
           </div>
-          <div class="cartao vidro">
+          <button class="cartao" type="button" data-acao="rs-abrir-mes" disabled>
             <span class="cartao-rotulo">Melhor mês</span>
             <strong class="cartao-valor" id="rs-melhor"></strong>
-          </div>
-          <div class="cartao vidro">
+          </button>
+          <button class="cartao" type="button" data-acao="rs-abrir-mes" disabled>
             <span class="cartao-rotulo">Pior mês</span>
             <strong class="cartao-valor" id="rs-pior"></strong>
-          </div>
+          </button>
         </div>
 
-        <section class="grupo vidro rs-grafico-caixa" aria-labelledby="rs-grafico-titulo">
-          <h2 id="rs-grafico-titulo">Faturamento das notas por mês</h2>
-          <p class="dica" id="rs-comparacao"></p>
+        <section class="rs-grafico-caixa" aria-labelledby="rs-grafico-titulo">
+          <div class="rs-legenda">
+            <h2 id="rs-grafico-titulo">Faturamento das notas por mês</h2>
+            <span id="rs-banco" hidden>Entradas do banco</span>
+          </div>
           <div class="rs-grafico" id="rs-grafico"></div>
+          <p class="dica" id="rs-comparacao"></p>
+          <p class="dica" id="rs-sem-notas" hidden><span id="rs-sem-notas-texto"></span></p>
         </section>
 
         <div class="tabela-caixa vidro">
