@@ -1,5 +1,5 @@
 /* Ficha do paciente (ficha.js) */
-.ficha .modal-corpo { gap: 1.1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+.ficha .modal-corpo { gap: 1.1rem; } /* quem rola é a janela, como nas outras */
 .ficha-topo, .ficha-vinculo { display: flex; align-items: center; gap: .8rem; overflow-wrap: anywhere; }
 .ficha-topo .btn-linha { flex: none; }
 .ficha-nome-bloco { flex: 1; min-width: 0; }

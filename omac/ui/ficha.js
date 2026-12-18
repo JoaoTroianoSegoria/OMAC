@@ -42,7 +42,7 @@ async function abrirFicha(contatoId, { empilhar = false, voltando = false } = {}
   desenharFichaDoPaciente(r);
   const janela = $("#ficha");
   if (!janela.open) janela.showModal();
-  $("#ficha-corpo").scrollTop = 0;
+  $("#ficha").scrollTop = 0;
 }
 
 function inicialDe(nome) {

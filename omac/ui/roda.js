@@ -22,7 +22,7 @@ function fonteDaRoda() {
     return {
       ano: estado.ano, mes: estado.mes, ir: mudarMes,
       meses: (notas ? notasEstado.dados?.competencias : extrato.dados?.meses) || [],
-      nome: notas ? ["nota", "notas"] : ["lançamento", "lançamentos"], curto: ["lanç.", "lanç."],
+      nome: notas ? ["nota", "notas"] : ["lançamento", "lançamentos"], curto: notas ? null : ["lanç.", "lanç."],
       parada: notas && notasEstado.escopo !== "mes", // pesquisando no ano ou num período: o mês não vale
     };
   }

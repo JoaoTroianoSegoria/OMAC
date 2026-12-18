@@ -21,7 +21,8 @@
 [data-contraste="alto"] .msg-balao { --balao: var(--folha); border: 2px solid var(--texto); }
 [data-contraste="alto"] .msg-balao::after { background: var(--texto); }
 #msg-texto { field-sizing: content; min-height: 4.4rem; max-height: 45vh; padding: 0; border: 0; background: none; resize: vertical; }
-#msg-texto-campo:focus-within { outline: 2px solid var(--foco); outline-offset: 2px; }
+#msg-texto-campo:focus-within { box-shadow: inset 0 0 0 2px var(--foco); }
+#msg-texto-campo:focus-within::after { background: var(--foco); }
 #msg-texto:focus { outline: none; }
 #form-msg:has(#msg-passo:not([hidden])) > :is(#msg-busca-campo, #msg-destinos-campo, #msg-tipos, #msg-envio, #msg-falta) { display: none; }
 #msg-passo { display: flex; align-items: center; gap: .75rem; font-size: 1.06rem; }
