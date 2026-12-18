@@ -209,7 +209,7 @@ def test_enviar_nota_guarda_o_contato_pelo_responsavel(api):
     assert "*Assistente João:*" in preparada["mensagem"]
 
     enviada = api.notas_enviar_lote([803], r["contato_id"], preparada["contato_id"], preparada["nome"],
-                                    "(61) 90000-0000", preparada["mensagem"])
+                                    "(61) 90000-0000", preparada["mensagem"], conferencia=_conf(api, [803]))
     assert enviada["pdf_copiado"] is True
     assert api.abertos[0].startswith(f"whatsapp://send?phone={TEL}")
     assert _uma_nota(api, 803)[1]["telefone"] == TEL
@@ -226,7 +226,7 @@ def test_contato_ja_cadastrado_da_o_telefone_da_nota(api):
 
 
 def test_telefone_invalido_nao_abre_nem_guarda(api):
-    r = api.notas_enviar_lote([801], "", "", "ANA BEATRIZ MOREIRA", "123", "oi")
+    r = api.notas_enviar_lote([801], "", "", "ANA BEATRIZ MOREIRA", "123", "oi", conferencia=_conf(api, [801]))
     assert "telefone" in r["erro"]
     assert api.abertos == []
     assert api.contatos_listar()["contatos"] == []
@@ -234,7 +234,7 @@ def test_telefone_invalido_nao_abre_nem_guarda(api):
 
 def test_web_abre_o_site(api):
     api._cfg["whatsapp_destino"] = "web"
-    api.notas_enviar_lote([801], "", "", "ANA BEATRIZ MOREIRA", "61900000000", "oi")
+    api.notas_enviar_lote([801], "", "", "ANA BEATRIZ MOREIRA", "61900000000", "oi", conferencia=_conf(api, [801]))
     assert api.abertos[0].startswith("https://web.whatsapp.com/")
 
 
@@ -247,7 +247,7 @@ def test_aplicativo_ausente_cai_no_site(api, monkeypatch):
         abertos.append(url)
 
     monkeypatch.setattr(sistema, "abrir_link", abrir)
-    assert "erro" not in api.notas_enviar_lote([801], "", "", "ANA BEATRIZ MOREIRA", "61900000000", "oi")
+    assert "erro" not in api.notas_enviar_lote([801], "", "", "ANA BEATRIZ MOREIRA", "61900000000", "oi", conferencia=_conf(api, [801]))
     assert abertos[0].startswith("https://wa.me/")
 
 
@@ -255,7 +255,7 @@ def test_sem_copiar_o_pdf_mostra_na_pasta(api, monkeypatch):
     mostrados = []
     monkeypatch.setattr(sistema, "copiar_arquivos", lambda c: False)
     monkeypatch.setattr(sistema, "mostrar_na_pasta", mostrados.append)
-    r = api.notas_enviar_lote([801], "", "", "ANA BEATRIZ MOREIRA", "61900000000", "oi")
+    r = api.notas_enviar_lote([801], "", "", "ANA BEATRIZ MOREIRA", "61900000000", "oi", conferencia=_conf(api, [801]))
     assert r["pdf_copiado"] is False
     assert mostrados[0].name.startswith("NFS-e Nº 000000801")
 
@@ -488,3 +488,8 @@ def test_api_categorias_e_comandos(api):
     assert [c["nome"] for c in r["categorias"]] == ["Depois do atendimento", "Geral"]
     # Gravado em comandos.json, que entra no backup.
     assert api._armazem.ler("comandos.json")["categorias"][1]["comandos"][0]["texto"] == "8h às 18h"
+
+
+def _conf(api, numeros):
+    """A conferência dos PDFs que a prévia daria (1.21.0: o envio confere)."""
+    return api._lote(numeros)[2]

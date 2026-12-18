@@ -27,6 +27,7 @@ class NotasApi(ApiBase):
             return {"erro": f"Não encontrei a pasta “{pasta}”. Ela foi movida ou renomeada?"}
 
         v = self._servico_notas.ler()
+        self._notas_na_tela = v
         notas = v.do_mes(int(ano), int(mes))
         return {
             "notas": self._notas_para_js(notas),
@@ -41,7 +42,12 @@ class NotasApi(ApiBase):
     @seguro
     def notas_conferir(self):
         """Chamado quando o OMAC volta para a frente: só diz se a pasta mudou (não lê nada)."""
-        return {"mudou": self._servico_notas.mudou()}
+        return {"mudou": self._servico_notas.mudou() or self._tela_desatualizada()}
+
+    def _tela_desatualizada(self) -> bool:
+        """O envio releu a pasta (ServicoNotas.fresca) depois que a lista apareceu na tela (1.21.0)."""
+        na_tela = getattr(self, "_notas_na_tela", None)
+        return na_tela is not None and na_tela is not self._servico_notas.ultima()
 
     def _leitura_das_notas(self) -> dict:
         s = self._servico_notas
@@ -199,8 +205,12 @@ class NotasApi(ApiBase):
     @seguro
     def exportar(self, ano: int, mes: int, formato: str):
         lida = self._servico_notas.ja_lida()
-        if lida is None:
-            return {"erro": "Atualize a lista de notas antes de exportar."}
+        if lida is None or self._tela_desatualizada():  # exporta só o que está na tela
+            return {"erro": "As notas da pasta mudaram. Atualize a lista de notas antes de exportar."
+                    if lida else "Atualize a lista de notas antes de exportar."}
+        if lida.sem_acesso:
+            return {"erro": f"Não consegui abrir “{lida.sem_acesso[0]}”, e a planilha sairia incompleta. Feche o PDF "
+                            "se ele estiver aberto, atualize a lista e exporte de novo."}
         ano, mes = int(ano), int(mes)
         formato = "csv" if formato == "csv" else "xlsx"
         notas = lida.do_mes(ano, mes)

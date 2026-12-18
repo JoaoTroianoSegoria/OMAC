@@ -18,22 +18,27 @@
  *     enviar,                 // async ({destino, telefone, texto, tipo, colar}) => resposta do Python
  *     depois,                 // (resposta) => {passo, acoes: [{rotulo, acao, primario}]} | null
  *     aoEnviar,               // (resposta) => ..., quando fecha logo depois de abrir a conversa
+ *     aoFechar,               // () => ..., quando a janela fecha por qualquer caminho, opcional
  *     registro,               // (destino, tipo, resposta) => {tipo, paciente_id, contato_id?, papel?}: histórico
  *   })
  *
  * Histórico (1.18.0): com `registro`, depois de abrir a conversa a janela pergunta "Conseguiu
  * enviar?". "Enviei" guarda no histórico (Lembretes → Mensagens); "Não enviei" só fecha. Quem usa
- * `depois` (notas, envio em fila) chama registrarEnvioDaJanela() no botão dele de "Já enviei".
+ * `depois` (notas, envio em fila) chama registrarEnvioDaJanela(op) no botão dele de "Já enviei".
+ *
+ * Respostas atrasadas (1.21.0): quem busca algo antes de abrir usa `prepararJanela`; quem espera
+ * algo com a janela aberta guarda o `op` e só mexe nela se `janelaAtual(op)`.
  */
 "use strict";
 
-const janelaMsg = { op: null, destino: "", tipo: "", nomeBuscado: "", acoesDepois: [], enviado: null };
+const janelaMsg = { op: null, destino: "", tipo: "", nomeBuscado: "", acoesDepois: [], pedido: 0 };
 
 modulos.mensagem = {
   ligar() {
     $("#form-msg").addEventListener("submit", (e) => { e.preventDefault(); enviarDaJanelaMensagem(); });
     $("#msg-contato").addEventListener("change", trocarContatoDaMensagem);
-    $("#msg").addEventListener("close", () => { janelaMsg.op = null; });
+    // O aviso de que fechou chega um instante depois: se outra já abriu, não é dela (1.21.0).
+    $("#msg").addEventListener("close", () => { if (!$("#msg").open) janelaFechou(); });
   },
 };
 
@@ -47,12 +52,44 @@ Object.assign(acoes, {
     $("#msg").close();
     falta.acao();
   },
-  "msg-depois": (alvo) => janelaMsg.acoesDepois[Number(alvo.dataset.indice)]?.acao(),
+  "msg-depois": async (alvo) => {
+    const op = janelaMsg.op;
+    if (!op || op.agindo) return;  // dois cliques em "Já enviei" valem um
+    op.agindo = true;
+    try {
+      await janelaMsg.acoesDepois[Number(alvo.dataset.indice)]?.acao();
+    } finally {
+      op.agindo = false;
+    }
+  },
 });
 
+/* A janela aberta agora é a `op`? */
+const janelaAtual = (op) => !!op && janelaMsg.op === op && $("#msg").open;
+
+function janelaFechou() {
+  const op = janelaMsg.op;
+  janelaMsg.op = null;
+  op?.aoFechar?.();
+}
+
+/* Espera o que a próxima janela precisa. Devolve null se, enquanto isso, a pessoa pediu ou abriu
+ * outra janela, ou fechou a que estava aberta: a resposta atrasada não passa na frente. */
+async function prepararJanela(promessa) {
+  const aberta = $("#msg").open;
+  if (!aberta) janelaFechou();  // o aviso de que a anterior fechou pode chegar durante a espera
+  const { op } = janelaMsg;
+  const pedido = ++janelaMsg.pedido;
+  const r = await promessa;
+  return janelaMsg.pedido === pedido && janelaMsg.op === op && $("#msg").open === aberta ? r : null;
+}
+
 function abrirJanelaMensagem(op) {
+  if (!$("#msg").open) janelaFechou();  // idem
+  janelaMsg.pedido += 1;
   janelaMsg.op = op;
-  janelaMsg.enviado = null;
+  janelaMsg.trocando = false;  // uma troca da janela anterior não vale aqui
+  janelaMsg.trocas = (janelaMsg.trocas || 0) + 1;
   janelaMsg.tipo = op.tipo || (op.tipos && op.tipos[0] ? op.tipos[0].id : "");
   janelaMsg.nomeBuscado = op.busca ? op.busca.valor : "";
   $("#msg-itens").replaceChildren(...(op.itens || []));
@@ -147,30 +184,46 @@ async function trocarContatoDaMensagem() {
   // O "change" também vem ao sair do campo: com o mesmo nome, não apaga o telefone digitado.
   if (normalizarNome(nome) === normalizarNome(janelaMsg.nomeBuscado)) return;
   janelaMsg.nomeBuscado = nome;
+  // 1.21.0: enquanto troca, nada de enviar para o contato de antes; só a troca mais nova vale.
+  const vez = (janelaMsg.trocas = (janelaMsg.trocas || 0) + 1);
+  janelaMsg.trocando = true;
+  $("#msg-enviar").disabled = true;
   const contato = op.busca.contatos.find((c) => normalizarNome(c.nome) === normalizarNome(nome));
   const parte = await op.busca.trocar(nome, contato || null);
-  if (!parte || janelaMsg.op !== op) return;
-  Object.assign(op, parte);
+  if (!janelaAtual(op) || vez !== janelaMsg.trocas) return;
+  janelaMsg.trocando = false;
+  $("#msg-erro").hidden = true;
+  if (parte.erro) erroNaJanelaMensagem(parte.erro);
+  Object.assign(op, parte.erro ? { destinos: [], escolhido: "" } : parte);  // deu erro: sem destino até trocar de novo
   desenharDestinosDaMensagem(op.escolhido);
 }
 
 async function enviarDaJanelaMensagem() {
   const op = janelaMsg.op;
   const destino = destinoDaMensagem();
-  if (!op || !destino || faltaDaMensagem()) return;
+  if (!op || !destino || faltaDaMensagem() || janelaMsg.trocando || op.enviando) return;
   $("#msg-erro").hidden = true;
   const colar = op.colar ? $("#msg-colar").checked : false;
-  const r = await op.enviar({ destino, telefone: $("#msg-telefone").value, texto: $("#msg-texto").value, tipo: janelaMsg.tipo, colar });
-  if (r && r.erro) {
-    // Um aviso comum ficaria escondido atrás da janela.
-    $("#msg-erro").textContent = r.erro;
-    $("#msg-erro").hidden = false;
+  // O que foi mandado fica guardado agora: a janela pode fechar ou virar outra antes da resposta (1.21.0).
+  const mensagem = $("#msg-texto").value;
+  const tipo = janelaMsg.tipo;
+  let r;
+  op.enviando = true;
+  try {
+    r = await op.enviar({ destino, telefone: $("#msg-telefone").value, texto: mensagem, tipo, colar });
+  } finally {
+    op.enviando = false;
+  }
+  if (r && r.erro) return erroDaJanela(op, r.erro);
+  if (!janelaAtual(op)) {
+    op.aoEnviar?.(r);
+    mostrarToast("A conversa abriu no WhatsApp, mas a janela já estava fechada: nada foi marcado como enviado.");
     return;
   }
-  janelaMsg.enviado = op.registro ? { ...op.registro(destino, janelaMsg.tipo, r || {}), texto: $("#msg-texto").value } : null;
-  if (janelaMsg.enviado) {
-    janelaMsg.enviado.contato_id ||= destino.contato_id;
-    janelaMsg.enviado.papel ??= destino.papel || "";
+  op.enviado = op.registro ? { ...op.registro(destino, tipo, r || {}), texto: mensagem } : null;
+  if (op.enviado) {
+    op.enviado.contato_id ||= destino.contato_id;
+    op.enviado.papel ??= destino.papel || "";
   }
   const depois = op.depois ? op.depois(r) : op.registro ? confirmarEnvio(op, r) : null;
   if (!depois) {
@@ -202,14 +255,9 @@ function mostrarPassoDaMensagem(depois) {
 
 /* "Conseguiu enviar?" (1.18.0): Enviei guarda no histórico; Não enviei só fecha. */
 function confirmarEnvio(op, resposta) {
-  let tratado = false;
-  const fechar = () => {
-    tratado = true;
-    $("#msg").close();
-    op.aoEnviar?.(resposta);
-  };
-  // Fechou com Esc ou no X: conta como "Não enviei" (a tela de trás ainda se atualiza).
-  $("#msg").addEventListener("close", () => { if (!tratado) op.aoEnviar?.(resposta); }, { once: true });
+  // Por qualquer caminho (botão, Esc ou X) a tela de trás se atualiza; fechar sem responder = "Não enviei".
+  op.aoFechar = () => op.aoEnviar?.(resposta);
+  const fechar = () => $("#msg").close();
   return {
     passo: "A conversa abriu no WhatsApp. Conseguiu enviar?",
     acoes: [
@@ -218,9 +266,9 @@ function confirmarEnvio(op, resposta) {
         rotulo: "Enviei",
         primario: true,
         acao: async () => {
-          const registro = await registrarEnvioDaJanela();
+          const registro = await registrarEnvioDaJanela(op);
           if (registro === false) return;
-          fechar();
+          if (janelaAtual(op)) fechar();
           avisarRegistro(registro);
         },
       },
@@ -228,17 +276,16 @@ function confirmarEnvio(op, resposta) {
   };
 }
 
-/* Guarda no histórico o que acabou de ser enviado pela janela. Devolve o registro, null (nada para
- * guardar) ou false (deu erro, mostrado na janela). */
-async function registrarEnvioDaJanela() {
-  const enviado = janelaMsg.enviado;
-  if (!enviado) return null;
-  const r = await api().mensagens_registrar(enviado);
+/* Guarda no histórico o que foi enviado pela janela `op` (mesmo que ela já tenha fechado). Devolve
+ * o registro, null (nada para guardar) ou false (deu erro, mostrado nela ou num aviso). */
+async function registrarEnvioDaJanela(op) {
+  if (!op || !op.enviado) return null;
+  const r = await api().mensagens_registrar(op.enviado);
   if (r.erro) {
-    erroNaJanelaMensagem(r.erro);
+    erroDaJanela(op, r.erro);
     return false;
   }
-  janelaMsg.enviado = null;
+  op.enviado = null;
   return r.registro;
 }
 
@@ -254,6 +301,12 @@ function avisarRegistro(registro, texto = "Guardei no histórico de mensagens.")
 }
 
 /* Para quem chamou: erro dentro da janela (ex.: ao marcar como enviada). */
+/* Erro de algo pedido pela janela `op`: aparece nela; se ela já fechou ou virou outra, num aviso. */
+function erroDaJanela(op, texto) {
+  if (janelaAtual(op)) erroNaJanelaMensagem(texto);
+  else mostrarToast(texto, { erro: true });
+}
+
 function erroNaJanelaMensagem(texto) {
   $("#msg-erro").textContent = texto;
   $("#msg-erro").hidden = false;

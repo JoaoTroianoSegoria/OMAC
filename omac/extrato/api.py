@@ -95,7 +95,11 @@ class ExtratoApi(ApiBase):
         if not itens:
             return {"erro": "Não há lançamentos neste mês para exportar."}
 
-        notas = self._servico_notas.do_mes(ano, mes)
+        leitura = self._servico_notas.completa()
+        if leitura is None and self._cfg["pasta_notas"]:  # sem pasta escolhida, a planilha sai só com o extrato
+            return {"erro": "Não consegui ler a pasta das notas inteira, e a planilha sairia incompleta. Confira se ela "
+                            "existe e se nenhum PDF está aberto em outro programa, e exporte de novo."}
+        notas = None if leitura is None else leitura.do_mes(ano, mes)
 
         destino = self._dialogo_salvar(
             fechamento.nome_sugerido(ano, mes), "xlsx", "Planilha do Excel",

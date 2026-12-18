@@ -1067,7 +1067,7 @@
         <div class="faixa faixa-info vidro" id="pg-sem-pasta" hidden>
           <svg class="ic"><use href="#i-notas"/></svg>
           <div class="pg-faixa-corpo">
-            <span>Escolha a pasta das notas para o OMAC marcar sozinho as notas já emitidas.</span>
+            <span id="pg-sem-pasta-texto"></span>
             <button class="btn btn-peq" data-acao="escolher-pasta" data-chave="pasta_notas">Escolher pasta</button>
           </div>
         </div>
@@ -2162,6 +2162,7 @@
       <p class="confirmar-texto" id="confirmar-texto"></p>
       <div class="modal-acoes">
         <button class="btn" type="submit" value="nao">Cancelar</button>
+        <button class="btn" type="submit" value="outro" id="confirmar-outro" hidden></button>
         <button class="btn btn-primario" type="submit" value="sim" id="confirmar-sim" autofocus></button>
       </div>
     </form>

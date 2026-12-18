@@ -183,10 +183,9 @@ def test_enviar_para_outra_pessoa_e_sem_telefone(api):
     r = api.lembretes_preparar_livre(item["id"])
     assert r["destinatario"] == "Recepção" and r["telefone"] == ""
     assert api.lembretes_enviar("oi", r["contato_id"]) == {"sem_contato": True, "nome": "Recepção"}
-    # Contato apagado: volta para quem recebe os lembretes de contas (aqui, ninguém).
+    # Contato apagado: não vai para mais ninguém até escolher de novo (1.21.0).
     api.contatos_apagar(r["contato_id"])
-    r = api.lembretes_preparar_livre(item["id"])
-    assert r["destinatario"] == "" and r["mensagem"].endswith("Olá.\nLembrete: Avisar")
+    assert "apagado" in api.lembretes_preparar_livre(item["id"])["erro"]
 
 
 def test_widget_mostra_a_repeticao(api):

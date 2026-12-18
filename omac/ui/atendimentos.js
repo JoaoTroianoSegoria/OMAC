@@ -132,6 +132,8 @@ function aplicarFicha(r) {
   ficha.totais = r.totais;
   ficha.meses = r.meses;
   ficha.notasLidas = r.notas_lidas;
+  ficha.notasSemLer = !!r.notas_sem_ler;
+  ficha.notaPresa = r.nota_presa || "";
   ficha.foramPara = r.foram_para || [];
   ficha.semData = r.sem_data || { qtd: 0, com_nota: 0 };
   desenharSeMudou("ficha", r, desenharFicha);
@@ -219,7 +221,14 @@ function desenharFicha() {
   if (ficha.listas.length > 1) $("#pg-vazio-titulo").textContent = `Nenhum atendimento de ${nomeDaLista(ficha.lista)} neste mês`;
   else $("#pg-vazio-titulo").textContent = "Nenhum atendimento neste mês";
   $("#pg-exportar").disabled = vazio;
-  $("#pg-sem-pasta").hidden = vazio || ficha.notasLidas;
+  // Pasta escolhida, mas que não deu para ler inteira: avisa até com a lista vazia (os pendentes de
+  // antes podem ter voltado para o mês deles até dar para conferir).
+  $("#pg-sem-pasta").hidden = ficha.notasLidas || (vazio && !ficha.notasSemLer);
+  $("#pg-sem-pasta-texto").textContent = ficha.notaPresa
+    ? `Não consegui abrir “${ficha.notaPresa}” na pasta das notas, então não dá para saber quais notas faltam. Feche o PDF se ele estiver aberto.`
+    : ficha.notasSemLer ? "Não consegui ler a pasta das notas, então não dá para saber quais notas faltam. Ela foi movida ou renomeada?"
+    : "Escolha a pasta das notas para o OMAC marcar sozinho as notas já emitidas.";
+  $("#pg-sem-pasta .btn").hidden = !!ficha.notaPresa;
   desenharForam();
   desenharSemData();
   $$("#pg-filtros .escolha").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filtro === ficha.filtro)));
@@ -271,6 +280,11 @@ function linhaDoAtendimento(a) {
   } else if (a.nota_situacao === "nao_precisa") {
     tdNota.textContent = "não precisa";
     tdNota.classList.add("pg-nao-precisa");
+  } else if (a.nota_situacao === "conferir") {
+    // Sem o botão Emitir: a nota pode já existir, e sairia em duplicidade (1.21.0).
+    tdNota.textContent = "a conferir";
+    tdNota.title = "Não consegui ler todas as notas da pasta: a nota pode já existir";
+    tdNota.classList.add("ag-sem-dado");
   } else if (a.situacao === "pago" && a.contato_id && a.nome !== "(contato apagado)") {
     // Falta a nota e já foi pago: o botão abre a janela com o nome e o CPF para copiar.
     // Antes de pagar não aparece, para não emitir a nota de quem ainda não pagou.
@@ -459,7 +473,8 @@ function desenharSemData() {
 /* ---------- Cobrar pelo WhatsApp ---------- */
 
 async function abrirCobranca(id) {
-  const r = await api().atendimentos_preparar_cobranca(id);
+  const r = await prepararJanela(api().atendimentos_preparar_cobranca(id));
+  if (!r) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   const sobre = `${dataBR(r.data).slice(0, 5)}${r.tratamento ? ` · ${r.tratamento}` : ""}`;
   abrirJanelaMensagem({
@@ -480,7 +495,8 @@ async function abrirCobranca(id) {
 /* ---------- Pedir avaliação no Google (1.18.0) ---------- */
 
 async function abrirAvaliacao(id) {
-  const r = await api().atendimentos_preparar_avaliacao(id);
+  const r = await prepararJanela(api().atendimentos_preparar_avaliacao(id));
+  if (!r) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   abrirJanelaMensagem({
     titulo: (d) => (d && d.papel ? `Pedir avaliação a ${d.nome} (${d.papel} de ${r.nome})` : `Pedir avaliação a ${r.nome}`),
@@ -504,7 +520,8 @@ async function exportarFicha() {
 
 /* ---------- Novo atendimento / alterar atendimento ---------- */
 
-function escolherForma(forma, clicada = false) {
+async function escolherForma(forma, clicada = false) {
+  const anterior = ficha.forma;
   ficha.forma = forma;
   $$(".pg-formas .escolha").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.forma === forma)));
   $("#pg-parcelas-campo").hidden = forma !== "credito";
@@ -517,6 +534,14 @@ function escolherForma(forma, clicada = false) {
   } else if (!semNota && ficha.notaSugerida) {
     ficha.notaSugerida = false;
     escolherNota("");
+  } else if (!semNota && ficha.nota === "nao_precisa" && ficha.semNotaPorPadrao.includes(anterior)) {
+    // Era Dinheiro/Pix PF com "não precisa" (de antes): com a forma nova, a pessoa confirma.
+    const nome = (f) => (f ? $(`.pg-formas .escolha[data-forma="${f}"]`)?.textContent.trim() || f : "nenhuma forma");
+    const r = await escolherAcao(
+      `O pagamento mudou de ${nome(anterior)} para ${nome(forma)}. A nota continua “não precisa”?`,
+      "Continua sem nota", "Usar o automático");
+    if (r === "outro") escolherNota("");
+    else if (r === "") escolherForma(anterior);  // Cancelar/Esc: desiste da troca da forma
   }
 }
 
@@ -566,7 +591,8 @@ function abrirAtendimento(a) {
   $("#pg-nota-achada").classList.toggle("pg-nota-nada", !achada);
   $("#pg-nota-achada-texto").textContent = !a ? ""
     : achada ? `Automático: nota nº ${a.nota_numero}${a.nota_valor_centavos != null ? ` (${dinheiroTexto(a.nota_valor_centavos)})` : ""} achada na pasta.`
-      : "Automático: nenhuma nota da pasta é deste atendimento.";
+      : ficha.notasSemLer ? "Automático: não consegui ler todas as notas da pasta, então não dá para saber."
+        : "Automático: nenhuma nota da pasta é deste atendimento.";
   ficha.notaSugerida = false;
   escolherNota(a ? a.nota : "");
   $("#pg-contato-novo").hidden = true;
@@ -595,6 +621,8 @@ async function salvarAtendimento(e) {
   const anterior = ficha.editando;
   const r = await api().atendimentos_salvar({
     nome: $("#pg-nome").value,
+    // Ao alterar: o mesmo contato, se o nome não mudou (o servidor confere).
+    contato_id: anterior ? anterior.contato_id : "",
     tratamento: $("#pg-tratamento").value,
     data: $("#pg-data").value,
     valor: $("#pg-valor").value,

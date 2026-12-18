@@ -34,7 +34,8 @@ class ServicoNotas:
         self._regras_lidas = ""
         self._impressao: tuple = ()
         self.lida_em: datetime | None = None
-        self.novas: list = []  # notas que apareceram desde a leitura anterior da mesma pasta
+        self.novas: list = []  # notas que apareceram desde a última leitura que a tela mostrou
+        self._vistas: set = set()
 
     def pasta(self) -> Path:
         pasta = self._pasta()
@@ -57,11 +58,16 @@ class ServicoNotas:
                                   regras=regras)
             self._pasta_lida = str(pasta)
             self._regras_lidas = regras.assinatura()
-            # As canceladas que a leitura levou para a subpasta não são mudança de quem usa.
-            self._impressao = _impressao(pasta) if self._ultima.canceladas_movidas else impressao
+            # As canceladas que a leitura levou para a subpasta não são mudança de quem usa. Só elas
+            # saem da conta: outro PDF trocado durante a leitura continua contando (1.21.0).
+            movidas = set(self._ultima.canceladas_movidas)
+            self._impressao = tuple(i for i in impressao if i[0] not in movidas)
             self.lida_em = datetime.now()
-            ja = {n.numero for n in antes.notas} if antes else None
-            self.novas = [] if ja is None else [n for n in self._ultima.notas if n.numero not in ja]
+            self.novas = [n for n in self._ultima.notas if n.numero not in self._vistas] if antes else []
+            if avisar or not antes:  # a releitura silenciosa não "gasta" o aviso de nota nova (1.21.0)
+                # Um PDF que não abriu desta vez não volta como "novo" na próxima.
+                antigas = self._vistas if antes and self._ultima.sem_acesso else set()
+                self._vistas = {n.numero for n in self._ultima.notas} | antigas
         return self._ultima
 
     def mudou(self) -> bool:
@@ -69,6 +75,8 @@ class ServicoNotas:
         dos arquivos (milésimos de segundo): não abre nenhum. Sem leitura feita, nada a conferir."""
         if self._ultima is None:
             return False
+        if self._ultima.sem_acesso:  # ficou faltando algum PDF: tenta de novo (1.21.0)
+            return True
         try:
             pasta = self.pasta()
         except SemPasta:
@@ -76,6 +84,19 @@ class ServicoNotas:
         if str(pasta) != self._pasta_lida or self._regras().assinatura() != self._regras_lidas:
             return True
         return _impressao(pasta) != self._impressao
+
+    def fresca(self) -> Varredura:
+        """Como `atual`, mas relê se algum PDF mudou desde a última leitura (sem a barra de
+        progresso). Para mandar ou marcar uma nota: nunca vale o que a pasta já não tem (1.21.0)."""
+        return self.ler(avisar=False) if self.mudou() else self.atual()
+
+    def vale(self, leitura: Varredura) -> bool:
+        """`leitura` ainda é a última, e a pasta continua igual a ela?"""
+        return leitura is self._ultima and not self.mudou()
+
+    def ultima(self) -> Varredura | None:
+        """A última leitura feita, de qualquer pasta, sem ler nada."""
+        return self._ultima
 
     def atual(self) -> Varredura:
         """A última leitura da pasta escolhida, ou uma nova."""
@@ -100,10 +121,24 @@ class ServicoNotas:
             traceback.print_exc()
             return None
 
+    def completa(self) -> Varredura | None:
+        """Como `ou_nada`, mas None se algum PDF não abriu (tenta de novo antes). Para o que tira
+        conclusões das notas (o CPF de alguém, a nota de um atendimento, o próximo número): o PDF
+        que falta pode ser justamente o que muda a resposta (1.21.0)."""
+        v = self.ou_nada()
+        if v is None or not v.sem_acesso:
+            return v
+        try:
+            v = self.ler(avisar=False)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+            return None
+        return None if v.sem_acesso else v
+
     def proximo_numero(self) -> int | None:
         """O maior número de nota da pasta + 1 (as canceladas da subpasta contam, pelo nome do
-        arquivo). Pasta vazia ou sem pasta: None, porque não dá para saber."""
-        v = self.ou_nada()
+        arquivo). Pasta vazia, sem pasta ou com PDF que não abre: None, porque não dá para saber."""
+        v = self.completa()
         if v is None:
             return None
         numeros = [n.numero for n in v.notas]

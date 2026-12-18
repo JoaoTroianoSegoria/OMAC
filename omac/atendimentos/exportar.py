@@ -11,7 +11,7 @@ from . import ficha as fc
 
 COLUNAS = ["Paciente", "Tratamento", "Data", "Valor", "Forma de pag.", "Dividido", "Pago", "Nota"]
 PAGO_POR_EXTENSO = {fc.PAGO: "Sim", fc.AGUARDANDO: "", fc.NAO_PAGO: "Não"}
-NOTA_POR_EXTENSO = {fc.NOTA_OK: "ok", fc.NOTA_NAO_PRECISA: "não precisa", fc.FALTA: ""}
+NOTA_POR_EXTENSO = {fc.NOTA_OK: "ok", fc.NOTA_NAO_PRECISA: "não precisa", fc.FALTA: "", fc.CONFERIR: "a conferir"}
 
 
 def nome_sugerido(ano: int, mes: int, lista: str = "") -> str:

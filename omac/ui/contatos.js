@@ -205,6 +205,9 @@ function mostrarResponsaveisDoContato() {
 
 function linhaDeResponsavel(r) {
   const li = Object.assign(document.createElement("li"), { className: "ct-resp" });
+  // De quem são o telefone e o CPF da linha: o contato e o nome (quem ainda não é contato só tem o nome).
+  li.dataset.pessoa = r && r.contato_id ? r.contato_id : "";
+  li.dataset.nome = r ? normalizarNome(r.nome) : "";
   const n = Math.random().toString(36).slice(2, 8);
   // `caixa` é o que vai no campo (o select vem dentro da caixa que desenha a setinha).
   const campo = (rotulo, el, caixa = el) => {
@@ -233,11 +236,33 @@ function linhaDeResponsavel(r) {
 
 /* Escolheu da lista um contato que já tem telefone: o campo já vem preenchido. */
 function preencherTelefoneDoResponsavel(campoNome) {
+  const li = campoNome.closest("li");
   const existente = contatoPorNome(campoNome.value);
-  const tel = campoNome.closest("li").querySelector(".ct-resp-tel");
-  if (existente && existente.telefone && !tel.value.trim()) tel.value = telefoneBR(existente.telefone);
-  const cpf = campoNome.closest("li").querySelector(".ct-resp-cpf");
-  if (existente && existente.cpf && !cpf.value.trim()) cpf.value = cpfBR(existente.cpf);
+  const tel = li.querySelector(".ct-resp-tel");
+  const cpf = li.querySelector(".ct-resp-cpf");
+  const anterior = li.dataset.pessoa || "";
+  const agora = existente ? existente.id : "";
+  const nome = normalizarNome(campoNome.value);
+  const palavras = (n) => n.split(" ").filter(Boolean);
+  const antes = li.dataset.nome || "";
+  const [curto, longo] = [palavras(antes), palavras(nome)].sort((a, b) => a.length - b.length);
+  // Dois nomes novos: completar o nome ("Ana" → "Ana Souza") continua sendo a mesma pessoa.
+  // Apagar o nome também limpa: senão os dados ficariam para o próximo nome digitado.
+  const outroNome = !anterior && !agora && antes && (!nome || !curto.every((p) => longo.includes(p)));
+  if (anterior !== agora || outroNome) {
+    // 1.21.0: era outra pessoa nesta linha (já cadastrada ou digitada agora): o telefone e o CPF
+    // eram dela.
+    if (!existente && (tel.value.trim() || cpf.value.trim())) {
+      mostrarToast("O nome mudou: limpei o telefone e o CPF, que eram da pessoa de antes.");
+    }
+    tel.value = existente && existente.telefone ? telefoneBR(existente.telefone) : "";
+    cpf.value = existente && existente.cpf ? cpfBR(existente.cpf) : "";
+  } else {
+    if (existente && existente.telefone && !tel.value.trim()) tel.value = telefoneBR(existente.telefone);
+    if (existente && existente.cpf && !cpf.value.trim()) cpf.value = cpfBR(existente.cpf);
+  }
+  li.dataset.pessoa = agora;
+  li.dataset.nome = nome;
 }
 
 function preencherContato(c) {

@@ -601,14 +601,23 @@ function mostrarToast(texto, { erro = false, acoes: botoes = [], fica = false } 
 /* Pergunta antes de fazer (marcar Pago, Agendado, Atendido...). Uma janela só para todos.
  * Enter confirma (o botão principal já vem com o foco); Esc ou Cancelar desistem. */
 function confirmarAcao(texto, rotuloSim) {
+  return escolherAcao(texto, rotuloSim).then((r) => r === "sim");
+}
+
+/* Como confirmarAcao, com uma segunda opção (`rotuloOutro`): devolve "sim", "outro" ou ""
+ * (Cancelar/Esc = desistir). */
+function escolherAcao(texto, rotuloSim, rotuloOutro = "") {
   const janela = $("#confirmar");
   $("#confirmar-texto").textContent = texto;
   $("#confirmar-sim").textContent = rotuloSim;
+  $("#confirmar-outro").textContent = rotuloOutro;
+  $("#confirmar-outro").hidden = !rotuloOutro;
   janela.returnValue = "";
   janela.showModal();
   $("#confirmar-sim").focus();
   return new Promise((resolver) => {
-    janela.addEventListener("close", () => resolver(janela.returnValue === "sim"), { once: true });
+    janela.addEventListener("close", () => resolver(["sim", "outro"].includes(janela.returnValue) ? janela.returnValue : ""),
+      { once: true });
   });
 }
 

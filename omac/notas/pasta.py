@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from .leitor import PADRAO, VERSAO_LEITOR, Nota, NotaIlegivel, Regras, ler_nota
+from .leitor import PADRAO, VERSAO_LEITOR, Nota, NotaIlegivel, NotaSemAcesso, Regras, ler_nota
 
 PASTA_CANCELADAS = "Canceladas"
 
@@ -26,6 +26,8 @@ class Varredura:
     # Avisos que não são de uma nota específica: PDF ilegível, número repetido…
     avisos: list[dict] = field(default_factory=list)
     canceladas_movidas: list[str] = field(default_factory=list)
+    # PDFs que não abriram desta vez: a leitura está incompleta e vale só até a próxima (1.21.0).
+    sem_acesso: list[str] = field(default_factory=list)
 
     def do_mes(self, ano: int, mes: int) -> list[Nota]:
         """Notas cuja competência cai no mês/ano pedido, em ordem de número."""
@@ -64,7 +66,7 @@ class Cache:
     @staticmethod
     def _assinatura(arquivo: Path) -> list:
         st = arquivo.stat()
-        return [st.st_size, int(st.st_mtime)]
+        return [st.st_size, st.st_mtime_ns]  # 1.21.0: com nanossegundos (troca no mesmo segundo)
 
     def obter(self, arquivo: Path) -> Nota | None:
         item = self.itens.get(self._chave(arquivo))
@@ -72,9 +74,10 @@ class Cache:
             return Nota.de_dict(item["nota"])
         return None
 
-    def guardar(self, arquivo: Path, nota: Nota) -> None:
+    def guardar(self, arquivo: Path, nota: Nota, assinatura: list) -> None:
+        """`assinatura`: a do arquivo antes de ler. Ver `_ler_firme`."""
         self.itens[self._chave(arquivo)] = {
-            "assinatura": self._assinatura(arquivo),
+            "assinatura": assinatura,
             "nota": nota.para_dict(),
         }
         self._alterado = True
@@ -108,27 +111,22 @@ def varrer(
         raise FileNotFoundError(f"A pasta não existe: {pasta}")
     cache = cache or Cache(None, regras)
 
-    arquivos = sorted(p for p in pasta.iterdir() if p.is_file() and p.suffix.lower() == ".pdf")
+    arquivos = sorted(p for p in pasta.iterdir() if p.suffix.lower() == ".pdf" and not p.is_dir())
     total = len(arquivos)
     resultado = Varredura()
     presentes: set[str] = set()
     ultimo_aviso = 0.0
 
     for i, arquivo in enumerate(arquivos, 1):
-        nota = cache.obter(arquivo)
-        if nota is None:
-            try:
-                nota = ler_nota(arquivo, regras)
-            except NotaIlegivel as e:
-                resultado.avisos.append({"arquivo": arquivo.name, "mensagem": f"Nota ignorada: {e}."})
-                nota = None
-            except OSError as e:
-                resultado.avisos.append(
-                    {"arquivo": arquivo.name, "mensagem": f"Não consegui ler o arquivo ({e.strerror or e})."}
-                )
-                nota = None
-            if nota and not nota.cancelada:
-                cache.guardar(arquivo, nota)
+        nota = None
+        try:
+            nota = _ler_firme(arquivo, cache, regras)
+        except (OSError, NotaSemAcesso) as e:
+            detalhe = getattr(e, "strerror", None) or e
+            resultado.sem_acesso.append(arquivo.name)
+            resultado.avisos.append({"arquivo": arquivo.name, "mensagem": f"Não consegui ler o arquivo ({detalhe})."})
+        except NotaIlegivel as e:
+            resultado.avisos.append({"arquivo": arquivo.name, "mensagem": f"Nota ignorada: {e}."})
 
         if nota and nota.cancelada:
             if mover_canceladas:
@@ -152,6 +150,22 @@ def varrer(
             {"arquivo": None, "mensagem": f"A nota nº {num} aparece em mais de um arquivo: {nomes}."}
         )
     return resultado
+
+
+def _ler_firme(arquivo: Path, cache: Cache, regras: Regras) -> Nota:
+    """A nota do PDF, do cache ou lida agora. Só vale se o arquivo é o mesmo antes e depois de ler:
+    trocado no meio, lê de novo; sem conseguir conferir, dá erro em vez de uma nota duvidosa (1.21.0)."""
+    nota = cache.obter(arquivo)
+    if nota is not None:
+        return nota
+    for _ in range(3):
+        assinatura = cache._assinatura(arquivo)
+        nota = ler_nota(arquivo, regras)
+        if cache._assinatura(arquivo) == assinatura:
+            if not nota.cancelada:
+                cache.guardar(arquivo, nota, assinatura)
+            return nota
+    raise NotaSemAcesso("ele está sendo alterado agora")
 
 
 def _mover_cancelada(arquivo: Path, pasta: Path, resultado: Varredura) -> None:

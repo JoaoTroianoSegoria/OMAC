@@ -99,11 +99,16 @@ async function carregarWhats() {
 
 /* ---------- Notas a enviar ---------- */
 
+/* Devolve false se não conseguiu (a lista continua a de antes). */
 async function carregarAEnviar() {
   const r = await api().notas_a_enviar();
-  if (r.erro) return mostrarToast(r.erro, { erro: true });
+  if (r.erro) {
+    mostrarToast(r.erro, { erro: true });
+    return false;
+  }
   whats.notas = r.notas ?? [];
   desenharSeMudou("lb-enviar", r, () => desenharAEnviar(r));
+  return true;
 }
 
 function desenharAEnviar(r) {
@@ -112,11 +117,13 @@ function desenharAEnviar(r) {
   $("#whats-tabela").hidden = vazio;
   $("#whats-vazio").hidden = !vazio;
   $("#whats-vazio-pasta").hidden = !r.sem_pasta;
-  $("#whats-vazio-titulo").textContent = r.sem_pasta ? "Escolha a pasta das notas" : "Nenhuma nota para enviar";
+  const presa = r.sem_acesso ? `Não consegui abrir “${r.sem_acesso}”: pode faltar nota aqui. Feche o PDF se ele estiver aberto.` : "";
+  $("#whats-vazio-titulo").textContent = r.sem_pasta ? "Escolha a pasta das notas"
+    : presa ? "Não deu para conferir todas as notas" : "Nenhuma nota para enviar";
   $("#whats-vazio-texto").textContent = r.sem_pasta
     ? "Depois disso, cada nota nova aparece aqui até ser enviada."
-    : "Quando você salvar uma nota nova na pasta, ela aparece aqui.";
-  $("#whats-inicio").textContent = r.inicio
+    : presa || "Quando você salvar uma nota nova na pasta, ela aparece aqui.";
+  $("#whats-inicio").textContent = presa && !vazio ? presa : r.inicio
     ? `Aqui entram as notas emitidas desde ${dataBR(r.inicio)}. Para enviar uma mais antiga, use o botão na tela de Notas fiscais.`
     : "";
 
@@ -502,8 +509,9 @@ registrarWidget("lembretes", {
     let notas;
     if (n.sem_pasta) notas = "Escolha a pasta das notas para ver o que falta enviar.";
     else if (n.erro) notas = n.erro;
+    else if (n.sem_acesso && !n.qtd) notas = `Não consegui abrir “${n.sem_acesso}” para conferir.`;
     else notas = n.qtd ? `${plural(n.qtd, "nota esperando", "notas esperando")} para ser enviada${n.qtd === 1 ? "" : "s"}.` : "Todas as notas foram enviadas.";
-    corpo.append(texto("p", "Notas a enviar", "ini-subtitulo"), texto("p", notas, n.qtd ? "ini-alerta" : "ini-tudo-certo"));
+    corpo.append(texto("p", "Notas a enviar", "ini-subtitulo"), texto("p", notas, n.qtd || n.sem_acesso ? "ini-alerta" : "ini-tudo-certo"));
     if (c.livres.length) {
       corpo.append(texto("p", "Lembretes", "ini-subtitulo"));
       const ul = Object.assign(document.createElement("ul"), { className: "ini-lista" });
@@ -531,7 +539,8 @@ registrarWidget("lembretes", {
 
 /* `nome`: uma conta só; null: todas as que estão em aberto. */
 async function abrirEnvioDeContas(nome) {
-  const r = await api().lembretes_preparar_contas(nome);
+  const r = await prepararJanela(api().lembretes_preparar_contas(nome));
+  if (!r) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   if (!r.contas.length) return mostrarToast("Nenhuma conta em aberto para lembrar.");
   abrirEnvioDeLembrete(r, r.destinatario ? `Lembrete para ${r.destinatario}` : "Lembrete de pagamento",
@@ -544,7 +553,8 @@ async function abrirEnvioDeContas(nome) {
 
 /* Um lembrete livre pelo WhatsApp: a mesma janela das contas, com a mensagem do lembrete. */
 async function abrirEnvioDeLivre(id) {
-  const r = await api().lembretes_preparar_livre(id);
+  const r = await prepararJanela(api().lembretes_preparar_livre(id));
+  if (!r) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   abrirEnvioDeLembrete(r, r.destinatario ? `Lembrete para ${r.destinatario}` : "Enviar lembrete",
     [texto("li", r.titulo)], r.contato_id, "lembrete_livre");
@@ -590,8 +600,15 @@ function aplicarLivres(r) {
   whats.livres = { em_aberto: r.em_aberto, programados: r.programados || [], feitos: r.feitos,
     padrao: r.padrao || "", nomes: r.nomes || [] };
   $("#livre-para-nomes").replaceChildren(...whats.livres.nomes.map((n) => new Option(n, n)));
-  $("#livre-para").placeholder = whats.livres.padrao ? `${whats.livres.padrao} (quem recebe os lembretes)` : "Escolha um contato";
+  mostrarDicaDoDestinatario();
   desenharSeMudou("lb-livres", r, desenharLivres);
+}
+
+/* O que o campo vazio quer dizer, conforme o lembrete que está sendo alterado (ou um novo). */
+function mostrarDicaDoDestinatario() {
+  $("#livre-para").placeholder = whats.livreEditando && whats.livreEditando.destinatario_apagado
+    ? "Escreva quem recebe (o de antes foi apagado)"
+    : whats.livres.padrao ? `${whats.livres.padrao} (quem recebe os lembretes)` : "Escolha um contato";
 }
 
 /* "toda segunda · próximo: 24/11 · para Fulana" */
@@ -600,6 +617,7 @@ function quandoDoLivre(l, programado) {
   if (l.quando) partes.push(l.quando);
   if (programado && l.proxima && l.repetir !== "data") partes.push(`próximo: ${dataBR(l.proxima).slice(0, 5)}`);
   if (l.destinatario_nome) partes.push(`para ${l.destinatario_nome}`);
+  else if (l.destinatario_apagado) partes.push("para um contato apagado: altere para escolher");
   return partes.join(" · ");
 }
 
@@ -684,6 +702,7 @@ function limparFormularioLivre() {
   $("#livre-dia-mes").value = String(new Date().getDate());
   $("#livre-data").value = "";
   $("#livre-para").value = "";
+  mostrarDicaDoDestinatario();
   whats.termina = false;
   escolherRepeticao("nao");
   $("#form-livre-titulo").textContent = "Novo lembrete";
@@ -700,6 +719,13 @@ function editarLivre(id) {
   $("#livre-dia-mes").value = String(l.dia_mes ?? 1);
   $("#livre-data").value = l.data || "";
   $("#livre-para").value = l.destinatario_nome || "";
+  whats.livreParaInicial = $("#livre-para").value;
+  mostrarDicaDoDestinatario();
+  // 1.21.0: quem recebia foi apagado.
+  if (l.destinatario_apagado) {
+    mostrarToast("Quem recebia este lembrete foi apagado dos Contatos. Escreva quem recebe (para quem recebe "
+      + "os lembretes de contas, escreva o nome dele): sem isso, ele fica sem destino.", { erro: true });
+  }
   whats.termina = !!l.termina_ao_fazer;
   escolherRepeticao(l.repetir || "nao");
   $("#form-livre-titulo").textContent = "Alterar lembrete";
@@ -719,7 +745,10 @@ async function salvarLivre(e) {
     dia_mes: Number($("#livre-dia-mes").value),
     data: $("#livre-data").value,
     termina_ao_fazer: PODEM_TERMINAR.includes(whats.repetir) && whats.termina,
-    destinatario: $("#livre-para").value,
+    // Alterando e sem mexer no campo: não manda (fica quem estava, ou sem destino se foi apagado;
+    // nunca vira quem recebe os das contas sem querer).
+    ...(whats.livreEditando && $("#livre-para").value.trim() === (whats.livreParaInicial || "").trim()
+      ? {} : { destinatario: $("#livre-para").value }),
   }, whats.livreEditando ? whats.livreEditando.id : null);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   limparFormularioLivre();

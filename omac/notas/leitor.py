@@ -28,7 +28,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from ..pdf import PdfIlegivel, extrair_paginas
+from ..pdf import PdfIlegivel, PdfSemAcesso, extrair_paginas
 from ..texto import mesma_pessoa
 
 # Mude quando a forma de ler as notas mudar: invalida o cache antigo.
@@ -37,6 +37,10 @@ VERSAO_LEITOR = 4  # 2: nome e CPF do tomador; 3: quem recebe a nota guardado na
 
 class NotaIlegivel(Exception):
     """O PDF não pôde ser aberto ou não tem os campos de uma NFS-e."""
+
+
+class NotaSemAcesso(NotaIlegivel):
+    """O PDF não abriu agora; não dá para saber o que tem nele (1.21.0)."""
 
 
 class FormatoInvalido(ValueError):
@@ -293,6 +297,8 @@ def extrair_texto(caminho: Path) -> str:
     """Texto da primeira página do PDF (o DANFSe tem uma página só)."""
     try:
         return extrair_paginas(caminho, limite=1)[0]
+    except PdfSemAcesso as e:
+        raise NotaSemAcesso(str(e)) from e
     except PdfIlegivel as e:
         raise NotaIlegivel(str(e)) from e
 

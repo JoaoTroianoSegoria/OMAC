@@ -516,7 +516,8 @@ async function voltarAoTratamento(alvo) {
 /* ---------- Mensagem ---------- */
 
 async function abrirMensagem(id) {
-  const r = await api().tratamentos_preparar_mensagens(id);
+  const r = await prepararJanela(api().tratamentos_preparar_mensagens(id));
+  if (!r) return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   // Para quem vai: o próprio paciente ou um responsável. Começa na última escolha.
   abrirJanelaMensagem({

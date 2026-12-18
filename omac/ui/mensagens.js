@@ -20,7 +20,6 @@ const mn = {
   previaDe: "", // id da pessoa da prévia
   filtros: { de: "", ate: "", pessoa: "", tipo: "" },
   fila: [], // envio: quem ainda falta
-  emFila: false, // a janela de mensagem está mandando para as pessoas escolhidas
   enviados: 0,
 };
 
@@ -65,8 +64,6 @@ omacQuandoPronto(() => {
     });
   }
   document.addEventListener("omac-historico-mudou", () => { if (mn.carregado) carregarHistoricoMn(); });
-  // Fechou a janela no meio da fila (Esc ou "Parar aqui"): para e mostra o que já foi.
-  $("#msg").addEventListener("close", () => { if (mn.emFila) terminarFilaMn(); });
 });
 
 /* Chamado ao abrir a aba. */
@@ -253,16 +250,17 @@ function enviarMn() {
   if (!mn.pessoas.length) return;
   mn.fila = mn.pessoas.map((p) => p.id);
   mn.enviados = 0;
-  mn.emFila = true;
   abrirProximaMn();
 }
 
 async function abrirProximaMn() {
-  const pacienteId = mn.fila.shift();
+  const fila = mn.fila;
+  const pacienteId = fila.shift();
   if (!pacienteId) return terminarFilaMn();
   const tipo = mn.tipo;
   const modelos = modelosMn();
-  const r = await api().mensagens_preparar_avulsa(tipo, modelos, pacienteId);
+  const r = await prepararJanela(api().mensagens_preparar_avulsa(tipo, modelos, pacienteId));
+  if (!r) return;
   if (r.erro) {
     mostrarToast(r.erro, { erro: true });
     return abrirProximaMn();
@@ -279,6 +277,8 @@ async function abrirProximaMn() {
     texto: (d) => d.mensagem,
     enviar: ({ destino, telefone, texto: mensagem }) => api().mensagens_abrir_avulsa(r.id, destino.contato_id, telefone, mensagem),
     registro: () => ({ tipo, paciente_id: r.id }),
+    // Fechou no meio da fila (Esc ou "Parar aqui"): para e mostra o que já foi. Só a fila desta janela.
+    aoFechar: () => { if (mn.fila === fila) terminarFilaMn(); },
     depois: () => ({
       passo: "A conversa abriu no WhatsApp. Conseguiu enviar?",
       acoes: [
@@ -288,10 +288,12 @@ async function abrirProximaMn() {
           rotulo: mn.fila.length ? "Enviei, próxima" : "Enviei",
           primario: true,
           acao: async () => {
-            const registro = await registrarEnvioDaJanela();
+            const op = janelaMsg.op;
+            const registro = await registrarEnvioDaJanela(op);
             if (registro === false) return;
+            if (!janelaAtual(op)) return avisarRegistro(registro);  // fechou enquanto guardava: a fila já parou
             if (registro) mn.enviados += 1;
-            abrirProximaMn();
+            await abrirProximaMn();
           },
         },
       ],
@@ -300,7 +302,6 @@ async function abrirProximaMn() {
 }
 
 function terminarFilaMn() {
-  mn.emFila = false;
   mn.fila = [];
   if ($("#msg").open) $("#msg").close();
   const n = mn.enviados;
