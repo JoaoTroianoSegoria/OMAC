@@ -463,7 +463,11 @@ def test_leitura_incompleta_nao_tira_conclusoes(com_notas, monkeypatch):
         api.notas_do_mes(2026, 12)
         assert "incompleta" in api.exportar(2026, 12, "csv")["erro"]
         assert retrato() == (None, [None], [None])
-        assert api._lista_ficha(2026, 12, "")["nota_presa"] == bia.name  # a ficha diz qual é
+        ficha = api._lista_ficha(2026, 12, "")
+        assert ficha["nota_presa"] == bia.name  # a ficha diz qual é
+        # Não vira "falta": o botão Emitir levaria a uma nota em duplicidade.
+        assert ficha["atendimentos"][0]["nota_situacao"] == "conferir" and ficha["totais"]["sem_nota"] == 0
+        assert bia.name in api.atendimentos_exportar(2026, 12)["erro"]
     assert retrato() == (903, [None], [901])  # abriu de novo: volta sozinho
 
 
@@ -478,3 +482,39 @@ def test_cpf_nao_e_sugerido_com_homonimo_sem_acesso(com_notas, monkeypatch):
         api.notas_do_mes(2026, 12)
         assert cpf.sugestao("Ana Exemplo", api._servico_notas.ultima().notas)  # sozinha, sugeriria a errada
         assert cpf.sugestao("Ana Exemplo", api._notas_lidas()) is None
+
+
+# --- 8ª rodada do Codex ----------------------------------------------------------------------
+
+
+def test_marcacao_a_mao_vale_com_a_pasta_fora_do_ar(com_notas):
+    api = com_notas
+    nomes = {"Ana Auto": "", "Bia Marcada": "ok", "Caio Falta": "falta", "Duda Dispensa": "nao_precisa"}
+    for nome, marcada in nomes.items():
+        r = api.atendimentos_salvar({"nome": nome, "data": "2026-12-02", "valor": "100", "pago_em": "2026-12-02",
+                                     "nota": marcada})
+        assert "erro" not in r
+
+    def situacoes():
+        return {a["nome"]: a["nota_situacao"] for a in api._lista_ficha(2026, 12, "")["atendimentos"]}
+
+    esperado = {"Ana Auto": "falta", "Bia Marcada": "ok", "Caio Falta": "falta", "Duda Dispensa": "nao_precisa"}
+    assert situacoes() == esperado
+    api.pasta_notas.rename(api.pasta_notas.with_name("outro nome"))
+    assert situacoes() == {**esperado, "Ana Auto": "conferir"}
+    api._cfg["pasta_notas"] = ""  # sem pasta escolhida: como sempre foi
+    assert situacoes() == esperado
+
+
+def test_notas_a_enviar_diz_que_a_lista_pode_estar_incompleta(com_notas, monkeypatch):
+    api = com_notas
+    ana = api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    with api._enviadas() as d:
+        d["inicio"] = "2026-01-01"
+    assert len(api.notas_a_enviar()["notas"]) == 1
+    ana.touch()
+    with monkeypatch.context() as m:
+        _falhar_assinatura(m, ana, None)
+        r = api.notas_a_enviar()
+        assert r["notas"] == [] and r["sem_acesso"] == ana.name
+    assert api.notas_a_enviar()["sem_acesso"] == ""

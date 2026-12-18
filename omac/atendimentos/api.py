@@ -26,11 +26,12 @@ class AtendimentosApi(ApiBase):
 
         As notas são ligadas todas de uma vez (todas as listas e meses): a competência pode ser do
         mês do atendimento ou do pagamento (1.17.0), e cada nota vale para um atendimento só.
-        Devolve {"por_id": {id: {...}}, "notas_lidas": bool, "nota_presa": o PDF que não abriu,
-        "valores": {número: centavos}, "competencias": {número: "AAAA-MM-DD"}}.
+        Devolve {"por_id": {id: {...}}, "notas_lidas": bool, "notas_sem_ler": bool (há pasta, mas
+        não deu para ler tudo), "nota_presa": o PDF que não abriu, "valores": {número: centavos}, "competencias": {número: "AAAA-MM-DD"}}.
         """
         leitura = self._servico_notas.completa()
         notas = None if leitura is None else leitura.notas
+        sem_ler = notas is None and bool(self._cfg["pasta_notas"])
         nomes = ct.nomes(self._armazem.ler(esquema.CONTATOS)["contatos"])
         anos_com_notas = {n.competencia.year for n in notas or []}
         ligadas = fc.ligar_notas(atendimentos, {a["id"]: nomes.get(a["contato_id"], "") for a in atendimentos},
@@ -38,13 +39,14 @@ class AtendimentosApi(ApiBase):
         por_id = {}
         for a in atendimentos:
             numero = ligadas.get(a["id"])
-            nota = fc.situacao_da_nota(a, numero)
+            nota = fc.situacao_da_nota(a, numero, sem_ler)
             pendente = fc.pendencia(a, nota, int(a["data"][:4]) in anos_com_notas)
             por_id[a["id"]] = {"nota_numero": numero, "nota_situacao": nota, "pendente": pendente,
                                "mes": fc.mes_na_ficha(a, pendente, hoje)}
         ultima = self._servico_notas.ultima()
-        presos = ultima.sem_acesso if notas is None and self._cfg["pasta_notas"] and ultima else []
-        return {"por_id": por_id, "notas_lidas": notas is not None, "nota_presa": presos[0] if presos else "",
+        presos = ultima.sem_acesso if sem_ler and ultima else []
+        return {"por_id": por_id, "notas_lidas": notas is not None, "notas_sem_ler": sem_ler,
+                "nota_presa": presos[0] if presos else "",
                 "valores": {n.numero: int(round(n.valor * 100)) for n in notas or []},
                 "competencias": {n.numero: n.competencia.isoformat() for n in notas or []}}
 
@@ -119,6 +121,7 @@ class AtendimentosApi(ApiBase):
             "orto": {nomes[t["contato_id"]]: t["valor_centavos"] for t in tratamentos
                      if t["contato_id"] in nomes and orto.situacao(t) == orto.ATIVO},
             "notas_lidas": org["notas_lidas"],
+            "notas_sem_ler": org["notas_sem_ler"],
             "nota_presa": org["nota_presa"],
             "sem_nota_por_padrao": sorted(fc.SEM_NOTA_POR_PADRAO),
         }
@@ -331,6 +334,9 @@ class AtendimentosApi(ApiBase):
         hoje = self._hoje()
         org = self._organizar(dados["atendimentos"], hoje)
         lista = self._vista_ficha(dados["atendimentos"], ano, mes, org, hoje, lambda a: lst.da(a, listas) == lista_id)
+        if any(a["nota_situacao"] == fc.CONFERIR for a in lista):
+            qual = f"o PDF “{org['nota_presa']}”" if org["nota_presa"] else "a pasta das notas"
+            return {"erro": f"Não consegui ler {qual}, e a coluna das notas sairia errada. Confira e exporte de novo."}
         nome_lista = lst.nome_de(listas, lista_id) if len(listas) > 1 else ""
         destino = self._dialogo_salvar(exp.nome_sugerido(ano, mes, nome_lista), "xlsx", "Planilha do Excel")
         if destino is None:

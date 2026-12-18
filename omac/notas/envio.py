@@ -46,13 +46,15 @@ class EnvioNotasApi(ApiBase):
     def notas_a_enviar(self):
         if not self._cfg["pasta_notas"]:
             return {"sem_pasta": True}
-        notas = self._servico_notas.fresca().notas
+        leitura = self._servico_notas.fresca()
+        notas = leitura.notas
         with self._enviadas() as d:
             inicio, enviadas = d["inicio"], d["enviadas"]
         pendentes = [n for n in notas if n.emissao.isoformat() >= inicio and str(n.numero) not in enviadas]
         pendentes.sort(key=lambda n: n.numero)
         return {
             "inicio": inicio,
+            "sem_acesso": leitura.sem_acesso[0] if leitura.sem_acesso else "",  # pode faltar nota na lista
             "notas": [{
                 "numero": n.numero,
                 "responsavel": responsavel(n),

@@ -343,7 +343,7 @@ class LembretesApi(ApiBase):
             "nao_pagas_mes_passado": [c["nome"] for c in contas
                                       if lb.situacao_no_mes(c, anterior.year, anterior.month, hoje) == lb.NAO_PAGA],
             "notas_enviar": {"sem_pasta": True} if notas.get("sem_pasta") else (
-                {"erro": notas["erro"]} if "erro" in notas else {"qtd": len(notas["notas"])}),
+                {"erro": notas["erro"]} if "erro" in notas else {"qtd": len(notas["notas"]), "sem_acesso": notas["sem_acesso"]}),
             "livres": [{"id": x["id"], "titulo": x["titulo"], "observacao": x["observacao"], "quando": lv.quando(x)}
                        for x in livres],
         }

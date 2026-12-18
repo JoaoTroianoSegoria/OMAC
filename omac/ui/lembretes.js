@@ -117,11 +117,13 @@ function desenharAEnviar(r) {
   $("#whats-tabela").hidden = vazio;
   $("#whats-vazio").hidden = !vazio;
   $("#whats-vazio-pasta").hidden = !r.sem_pasta;
-  $("#whats-vazio-titulo").textContent = r.sem_pasta ? "Escolha a pasta das notas" : "Nenhuma nota para enviar";
+  const presa = r.sem_acesso ? `Não consegui abrir “${r.sem_acesso}”: pode faltar nota aqui. Feche o PDF se ele estiver aberto.` : "";
+  $("#whats-vazio-titulo").textContent = r.sem_pasta ? "Escolha a pasta das notas"
+    : presa ? "Não deu para conferir todas as notas" : "Nenhuma nota para enviar";
   $("#whats-vazio-texto").textContent = r.sem_pasta
     ? "Depois disso, cada nota nova aparece aqui até ser enviada."
-    : "Quando você salvar uma nota nova na pasta, ela aparece aqui.";
-  $("#whats-inicio").textContent = r.inicio
+    : presa || "Quando você salvar uma nota nova na pasta, ela aparece aqui.";
+  $("#whats-inicio").textContent = presa && !vazio ? presa : r.inicio
     ? `Aqui entram as notas emitidas desde ${dataBR(r.inicio)}. Para enviar uma mais antiga, use o botão na tela de Notas fiscais.`
     : "";
 
@@ -507,8 +509,9 @@ registrarWidget("lembretes", {
     let notas;
     if (n.sem_pasta) notas = "Escolha a pasta das notas para ver o que falta enviar.";
     else if (n.erro) notas = n.erro;
+    else if (n.sem_acesso && !n.qtd) notas = `Não consegui abrir “${n.sem_acesso}” para conferir.`;
     else notas = n.qtd ? `${plural(n.qtd, "nota esperando", "notas esperando")} para ser enviada${n.qtd === 1 ? "" : "s"}.` : "Todas as notas foram enviadas.";
-    corpo.append(texto("p", "Notas a enviar", "ini-subtitulo"), texto("p", notas, n.qtd ? "ini-alerta" : "ini-tudo-certo"));
+    corpo.append(texto("p", "Notas a enviar", "ini-subtitulo"), texto("p", notas, n.qtd || n.sem_acesso ? "ini-alerta" : "ini-tudo-certo"));
     if (c.livres.length) {
       corpo.append(texto("p", "Lembretes", "ini-subtitulo"));
       const ul = Object.assign(document.createElement("ul"), { className: "ini-lista" });

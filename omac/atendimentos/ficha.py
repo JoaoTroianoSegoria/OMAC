@@ -204,10 +204,12 @@ def ligar_notas(atendimentos: list[dict], nomes: dict[str, str], notas: list) ->
 
 
 FALTA = "falta"
+CONFERIR = "conferir"  # 1.21.0: a pasta das notas não pôde ser lida inteira; a nota pode já existir
 
 
-def situacao_da_nota(atendimento: dict, numero_achado: int | None) -> str:
-    """"ok", "nao_precisa" ou "falta". A marcação à mão vale mais; "" (automático) segue a pasta."""
+def situacao_da_nota(atendimento: dict, numero_achado: int | None, sem_ler: bool = False) -> str:
+    """"ok", "nao_precisa", "falta" ou "conferir". A marcação à mão vale mais; "" (automático) segue
+    a pasta. `sem_ler`: as notas não puderam ser lidas, então não dá para dizer que falta."""
     marcada = atendimento["nota"]
     if marcada == NOTA_OK:
         return NOTA_OK
@@ -215,6 +217,8 @@ def situacao_da_nota(atendimento: dict, numero_achado: int | None) -> str:
         return NOTA_NAO_PRECISA
     if marcada == NOTA_FALTA:
         return FALTA
+    if sem_ler:
+        return CONFERIR
     return NOTA_OK if numero_achado else FALTA
 
 
