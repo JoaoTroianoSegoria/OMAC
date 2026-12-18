@@ -590,8 +590,15 @@ function aplicarLivres(r) {
   whats.livres = { em_aberto: r.em_aberto, programados: r.programados || [], feitos: r.feitos,
     padrao: r.padrao || "", nomes: r.nomes || [] };
   $("#livre-para-nomes").replaceChildren(...whats.livres.nomes.map((n) => new Option(n, n)));
-  $("#livre-para").placeholder = whats.livres.padrao ? `${whats.livres.padrao} (quem recebe os lembretes)` : "Escolha um contato";
+  mostrarDicaDoDestinatario();
   desenharSeMudou("lb-livres", r, desenharLivres);
+}
+
+/* O que o campo vazio quer dizer, conforme o lembrete que está sendo alterado (ou um novo). */
+function mostrarDicaDoDestinatario() {
+  $("#livre-para").placeholder = whats.livreEditando && whats.livreEditando.destinatario_apagado
+    ? "Escreva quem recebe (o de antes foi apagado)"
+    : whats.livres.padrao ? `${whats.livres.padrao} (quem recebe os lembretes)` : "Escolha um contato";
 }
 
 /* "toda segunda · próximo: 24/11 · para Fulana" */
@@ -685,8 +692,7 @@ function limparFormularioLivre() {
   $("#livre-dia-mes").value = String(new Date().getDate());
   $("#livre-data").value = "";
   $("#livre-para").value = "";
-  $("#livre-para").placeholder = whats.livres && whats.livres.padrao
-    ? `${whats.livres.padrao} (quem recebe os lembretes)` : "Escolha um contato";
+  mostrarDicaDoDestinatario();
   whats.termina = false;
   escolherRepeticao("nao");
   $("#form-livre-titulo").textContent = "Novo lembrete";
@@ -704,8 +710,8 @@ function editarLivre(id) {
   $("#livre-data").value = l.data || "";
   $("#livre-para").value = l.destinatario_nome || "";
   whats.livreParaInicial = $("#livre-para").value;
-  if (l.destinatario_apagado) $("#livre-para").placeholder = "Escreva quem recebe (o de antes foi apagado)";
-  // 1.21.0: quem recebia foi apagado. Vazio aqui = quem recebe os das contas, então avisa antes.
+  mostrarDicaDoDestinatario();
+  // 1.21.0: quem recebia foi apagado.
   if (l.destinatario_apagado) {
     mostrarToast("Quem recebia este lembrete foi apagado dos Contatos. Escreva quem recebe (para quem recebe "
       + "os lembretes de contas, escreva o nome dele): sem isso, ele fica sem destino.", { erro: true });

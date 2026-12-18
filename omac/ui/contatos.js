@@ -205,7 +205,9 @@ function mostrarResponsaveisDoContato() {
 
 function linhaDeResponsavel(r) {
   const li = Object.assign(document.createElement("li"), { className: "ct-resp" });
-  li.dataset.pessoa = r && r.contato_id ? r.contato_id : "";  // de quem são o telefone e o CPF da linha
+  // De quem são o telefone e o CPF da linha: o contato e o nome (quem ainda não é contato só tem o nome).
+  li.dataset.pessoa = r && r.contato_id ? r.contato_id : "";
+  li.dataset.nome = r ? normalizarNome(r.nome) : "";
   const n = Math.random().toString(36).slice(2, 8);
   // `caixa` é o que vai no campo (o select vem dentro da caixa que desenha a setinha).
   const campo = (rotulo, el, caixa = el) => {
@@ -240,9 +242,17 @@ function preencherTelefoneDoResponsavel(campoNome) {
   const cpf = li.querySelector(".ct-resp-cpf");
   const anterior = li.dataset.pessoa || "";
   const agora = existente ? existente.id : "";
-  if (anterior !== agora && (anterior || agora)) {
+  const nome = normalizarNome(campoNome.value);
+  const palavras = (n) => n.split(" ").filter(Boolean);
+  const [curto, longo] = [palavras(li.dataset.nome || ""), palavras(nome)].sort((a, b) => a.length - b.length);
+  // Dois nomes novos: completar o nome ("Ana" → "Ana Souza") continua sendo a mesma pessoa.
+  const outroNome = !anterior && !agora && !curto.every((p) => longo.includes(p));
+  if (anterior !== agora || outroNome) {
     // 1.21.0: era outra pessoa nesta linha (já cadastrada ou digitada agora): o telefone e o CPF
-    // eram dela. Vale também de um nome novo para um contato que já existe.
+    // eram dela.
+    if (!existente && (tel.value.trim() || cpf.value.trim())) {
+      mostrarToast("O nome mudou para outra pessoa: limpei o telefone e o CPF de antes.");
+    }
     tel.value = existente && existente.telefone ? telefoneBR(existente.telefone) : "";
     cpf.value = existente && existente.cpf ? cpfBR(existente.cpf) : "";
   } else {
@@ -250,6 +260,7 @@ function preencherTelefoneDoResponsavel(campoNome) {
     if (existente && existente.cpf && !cpf.value.trim()) cpf.value = cpfBR(existente.cpf);
   }
   li.dataset.pessoa = agora;
+  li.dataset.nome = nome;
 }
 
 function preencherContato(c) {

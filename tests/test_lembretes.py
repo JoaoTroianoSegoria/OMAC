@@ -492,4 +492,4 @@ def test_api_categorias_e_comandos(api):
 
 def _conf(api, numeros):
     """A conferência dos PDFs que a prévia daria (1.21.0: o envio confere)."""
-    return api._conferencia(api._notas_do_lote(numeros))
+    return api._lote(numeros)[2]

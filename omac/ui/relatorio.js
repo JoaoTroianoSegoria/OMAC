@@ -115,7 +115,9 @@ async function abrirEnvioDeNotas(numeros, { daEscolha = false, umaPorVez = false
     busca: {
       contatos: r.contatos,
       valor: r.nome,
-      dica: r.homonimos
+      dica: r.outro_tomador
+        ? `O arquivo da nota nº ${r.outro_tomador.numero} está no nome de ${r.outro_tomador.responsavel}, mas o PDF é de ${r.outro_tomador.tomador}. Confira a nota e escolha quem recebe.`
+        : r.homonimos
         ? "Há pessoas diferentes com esse nome (CPFs diferentes nas notas): escolha o contato certo ou escreva o nome completo."
         : r.mesma_pessoa
         ? "Já escolhi pelo nome que está na nota. Para mandar para outra pessoa, digite outro contato."
@@ -123,14 +125,9 @@ async function abrirEnvioDeNotas(numeros, { daEscolha = false, umaPorVez = false
       trocar: async (nome, contato) => {
         const vez = ++trocas;
         const novo = await api().notas_preparar_lote(numeros, contato ? contato.id : "", contato ? "" : nome);
-        if (vez !== trocas) return null;  // uma troca mais nova já mandou
-        if (novo.erro) {
-          erroNaJanelaMensagem(novo.erro);  // um aviso comum ficaria atrás da janela
-          return null;
-        }
-        if (novo.conferencia !== r.conferencia) {  // os PDFs mudaram: a lista da janela já não é a mesma
-          erroNaJanelaMensagem("Os PDFs mudaram na pasta desde que esta janela abriu. Feche e prepare de novo.");
-          return null;
+        if (vez !== trocas || novo.erro) return { erro: novo.erro || "" };  // a janela mostra o erro (ou ignora a troca velha)
+        if (novo.conferencia !== r.conferencia) {  // a lista da janela já não é a mesma
+          return { erro: "Os PDFs mudaram na pasta desde que esta janela abriu. Feche e prepare de novo." };
         }
         lote = novo;
         return { destinos: novo.destinos, escolhido: novo.escolhido };
@@ -147,7 +144,7 @@ async function abrirEnvioDeNotas(numeros, { daEscolha = false, umaPorVez = false
       if (!x.erro && r.colar_disponivel) estado.cfg.colar_sozinho = colar;
       return x;
     },
-    depois: (x) => ({ passo: passoDoEnvio(x), acoes: acoesDepoisDoEnvio(numeros, { daEscolha, umaPorVez }) }),
+    depois: (x) => ({ passo: passoDoEnvio(x), acoes: acoesDepoisDoEnvio(numeros, { daEscolha, umaPorVez, conferencia: r.conferencia }) }),
     // O "Já enviei" das notas também guarda no histórico (1.18.0).
     registro: (d, tipo, x) => ({ tipo: numeros.length === 1 ? "nota" : "notas", paciente_id: x.contato_id, contato_id: x.destino_id }),
   });
@@ -162,33 +159,36 @@ function passoDoEnvio(x) {
 
 const outrasParaEnviar = (numeros) => whats.notas.filter((n) => !numeros.includes(n.numero));
 
-function acoesDepoisDoEnvio(numeros, { daEscolha, umaPorVez }) {
+function acoesDepoisDoEnvio(numeros, { daEscolha, umaPorVez, conferencia }) {
   const proxima = umaPorVez && outrasParaEnviar(numeros).length > 0;
   const acoesDaJanela = [
     { rotulo: "Agora não", acao: () => $("#msg").close() },
     {
       rotulo: numeros.length === 1 ? "Já enviei, marcar como enviada" : `Já enviei, marcar as ${numeros.length} como enviadas`,
-      acao: () => marcarNotasEnviadas(numeros, { daEscolha, proxima: false }),
+      acao: () => marcarNotasEnviadas(numeros, { daEscolha, conferencia }),
       primario: !proxima,
     },
   ];
   if (proxima) {
-    acoesDaJanela.push({ rotulo: "Já enviei, próxima nota", acao: () => marcarNotasEnviadas(numeros, { proxima: true }), primario: true });
+    acoesDaJanela.push({ rotulo: "Já enviei, próxima nota", acao: () => marcarNotasEnviadas(numeros, { proxima: true, conferencia }), primario: true });
   }
   return acoesDaJanela;
 }
 
-async function marcarNotasEnviadas(numeros, { daEscolha = false, proxima = false } = {}) {
-  const r = await api().notas_marcar_enviadas(numeros, true);
-  if (r.erro) return erroNaJanelaMensagem(r.erro);
-  const registro = await registrarEnvioDaJanela();
+async function marcarNotasEnviadas(numeros, { daEscolha = false, proxima = false, conferencia }) {
+  const op = janelaMsg.op;
+  const enviado = janelaMsg.enviado;
+  const r = await api().notas_marcar_enviadas(numeros, true, conferencia);
+  if (r.erro) return erroDaJanela(op, r.erro);
+  const registro = await registrarEnvioDaJanela(enviado);
   if (registro) document.dispatchEvent(new CustomEvent("omac-historico-mudou"));
   numeros.forEach((n) => notasEstado.enviadas.add(n));
   if (daEscolha) limparSelecao();
   if (notasEstado.dados) desenharNotas();
   await carregarAEnviar();
-  if (proxima && whats.notas.length) return abrirEnvioDeNotas([whats.notas[0].numero], { umaPorVez: true });
-  $("#msg").close();
+  const naJanela = janelaMsg.op === op;  // fechou ou abriu outra enquanto gravava: não mexe nela
+  if (naJanela && proxima && whats.notas.length) return abrirEnvioDeNotas([whats.notas[0].numero], { umaPorVez: true });
+  if (naJanela) $("#msg").close();
   mostrarToast(numeros.length === 1 ? "Nota marcada como enviada." : `${numeros.length} notas marcadas como enviadas.`, {
     acoes: [["Desfazer", async () => {
       await api().notas_marcar_enviadas(numeros, false);

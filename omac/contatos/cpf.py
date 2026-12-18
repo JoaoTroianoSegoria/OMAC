@@ -66,7 +66,11 @@ def formatar(numeros: str) -> str:
 
 
 def _nomes_da_nota(nota) -> list[str]:
-    return [n for n in (getattr(nota, "tomador", ""), responsavel(nota)) if n]
+    """De quem é o CPF da nota: o tomador. O nome do arquivo só vale se for a mesma pessoa (1.21.0)."""
+    tomador, quem = getattr(nota, "tomador", ""), responsavel(nota)
+    if tomador and quem and not mesma_pessoa(tomador, quem):
+        return [tomador]
+    return [n for n in (tomador, quem) if n]
 
 
 def sugestao(nome: str, notas: list) -> dict | None:

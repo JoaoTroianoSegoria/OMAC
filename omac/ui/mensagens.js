@@ -288,10 +288,11 @@ async function abrirProximaMn() {
           rotulo: mn.fila.length ? "Enviei, próxima" : "Enviei",
           primario: true,
           acao: async () => {
+            const op = janelaMsg.op;
             const registro = await registrarEnvioDaJanela();
             if (registro === false) return;
             if (registro) mn.enviados += 1;
-            abrirProximaMn();
+            if (janelaMsg.op === op) abrirProximaMn();
           },
         },
       ],

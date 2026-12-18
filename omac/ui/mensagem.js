@@ -33,7 +33,8 @@ modulos.mensagem = {
   ligar() {
     $("#form-msg").addEventListener("submit", (e) => { e.preventDefault(); enviarDaJanelaMensagem(); });
     $("#msg-contato").addEventListener("change", trocarContatoDaMensagem);
-    $("#msg").addEventListener("close", () => { janelaMsg.op = null; });
+    // O aviso de que fechou chega um instante depois: se outra já abriu, não é dela (1.21.0).
+    $("#msg").addEventListener("close", () => { if (!$("#msg").open) janelaMsg.op = null; });
   },
 };
 
@@ -157,24 +158,35 @@ async function trocarContatoDaMensagem() {
   const parte = await op.busca.trocar(nome, contato || null);
   if (janelaMsg.op !== op || vez !== janelaMsg.trocas) return;
   janelaMsg.trocando = false;
-  Object.assign(op, parte || { destinos: [], escolhido: "" });  // deu erro: sem destino até trocar de novo
+  $("#msg-erro").hidden = true;
+  if (parte.erro) erroNaJanelaMensagem(parte.erro);
+  Object.assign(op, parte.erro ? { destinos: [], escolhido: "" } : parte);  // deu erro: sem destino até trocar de novo
   desenharDestinosDaMensagem(op.escolhido);
 }
 
 async function enviarDaJanelaMensagem() {
   const op = janelaMsg.op;
   const destino = destinoDaMensagem();
-  if (!op || !destino || faltaDaMensagem() || janelaMsg.trocando) return;
+  if (!op || !destino || faltaDaMensagem() || janelaMsg.trocando || op.enviando) return;
   $("#msg-erro").hidden = true;
   const colar = op.colar ? $("#msg-colar").checked : false;
-  const r = await op.enviar({ destino, telefone: $("#msg-telefone").value, texto: $("#msg-texto").value, tipo: janelaMsg.tipo, colar });
-  if (r && r.erro) {
-    // Um aviso comum ficaria escondido atrás da janela.
-    $("#msg-erro").textContent = r.erro;
-    $("#msg-erro").hidden = false;
+  // O que foi mandado fica guardado agora: a janela pode fechar ou virar outra antes da resposta (1.21.0).
+  const mensagem = $("#msg-texto").value;
+  const tipo = janelaMsg.tipo;
+  let r;
+  op.enviando = true;
+  try {
+    r = await op.enviar({ destino, telefone: $("#msg-telefone").value, texto: mensagem, tipo, colar });
+  } finally {
+    op.enviando = false;
+  }
+  if (r && r.erro) return erroDaJanela(op, r.erro);
+  if (janelaMsg.op !== op) {
+    op.aoEnviar?.(r);
+    mostrarToast("A conversa abriu no WhatsApp, mas a janela já estava fechada: nada foi marcado como enviado.");
     return;
   }
-  janelaMsg.enviado = op.registro ? { ...op.registro(destino, janelaMsg.tipo, r || {}), texto: $("#msg-texto").value } : null;
+  janelaMsg.enviado = op.registro ? { ...op.registro(destino, tipo, r || {}), texto: mensagem } : null;
   if (janelaMsg.enviado) {
     janelaMsg.enviado.contato_id ||= destino.contato_id;
     janelaMsg.enviado.papel ??= destino.papel || "";
@@ -227,7 +239,7 @@ function confirmarEnvio(op, resposta) {
         acao: async () => {
           const registro = await registrarEnvioDaJanela();
           if (registro === false) return;
-          fechar();
+          if (janelaMsg.op === op) fechar();
           avisarRegistro(registro);
         },
       },
@@ -237,15 +249,16 @@ function confirmarEnvio(op, resposta) {
 
 /* Guarda no histórico o que acabou de ser enviado pela janela. Devolve o registro, null (nada para
  * guardar) ou false (deu erro, mostrado na janela). */
-async function registrarEnvioDaJanela() {
-  const enviado = janelaMsg.enviado;
+async function registrarEnvioDaJanela(enviado = janelaMsg.enviado) {
+  const op = janelaMsg.op;
   if (!enviado) return null;
+  if (janelaMsg.enviado === enviado) janelaMsg.enviado = null;  // dois cliques não guardam duas vezes
   const r = await api().mensagens_registrar(enviado);
   if (r.erro) {
-    erroNaJanelaMensagem(r.erro);
+    if (janelaMsg.op === op) janelaMsg.enviado = enviado;
+    erroDaJanela(op, r.erro);
     return false;
   }
-  janelaMsg.enviado = null;
   return r.registro;
 }
 
@@ -261,6 +274,12 @@ function avisarRegistro(registro, texto = "Guardei no histórico de mensagens.")
 }
 
 /* Para quem chamou: erro dentro da janela (ex.: ao marcar como enviada). */
+/* Erro de algo pedido pela janela `op`: aparece nela; se ela já fechou ou virou outra, num aviso. */
+function erroDaJanela(op, texto) {
+  if (op && janelaMsg.op === op) erroNaJanelaMensagem(texto);
+  else mostrarToast(texto, { erro: true });
+}
+
 function erroNaJanelaMensagem(texto) {
   $("#msg-erro").textContent = texto;
   $("#msg-erro").hidden = false;

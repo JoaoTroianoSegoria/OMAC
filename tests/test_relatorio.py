@@ -197,4 +197,4 @@ def test_marcar_varias_como_enviadas_e_desfazer(api):
 
 def _conf(api, numeros):
     """A conferência dos PDFs que a prévia daria (1.21.0: o envio confere)."""
-    return api._conferencia(api._notas_do_lote(numeros))
+    return api._lote(numeros)[2]

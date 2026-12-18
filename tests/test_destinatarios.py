@@ -86,13 +86,12 @@ def test_chatgpt_fusao_preserva_historico_do_paciente_e_do_destinatario(api):
 # --- C: nota com número repetido -----------------------------------------------------------------
 
 
-def test_nota_com_numero_repetido_nao_e_enviada(api, monkeypatch):
+def test_nota_com_numero_repetido_nao_e_enviada(api):
     notas = [SimpleNamespace(numero=7, arquivo="NFS-e Nº 7 - Ana.pdf"), SimpleNamespace(numero=7, arquivo="NFS-e Nº 7 - Bia.pdf"),
              SimpleNamespace(numero=8, arquivo="NFS-e Nº 8 - Caio.pdf")]
-    monkeypatch.setattr(api._servico_notas, "atual", lambda: SimpleNamespace(notas=notas))
     with pytest.raises(ValueError, match="mais de um arquivo"):
-        api._nota(7)
-    assert api._nota(8).arquivo.endswith("Caio.pdf")
+        api._nota(7, notas)
+    assert api._nota(8, notas).arquivo.endswith("Caio.pdf")
 
 
 # --- D: CPF de homônimos ---------------------------------------------------------------------------
@@ -154,8 +153,6 @@ def com_notas(api, tmp_path, monkeypatch):
 def test_pdf_trocado_depois_da_previa_nao_e_enviado(com_notas):
     api = com_notas
     arquivo = api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
-    api._servico_notas.atual = lambda: type("R", (), {"notas": [Nota(901, "ANA EXEMPLO", Decimal("100"), date(2026, 12, 2),
-                                                                      date(2026, 12, 2), arquivo.name)]})()
     previa = api.notas_preparar_lote([901])
     criar_nota(arquivo, 901, date(2026, 12, 2), date(2026, 12, 2), "345", tomador="BIA EXEMPLO", cpf_tomador=CPF_B)
     r = api.notas_enviar_lote([901], "", "", "ANA EXEMPLO", "61900000000", "oi", False, previa["conferencia"])
@@ -165,10 +162,8 @@ def test_pdf_trocado_depois_da_previa_nao_e_enviado(com_notas):
 def test_homonimos_nao_sao_escolhidos_sozinhos(com_notas):
     api = com_notas
     api.contatos_salvar({"nome": "Ana Souza", "telefone": "61900000000"})
-    dia = date(2026, 12, 2)
-    notas = [Nota(901, "ANA SOUZA", Decimal("100"), dia, dia, "a.pdf", tomador="ANA SOUZA", cpf_tomador=CPF_A.replace(".", "").replace("-", "")),
-             Nota(902, "ANA SOUZA", Decimal("100"), dia, dia, "b.pdf", tomador="ANA SOUZA", cpf_tomador=CPF_B.replace(".", "").replace("-", ""))]
-    api._servico_notas.atual = lambda: type("R", (), {"notas": notas})()
+    api.nota_pdf(901, "ANA SOUZA", CPF_A)
+    api.nota_pdf(902, "ANA SOUZA", CPF_B)
     r = api.notas_preparar_lote([901])
     assert r["homonimos"] and r["contato_id"] == "" and r["destinos"] == []
     # Escolhendo o contato, vale a escolha.
@@ -186,11 +181,10 @@ def test_numero_repetido_nao_liga_atendimento():
     assert fc.ligar_notas([ana], {"a1": "Ana Exemplo"}, notas[:1]) == {"a1": 7}
 
 
-def test_marcar_enviada_recusa_numero_repetido(api):
-    dia = date(2026, 12, 2)
-    notas = [Nota(7, "ANA", Decimal("1"), dia, dia, "a.pdf"), Nota(7, "BIA", Decimal("1"), dia, dia, "b.pdf"),
-             Nota(8, "CAIO", Decimal("1"), dia, dia, "c.pdf")]
-    api._servico_notas.atual = lambda: type("R", (), {"notas": notas})()
+def test_marcar_enviada_recusa_numero_repetido(com_notas):
+    api = com_notas
+    for numero, nome in ((7, "ANA EXEMPLO"), (7, "BIA EXEMPLO"), (8, "CAIO EXEMPLO")):
+        api.nota_pdf(numero, nome, CPF_A)
     assert "mais de um arquivo" in api.notas_marcar_enviada(7)["erro"]
     assert "mais de um arquivo" in api.notas_marcar_enviadas([7, 8])["erro"]
     assert api.notas_marcar_enviada(8) == {}
@@ -208,6 +202,10 @@ def test_preparar_de_novo_rele_a_pasta_que_mudou(com_notas):
     criar_nota(arquivo, 901, date(2026, 12, 2), date(2026, 12, 2), "345", tomador="BIA EXEMPLO", cpf_tomador=CPF_B)
     previa = api.notas_preparar_lote([901])  # o que está no PDF agora (o valor vem de dentro dele)
     assert previa["notas"][0]["valor_centavos"] == 34500
+    # O arquivo ainda diz Ana, mas o PDF é de Bia: ninguém é escolhido sozinho.
+    assert previa["destinos"] == [] and previa["nome"] == ""
+    assert previa["outro_tomador"] == {"numero": 901, "tomador": "BIA EXEMPLO", "responsavel": "ANA EXEMPLO"}
+    assert api.notas_preparar_lote([901], "", "BIA EXEMPLO")["destinos"][0]["nome"] == "BIA EXEMPLO"
 
 
 def test_duplicata_nova_depois_da_previa_bloqueia_envio_e_marcacao(com_notas):
@@ -232,3 +230,77 @@ def test_cache_percebe_troca_no_mesmo_segundo(tmp_path):
     arquivo.write_bytes(b"5678")  # mesmo tamanho, meio segundo depois (mesmo segundo)
     os.utime(arquivo, ns=(0, 1_700_000_000_500_000_000))
     assert Cache._assinatura(arquivo) != antes
+
+
+# --- 4ª rodada do Codex ----------------------------------------------------------------------
+
+
+def test_cpf_do_pdf_de_outra_pessoa_nao_e_sugerido():
+    dia = date(2026, 12, 2)
+    a = "52998224725"
+    trocada = Nota(901, "ANA EXEMPLO", Decimal("1"), dia, dia, "a.pdf", responsavel="ANA EXEMPLO",
+                   tomador="BIA EXEMPLO", cpf_tomador=a)
+    assert cpf.sugestao("Ana Exemplo", [trocada]) is None
+    assert cpf.sugestao("Bia Exemplo", [trocada])["cpf"] == a
+    # Sobrenome a mais no PDF é a mesma pessoa.
+    completa = Nota(902, "ANA EXEMPLO", Decimal("1"), dia, dia, "b.pdf", responsavel="ANA EXEMPLO",
+                    tomador="ANA SOUZA EXEMPLO", cpf_tomador=a)
+    assert cpf.sugestao("Ana Exemplo", [completa])["cpf"] == a
+
+
+def test_preparar_le_a_pasta_uma_vez_so(com_notas, monkeypatch):
+    from omac.notas import servico
+    api = com_notas
+    for n in range(901, 907):
+        api.nota_pdf(n, "ANA EXEMPLO", CPF_A)
+    api.notas_preparar_lote([901])
+    vezes = []
+    original = servico._impressao
+    monkeypatch.setattr(servico, "_impressao", lambda p: vezes.append(1) or original(p))
+    assert len(api.notas_preparar_lote(list(range(901, 907)))["notas"]) == 6
+    assert len(vezes) == 2  # antes e depois de montar, com qualquer quantidade de notas
+
+
+def test_pasta_que_muda_durante_a_preparacao_nao_mistura_leituras(com_notas, monkeypatch):
+    api = com_notas
+    arquivo = api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    original, vezes = api._conferencia, []
+
+    def conferir(notas):
+        if not vezes:  # o PDF é trocado entre a leitura e a conferência
+            criar_nota(arquivo, 901, date(2026, 12, 2), date(2026, 12, 2), "345", tomador="BIA EXEMPLO",
+                       cpf_tomador=CPF_B)
+        vezes.append(1)
+        return original(notas)
+
+    monkeypatch.setattr(api, "_conferencia", conferir)
+    previa = api.notas_preparar_lote([901])
+    assert len(vezes) == 2
+    assert previa["notas"][0]["valor_centavos"] == 34500 and previa["outro_tomador"]
+
+
+def test_releitura_do_envio_avisa_que_a_lista_da_tela_ficou_velha(com_notas):
+    api = com_notas
+    api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    api.notas_do_mes(2026, 12)
+    assert api.notas_conferir() == {"mudou": False}
+    api.nota_pdf(902, "BIA EXEMPLO", CPF_B)
+    api.notas_preparar_lote([901])  # releu sem avisar a tela
+    assert api.notas_conferir() == {"mudou": True}
+    assert "mudaram" in api.exportar(2026, 12, "csv")["erro"]
+    r = api.notas_do_mes(2026, 12)
+    assert [n["numero"] for n in r["novas"]] == [902]  # o aviso de nota nova não se perde
+    assert api.notas_conferir() == {"mudou": False}
+
+
+def test_marcar_confere_os_pdfs_que_foram_enviados(com_notas):
+    api = com_notas
+    arquivo = api.nota_pdf(901, "ANA EXEMPLO", CPF_A)
+    previa = api.notas_preparar_lote([901])
+    criar_nota(arquivo, 901, date(2026, 12, 2), date(2026, 12, 2), "345", tomador="BIA EXEMPLO", cpf_tomador=CPF_B)
+    assert "mudaram" in api.notas_marcar_enviadas([901], True, previa["conferencia"])["erro"]
+    agora = api.notas_preparar_lote([901])["conferencia"]
+    assert api.notas_marcar_enviadas([901], True, agora) == {}
+    arquivo.unlink()
+    assert "Não encontrei" in api.notas_marcar_enviadas([901])["erro"]
+    assert api.notas_marcar_enviadas([901], False) == {}

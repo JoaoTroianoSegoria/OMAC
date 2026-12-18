@@ -34,7 +34,8 @@ class ServicoNotas:
         self._regras_lidas = ""
         self._impressao: tuple = ()
         self.lida_em: datetime | None = None
-        self.novas: list = []  # notas que apareceram desde a leitura anterior da mesma pasta
+        self.novas: list = []  # notas que apareceram desde a última leitura que a tela mostrou
+        self._vistas: set = set()
 
     def pasta(self) -> Path:
         pasta = self._pasta()
@@ -60,8 +61,9 @@ class ServicoNotas:
             # As canceladas que a leitura levou para a subpasta não são mudança de quem usa.
             self._impressao = _impressao(pasta) if self._ultima.canceladas_movidas else impressao
             self.lida_em = datetime.now()
-            ja = {n.numero for n in antes.notas} if antes else None
-            self.novas = [] if ja is None else [n for n in self._ultima.notas if n.numero not in ja]
+            self.novas = [n for n in self._ultima.notas if n.numero not in self._vistas] if antes else []
+            if avisar or not antes:  # a releitura silenciosa não "gasta" o aviso de nota nova (1.21.0)
+                self._vistas = {n.numero for n in self._ultima.notas}
         return self._ultima
 
     def mudou(self) -> bool:
@@ -81,6 +83,14 @@ class ServicoNotas:
         """Como `atual`, mas relê se algum PDF mudou desde a última leitura (sem a barra de
         progresso). Para mandar ou marcar uma nota: nunca vale o que a pasta já não tem (1.21.0)."""
         return self.ler(avisar=False) if self.mudou() else self.atual()
+
+    def vale(self, leitura: Varredura) -> bool:
+        """`leitura` ainda é a última, e a pasta continua igual a ela?"""
+        return leitura is self._ultima and not self.mudou()
+
+    def ultima(self) -> Varredura | None:
+        """A última leitura feita, de qualquer pasta, sem ler nada."""
+        return self._ultima
 
     def atual(self) -> Varredura:
         """A última leitura da pasta escolhida, ou uma nova."""
