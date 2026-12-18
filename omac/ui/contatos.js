@@ -8,7 +8,9 @@
 
 const contatos = {
   lista: [],
+  grupos: new Map(),
   aConferir: [],
+  pergunta: 0,
   pesquisa: null, // criarPesquisa (pesquisa.js)
   filtro: "todos",
   editando: null, // contato aberto na janela
@@ -25,7 +27,10 @@ modulos.contatos = {
   carregar: carregarContatos,
   ligar() {
     $("#form-contato").addEventListener("submit", salvarContato);
-    $("#ct-tem-responsaveis").addEventListener("change", mostrarResponsaveisDoContato);
+    $("#ct-tem-responsaveis").addEventListener("click", () => mostrarResponsaveisDoContato($("#ct-responsaveis").hidden));
+    $("#ct-anterior").addEventListener("click", () => desenharConferir(-1));
+    $("#ct-proxima").addEventListener("click", () => desenharConferir(1));
+    ligarIndiceContatos();
     $("#ct-nome").addEventListener("change", carregarSeJaExiste);
     contatos.pesquisa = criarPesquisa("#ct-busca", {
       campos: [
@@ -71,7 +76,11 @@ function aplicarContatos(r) {
   contatos.aConferir = r.a_conferir;
   desenharSeMudou("ct-nomes", r.contatos.map((c) => c.nome), () =>
     $("#ct-nomes").replaceChildren(...r.contatos.map((c) => Object.assign(document.createElement("option"), { value: c.nome }))));
-  if (estado.view === "contatos") desenharSeMudou("contatos", r, desenharContatos);
+  if (estado.view === "contatos") desenharSeMudou("contatos", r, () => {
+    montarGruposContatos();
+    desenharContatos();
+    desenharConferir();
+  });
 }
 
 function passaNaBusca(c) {
@@ -80,22 +89,59 @@ function passaNaBusca(c) {
   return contatos.pesquisa.passa(c);
 }
 
-function etiqueta(textoDela, classe = "") {
-  return Object.assign(document.createElement("span"), { className: `etiqueta ${classe}`, textContent: textoDela });
+function ligacoesDoContato(c) {
+  const ligacoes = [];
+  if (c.tratamento) ligacoes.push(c.tratamento.situacao === "finalizado"
+    ? "tratamento finalizado" : NOMES_DAS_SITUACOES[c.tratamento.situacao].toLowerCase());
+  if (c.atendimentos) ligacoes.push(plural(c.atendimentos, "atendimento", "atendimentos"));
+  for (const r of c.responsaveis) ligacoes.push(`${r.papel_texto}: ${r.nome}`);
+  if (c.dependentes.length) ligacoes.push(`responsável por ${c.dependentes.join(", ")}`);
+  if (c.recebe_lembretes) ligacoes.push("recebe os lembretes");
+  return ligacoes.join(" · ");
 }
 
-function ligacoesDoContato(c) {
-  const td = document.createElement("td");
-  const caixa = Object.assign(document.createElement("div"), { className: "ct-ligacoes" });
-  if (c.tratamento) {
-    caixa.append(etiqueta(`orto: ${NOMES_DAS_SITUACOES[c.tratamento.situacao].toLowerCase()}`, "etiqueta-acento"));
+function linhaContato(c, nome) {
+  const palavras = nome.split(" ");
+  const iniciais = palavras[0][0] + (palavras.length > 1 ? palavras.at(-1)[0] : "");
+  let tom = 0;
+  for (const letra of nome) tom = (tom * 31 + letra.codePointAt(0)) % 5;
+  const avatar = texto("span", iniciais, `ct-iniciais ct-tom-${tom}`);
+  avatar.setAttribute("aria-hidden", "true");
+  const tel = c.telefone ? texto("span", telefoneBR(c.telefone), "ct-tel") : texto("span", "Sem telefone", "ct-sem-tel");
+  const detalhe = celula(tel, "ct-detalhe");
+  const ligacoes = ligacoesDoContato(c);
+  if (ligacoes) detalhe.append(" · ", ligacoes);
+  const tr = document.createElement("tr");
+  tr.append(celula(nomeComFicha(c.nome, c.id), "ct-nome"), detalhe, celula(avatar, "ct-avatar"),
+    celula(botaoIcone("ct-editar", "i-lapis", `Alterar ${c.nome}`, { id: c.id }), "ct-editar"));
+  return tr;
+}
+
+/* O cabeçalho fica fora da parte que o navegador pode deixar de renderizar. */
+function montarGruposContatos() {
+  const grupos = contatos.grupos;
+  grupos.clear();
+  const ordem = new Intl.Collator("pt-BR", { sensitivity: "base" });
+  const lista = contatos.lista.map((c) => ({ c, nome: normalizarNome(c.nome) }));
+  lista.sort((a, b) => ordem.compare(a.nome, b.nome));
+  for (const { c, nome } of lista) {
+    const letra = /^[A-Z]/.test(nome) ? nome[0] : "#";
+    if (!grupos.has(letra)) {
+      const secao = document.createElement("section");
+      const titulo = texto("h2", letra, "ct-letra");
+      const tabela = document.createElement("table");
+      tabela.setAttribute("role", "presentation");
+      const corpo = tabela.createTBody();
+      const linhas = texto("div", tabela, "ct-linhas");
+      secao.append(titulo, linhas);
+      grupos.set(letra, { secao, linhas, corpo, itens: [] });
+    }
+    const grupo = grupos.get(letra);
+    const tr = linhaContato(c, nome);
+    grupo.corpo.append(tr);
+    grupo.itens.push({ c, tr });
   }
-  for (const r of c.responsaveis) caixa.append(etiqueta(`${r.papel_texto}: ${r.nome}`));
-  if (c.dependentes.length) caixa.append(etiqueta(`responsável por ${c.dependentes.join(", ")}`));
-  if (c.atendimentos) caixa.append(etiqueta(plural(c.atendimentos, "atendimento", "atendimentos")));
-  if (c.recebe_lembretes) caixa.append(etiqueta("recebe os lembretes"));
-  td.append(caixa);
-  return td;
+  $("#ct-corpo").replaceChildren(...Array.from(grupos.values(), (g) => g.secao));
 }
 
 function desenharContatos() {
@@ -104,30 +150,87 @@ function desenharContatos() {
   $("#ct-vazio").hidden = !vazio;
   $(".ct-barra").hidden = vazio;
   $$("#ct-filtros .escolha").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filtro === contatos.filtro)));
-  desenharConferir();
-
-  const visiveis = contatos.lista.filter(passaNaBusca);
-  $("#ct-qtd").textContent = vazio ? "" : visiveis.length === contatos.lista.length
-    ? plural(contatos.lista.length, "contato", "contatos")
-    : `${visiveis.length} de ${plural(contatos.lista.length, "contato", "contatos")}`;
-  if (!visiveis.length) {
-    const tr = document.createElement("tr");
-    const td = celula("Nenhum contato com essa pesquisa.", "ag-nada");
-    td.colSpan = 4;
-    tr.append(td);
-    $("#ct-corpo").replaceChildren(tr);
-    return;
+  let visiveis = 0;
+  for (const grupo of contatos.grupos.values()) {
+    let qtd = 0;
+    for (const { c, tr } of grupo.itens) {
+      const mostrar = passaNaBusca(c);
+      if (tr.hidden === mostrar) tr.hidden = !mostrar;
+      if (mostrar) qtd++;
+    }
+    grupo.secao.hidden = !qtd;
+    grupo.linhas.style.setProperty("--linhas", qtd);
+    visiveis += qtd;
   }
-  $("#ct-corpo").replaceChildren(...visiveis.map((c) => {
-    const tr = document.createElement("tr");
-    const tdAcao = document.createElement("td");
-    tdAcao.className = "c-acao";
-    tdAcao.append(botaoIcone("ct-editar", "i-lapis", `Alterar ${c.nome}`, { id: c.id }));
-    tr.append(celula(c.nome),
-      c.telefone ? celula(telefoneBR(c.telefone), "c-telefone") : celula("Sem telefone", "c-telefone ag-sem-dado"),
-      ligacoesDoContato(c), tdAcao);
-    return tr;
-  }));
+  $("#ct-sem-resultado").hidden = visiveis > 0;
+  $("#ct-qtd").textContent = vazio ? "" : visiveis === contatos.lista.length
+    ? plural(contatos.lista.length, "contato", "contatos")
+    : `${visiveis} de ${plural(contatos.lista.length, "contato", "contatos")}`;
+  const letras = $$("#ct-indice button");
+  for (const b of letras) {
+    const grupo = contatos.grupos.get(b.textContent);
+    b.disabled = !grupo || grupo.secao.hidden;
+    b.tabIndex = -1;
+  }
+  const primeira = letras.find((b) => !b.disabled);
+  if (primeira) primeira.tabIndex = 0;
+  $("#ct-indice").hidden = !primeira || visiveis < 12 || contatos.pesquisa.ativa();
+}
+
+function ligarIndiceContatos() {
+  const indice = $("#ct-indice");
+  const bolha = $("#ct-bolha");
+  const topo = $("#view-contatos .topo");
+  const tamanho = new ResizeObserver(() => {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    indice.classList.toggle("baixo", innerHeight - topo.offsetHeight < 29 * rem);
+  });
+  tamanho.observe(topo);
+  tamanho.observe($("#conteudo"));
+  const letras = Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (letra) => {
+    const b = texto("button", letra);
+    b.type = "button";
+    b.setAttribute("aria-label", `Ir à letra ${letra}`);
+    b.addEventListener("click", (e) => {
+      ir(b);
+      // Enter ou espaço passa do índice ao primeiro contato daquela letra.
+      if (e.detail === 0) contatos.grupos.get(letra).secao.querySelector("tr:not([hidden]) .ficha-nome")?.focus({ preventScroll: true });
+    });
+    indice.append(b);
+    return b;
+  });
+  const ir = (b) => {
+    if (!b || b.disabled) return;
+    for (const outro of letras) outro.tabIndex = outro === b ? 0 : -1;
+    b.focus({ preventScroll: true });
+    contatos.grupos.get(b.textContent).secao.scrollIntoView({ block: "start", behavior: "instant" });
+  };
+  indice.addEventListener("keydown", (e) => {
+    const disponiveis = letras.filter((b) => !b.disabled);
+    const i = disponiveis.indexOf(e.target);
+    const j = { ArrowUp: i - 1, ArrowLeft: i - 1, ArrowDown: i + 1, ArrowRight: i + 1,
+      Home: 0, End: disponiveis.length - 1 }[e.key];
+    if (j == null) return;
+    e.preventDefault();
+    ir(disponiveis[j]);
+  });
+  arrastar(indice, {
+    mover: (_dx, _dy, e) => {
+      const r = indice.getBoundingClientRect();
+      const posicao = (e.clientY - r.top) * letras.length / r.height - .5;
+      let perto;
+      letras.forEach((b, i) => {
+        if (!b.disabled && (perto == null || Math.abs(i - posicao) < Math.abs(perto - posicao))) perto = i;
+      });
+      const b = letras[perto];
+      if (!b || (!bolha.hidden && bolha.textContent === b.textContent)) return;
+      bolha.textContent = b.textContent;
+      bolha.style.top = `${(perto + .5) * 100 / letras.length}%`;
+      bolha.hidden = false;
+      ir(b);
+    },
+    soltar: () => { bolha.hidden = true; },
+  });
 }
 
 /* ---------- Conferir contatos (o que a passagem para a 1.6.0 não juntou sozinha) ---------- */
@@ -139,34 +242,52 @@ function botaoConferir(rotulo, acao, dados, primario = false) {
   return b;
 }
 
-function desenharConferir() {
-  $("#ct-conferir").hidden = contatos.aConferir.length === 0;
-  $("#ct-conferir-lista").replaceChildren(...contatos.aConferir.map((item) => {
-    const li = Object.assign(document.createElement("li"), { className: "ct-conferir-item" });
-    const pergunta = document.createElement("p");
-    const botoes = Object.assign(document.createElement("div"), { className: "ct-conferir-botoes" });
-    if (item.tipo === "parecidos") {
-      const [a, b] = item.ids;
-      const [na, nb] = item.nomes;
-      const pessoa = (nome, tel) => {
-        const span = document.createElement("span");
-        span.append(Object.assign(document.createElement("b"), { textContent: nome }));
-        if (tel) span.append(Object.assign(document.createElement("span"), { className: "ct-tel", textContent: ` · ${telefoneBR(tel)}` }));
-        return span;
-      };
-      pergunta.append(pessoa(na, item.telefones[0]), " e ", pessoa(nb, item.telefones[1]), " são a mesma pessoa?");
-      botoes.append(botaoConferir(`Sim, fica “${na}”`, "ct-juntar", { manter: a, tirar: b }),
-        botaoConferir(`Sim, fica “${nb}”`, "ct-juntar", { manter: b, tirar: a }),
-        botaoConferir("Não, são pessoas diferentes", "ct-diferentes", { ids: item.ids.join(",") }));
-    } else {
-      pergunta.append(Object.assign(document.createElement("b"), { textContent: item.nome }), " tinha dois telefones. Qual vale?");
-      for (const t of item.telefones) {
-        botoes.append(botaoConferir(telefoneBR(t) + (t === item.atual ? " (o de agora)" : ""), "ct-telefone", { id: item.id, telefone: t }));
-      }
+function desenharConferir(passo = 0) {
+  const total = contatos.aConferir.length;
+  const lista = $("#ct-conferir-lista");
+  const responder = lista.contains(document.activeElement);
+  $("#ct-conferir").hidden = !total;
+  if (!total) {
+    contatos.pergunta = 0;
+    lista.replaceChildren();
+    if (responder) $("#ct-busca").focus();
+    return;
+  }
+  contatos.pergunta = (contatos.pergunta + passo + total) % total;
+  $("#ct-posicao").textContent = `${contatos.pergunta + 1} de ${total}`;
+  $("#ct-anterior").disabled = $("#ct-proxima").disabled = total === 1;
+  const item = contatos.aConferir[contatos.pergunta];
+  const deslizar = lista.childElementCount && !semAnimacao();
+  const li = Object.assign(document.createElement("li"), { className: "ct-conferir-item" });
+  const pergunta = document.createElement("p");
+  const botoes = Object.assign(document.createElement("div"), { className: "ct-conferir-botoes" });
+  if (item.tipo === "parecidos") {
+    const [a, b] = item.ids;
+    const [na, nb] = item.nomes;
+    const pessoa = (nome, tel) => {
+      const span = document.createElement("span");
+      span.append(Object.assign(document.createElement("b"), { textContent: nome }));
+      if (tel) span.append(Object.assign(document.createElement("span"), { className: "ct-tel", textContent: ` · ${telefoneBR(tel)}` }));
+      return span;
+    };
+    pergunta.append(pessoa(na, item.telefones[0]), " e ", pessoa(nb, item.telefones[1]), " são a mesma pessoa?");
+    botoes.append(botaoConferir(`Sim, fica “${na}”`, "ct-juntar", { manter: a, tirar: b }),
+      botaoConferir(`Sim, fica “${nb}”`, "ct-juntar", { manter: b, tirar: a }),
+      botaoConferir("Não, são pessoas diferentes", "ct-diferentes", { ids: item.ids.join(",") }));
+  } else {
+    pergunta.append(Object.assign(document.createElement("b"), { textContent: item.nome }), " tinha dois telefones. Qual vale?");
+    for (const t of item.telefones) {
+      botoes.append(botaoConferir(telefoneBR(t) + (t === item.atual ? " (o de agora)" : ""), "ct-telefone", { id: item.id, telefone: t }));
     }
-    li.append(pergunta, botoes);
-    return li;
-  }));
+  }
+  li.append(pergunta, botoes);
+  lista.replaceChildren(li);
+  if (deslizar) li.animate([{ transform: `translateX(${passo < 0 ? -1 : 1}rem)`, opacity: 0 },
+    { transform: "translateX(0)", opacity: 1 }], { duration: 250, easing: "ease-out" });
+  if (responder) {
+    pergunta.tabIndex = -1;
+    pergunta.focus({ preventScroll: true });
+  }
 }
 
 async function conferido(promessa) {
@@ -197,8 +318,8 @@ function ligarOrto(ligado) {
   $("#ct-orto-desligar").hidden = ligado || !(contatos.editando && contatos.editando.tratamento);
 }
 
-function mostrarResponsaveisDoContato() {
-  const tem = $("#ct-tem-responsaveis").checked;
+function mostrarResponsaveisDoContato(tem) {
+  $("#ct-tem-responsaveis").setAttribute("aria-checked", String(tem));
   $("#ct-responsaveis").hidden = !tem;
   if (tem && !$("#ct-resp-lista").children.length) $("#ct-resp-lista").append(linhaDeResponsavel(null));
 }
@@ -272,9 +393,8 @@ function preencherContato(c) {
   $("#ct-nascimento").value = c && c.nascimento ? c.nascimento : "";
   sugerirCpfDoContato(c);
   const responsaveis = c ? c.responsaveis : [];
-  $("#ct-tem-responsaveis").checked = responsaveis.length > 0;
   $("#ct-resp-lista").replaceChildren(...responsaveis.map(linhaDeResponsavel));
-  mostrarResponsaveisDoContato();
+  mostrarResponsaveisDoContato(responsaveis.length > 0);
   const t = c && c.tratamento;
   $("#ag-valor").value = t ? valorParaCampo(t.valor_centavos) : "";
   $("#ag-alta-inicio").value = t ? t.alta_inicio : "";
@@ -337,7 +457,7 @@ function carregarSeJaExiste() {
 }
 
 function dadosDosResponsaveis() {
-  if (!$("#ct-tem-responsaveis").checked) return [];
+  if ($("#ct-responsaveis").hidden) return [];
   return $$("#ct-resp-lista li").map((li) => {
     const nome = li.querySelector(".ct-resp-nome").value;
     const existente = contatoPorNome(nome);

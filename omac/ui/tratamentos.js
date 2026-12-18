@@ -16,6 +16,7 @@ const agenda = {
   agendando: null, // {id, qual} da janela de agendar
   histFim: null, // [ano, mês] da última coluna do histórico (null = mês atual)
   historico: null,
+  pedidoHistorico: 0,
 };
 
 const HIST_MESES = 6;
@@ -110,18 +111,23 @@ function desenharAgenda() {
 function celulaPaciente(p) {
   const td = document.createElement("td");
   const caixa = Object.assign(document.createElement("div"), { className: "paciente" });
-  caixa.append(nomeComFicha(p.nome, p.contato_id));
-  // Todos os responsáveis; quem recebe as mensagens ganha o ícone do WhatsApp.
+  caixa.append(nomeComFicha(p.nome, p.contato_id, "ag-nome"));
+  const responsaveis = texto("small", "", "ag-resp");
   for (const r of p.responsaveis || []) {
     const recebe = r.contato_id === p.destino.contato_id;
     const et = Object.assign(document.createElement("span"), {
-      className: `etiqueta ag-resp${recebe ? " etiqueta-acento ag-recebe" : ""}`,
+      className: recebe ? "ag-recebe" : "",
       title: recebe ? "As mensagens deste paciente vão para este responsável" : "Responsável",
     });
-    if (recebe) et.innerHTML = '<svg class="ic"><use href="#i-whats"/></svg>';
+    if (recebe) {
+      et.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-whats"/></svg>';
+      et.append(texto("span", "Recebe as mensagens. ", "so-leitor"));
+    }
     et.append(`${r.papel}: ${r.nome}`);
-    caixa.append(et);
+    if (responsaveis.childElementCount) responsaveis.append(" · ");
+    responsaveis.append(et);
   }
+  if (responsaveis.childElementCount) caixa.append(responsaveis);
   td.append(caixa);
   return td;
 }
@@ -144,24 +150,30 @@ const diaMes = (iso) => dataBR(iso).slice(0, 5);
 // Agendado e atendido no mês: vai para a parte de baixo ("Feitos em novembro").
 const feitoNoMes = (p) => p.agendado && p.atendido;
 
-function caixaDaAgenda(acao, p, marcada, rotulo) {
-  const td = Object.assign(document.createElement("td"), { className: "c-confere" });
-  const caixa = Object.assign(document.createElement("input"), { type: "checkbox", className: "confere", checked: marcada });
+function caixaDaAgenda(acao, p, marcada, rotulo, dia) {
+  const agendar = acao === "ag-marcar";
+  const classe = agendar ? "ag-agendada" : "sit-pago";
+  const sit = texto("label", "", `sit ${marcada ? classe : "ag-falta"}`);
+  const caixa = Object.assign(document.createElement("input"), { type: "checkbox", className: "sit-caixa", checked: marcada });
   caixa.dataset.acao = acao;
   caixa.dataset.id = p.id;
   caixa.setAttribute("aria-label", rotulo);
-  td.append(caixa);
-  return td;
+  if (marcada) {
+    sit.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-ok"/></svg>';
+    sit.append(agendar ? "Agendado" : "Atendido");
+    if (dia) sit.append(dia === hojeISO() ? " hoje" : ` ${diaMes(dia)}`);
+  } else sit.append(agendar ? "Agendar" : "Atender");
+  sit.prepend(caixa);
+  return sit;
 }
 
-/* O paciente com o que vale para o mês: a consulta marcada e se o agendado veio do mês anterior. */
 function celulaPacienteDoMes(p) {
   const td = celulaPaciente(p);
   const caixa = td.querySelector(".paciente");
-  if (p.consulta) caixa.append(texto("span", `consulta ${diaMes(p.consulta)}`, "etiqueta etiqueta-acento ag-consulta"));
+  if (p.atendido) caixa.classList.add("ag-atendido");
   if (p.agendado_antes) {
     const anterior = MESES[(agenda.mes + 10) % 12].toLowerCase();
-    caixa.append(texto("span", `agendado em ${anterior}`, "etiqueta ag-veio-antes"));
+    caixa.append(texto("small", `Agendado em ${anterior}`, "ag-veio-antes"));
   }
   return td;
 }
@@ -169,11 +181,15 @@ function celulaPacienteDoMes(p) {
 /* `comTelefone`: a lista de cima mostra; a de "feitos" não (lá a coluna é o próximo mês). */
 function linhaAtiva(p, comTelefone = true) {
   const tr = document.createElement("tr");
-  tr.append(
-    caixaDaAgenda("ag-marcar", p, p.agendado, `${p.nome} já tem a manutenção agendada neste mês`),
-    caixaDaAgenda("ag-atendido", p, p.atendido, `${p.nome} já foi atendido neste mês`),
-    celulaPacienteDoMes(p),
+  const caminho = texto("div", "", "ag-caminho");
+  const mes = mesAtualDaAgenda();
+  const dia = p.atendidos?.[mes];
+  caminho.append(
+    caixaDaAgenda("ag-marcar", p, p.agendado, `${p.nome} já tem a manutenção agendada neste mês`, p.consulta),
+    texto("i", "", feitoNoMes(p) ? "ag-cheio" : ""),
+    caixaDaAgenda("ag-atendido", p, p.atendido, `${p.nome} já foi atendido neste mês`, dia?.startsWith(mes) ? dia : ""),
   );
+  tr.append(celulaPacienteDoMes(p), celula(caminho, "ag-etapas"));
   if (comTelefone) tr.append(celulaTelefone(p));
   tr.append(p.valor_centavos == null ? celula("Sem valor", "c-valor ag-sem-dado") : celula(dinheiro(p.valor_centavos), "c-valor"));
   return tr;
@@ -200,7 +216,9 @@ function botaoProximoMes(p) {
 }
 
 function desenharAtivos() {
-  const agendados = agenda.ativos.filter((p) => p.agendado).length;
+  const atendidos = agenda.ativos.filter((p) => p.atendido).length;
+  const agendados = agenda.ativos.filter((p) => p.agendado && !p.atendido).length;
+  const faltam = agenda.ativos.length - atendidos - agendados;
   const vazio = agenda.ativos.length === 0;
   const terminadas = agenda.altas.filter((p) => p.terminou).length;
   $("#ag-altas-terminadas").hidden = terminadas === 0;
@@ -208,8 +226,13 @@ function desenharAtivos() {
     ? "1 alta temporária já terminou."
     : `${terminadas} altas temporárias já terminaram.`;
   $("#ag-feitos").textContent = String(agendados);
-  $("#ag-faltam").textContent = String(agenda.ativos.length - agendados);
-  $("#ag-atendidos").textContent = `${agenda.ativos.filter((p) => p.atendido).length} de ${agenda.ativos.length}`;
+  $("#ag-faltam").textContent = String(faltam);
+  $("#ag-atendidos").textContent = String(atendidos);
+  [atendidos, agendados, faltam].forEach((n, i) => {
+    const parte = $("#ag-prop").children[i];
+    parte.hidden = !n;
+    parte.style.flexGrow = n;
+  });
   $("#ag-resumo").hidden = vazio;
   $("#ag-filtros").hidden = vazio;
   $("#ag-ativos-caixa").hidden = vazio;
@@ -226,7 +249,7 @@ function desenharAtivos() {
   const pendentes = agenda.ativos.filter((p) => !feitoNoMes(p));
   const visiveis = pendentes.filter(filtros[agenda.filtro] || filtros.todos).filter(agenda.pesquisa.passa);
   if (visiveis.length === 0 && agenda.pesquisa.ativa()) {
-    $("#ag-ativos-corpo").replaceChildren(linhaSemResultado(6));
+    $("#ag-ativos-corpo").replaceChildren(linhaSemResultado(5));
   } else if (visiveis.length === 0) {
     const tr = document.createElement("tr");
     const td = celula(pendentes.length === 0 && agenda.ativos.length
@@ -237,7 +260,7 @@ function desenharAtivos() {
         nao_atendidos: "Todos os pacientes já foram atendidos neste mês.",
         todos: "Nenhum paciente.",
       }[agenda.filtro], "ag-nada");
-    td.colSpan = 6;
+    td.colSpan = 5;
     tr.append(td);
     $("#ag-ativos-corpo").replaceChildren(tr);
   } else {
@@ -387,8 +410,10 @@ function fimDoHistorico() {
 }
 
 async function carregarHistorico() {
+  const pedido = ++agenda.pedidoHistorico;
   const [ano, mes] = fimDoHistorico();
   const r = await api().tratamentos_historico(ano, mes, HIST_MESES);
+  if (pedido !== agenda.pedidoHistorico || agenda.aba !== "historico") return;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   agenda.historico = r;
   desenharHistorico();
@@ -403,10 +428,14 @@ function moverHistorico(passo) {
   carregarHistorico();
 }
 
+function emTratamento(situacao) {
+  return ["veio", "nao_veio", "falta_vir"].includes(situacao);
+}
+
 function marcaDoMes(situacao) {
   const span = Object.assign(document.createElement("span"), { className: `ag-marca ag-${situacao || "fora"}` });
-  if (situacao === "veio") span.innerHTML = '<svg class="ic"><use href="#i-ok"/></svg>';
-  else if (situacao === "nao_veio") span.innerHTML = '<svg class="ic"><use href="#i-x"/></svg>';
+  if (situacao === "veio") span.innerHTML = '<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg>';
+  else if (situacao === "nao_veio") span.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg>';
   else span.textContent = { falta_vir: "…", alta: "alta" }[situacao] || "—";
   return span;
 }
@@ -424,17 +453,22 @@ function desenharHistorico() {
   const thNome = Object.assign(document.createElement("th"), { scope: "col", textContent: "Paciente" });
   $("#ag-hist-cab").replaceChildren(thNome, ...h.meses.map((m) => {
     const th = Object.assign(document.createElement("th"), { scope: "col", className: "ag-hist-mes" });
+    if (m.chave === h.hoje) th.setAttribute("aria-current", "date");
     th.append(Object.assign(document.createElement("span"), { textContent: `${MESES_CURTOS[m.mes - 1]}/${String(m.ano).slice(2)}` }));
     if (m.esperados) {
       th.append(Object.assign(document.createElement("small"), {
         textContent: `${m.veio} de ${m.esperados}`, title: `${m.veio} de ${m.esperados} pacientes vieram`,
       }));
+      const barra = texto("i", "", "ag-hist-prop");
+      barra.style.setProperty("--fracao", m.veio / m.esperados);
+      th.append(barra);
     }
     return th;
   }));
 
   const visiveis = h.pacientes.filter(agenda.pesquisa.passa);
   if (!visiveis.length && !vazio) return $("#ag-hist-corpo").replaceChildren(linhaSemResultado(h.meses.length + 1));
+  const foco = document.activeElement.closest(".ag-hist-botao")?.dataset;
   $("#ag-hist-corpo").replaceChildren(...visiveis.map((p) => {
     const tr = document.createElement("tr");
     const th = Object.assign(document.createElement("th"), { scope: "row" });
@@ -452,6 +486,8 @@ function desenharHistorico() {
       const m = h.meses[i];
       const td = document.createElement("td");
       td.className = "ag-hist-celula";
+      if (m.chave === h.hoje) td.classList.add("ag-atual");
+      if (emTratamento(situacao)) td.classList.add("ag-em-tratamento");
       const rotulo = `${p.nome}, ${MESES[m.mes - 1]} de ${m.ano}: ${SITUACAO_NO_MES[situacao]}`;
       if (m.chave > h.hoje) {
         td.append(marcaDoMes(""));
@@ -472,6 +508,7 @@ function desenharHistorico() {
     }));
     return tr;
   }));
+  if (foco) $(`.ag-hist-botao[data-id="${foco.id}"][data-mes="${foco.mes}"]`)?.focus({ preventScroll: true });
 }
 
 async function marcarNoHistorico(botao) {
@@ -479,9 +516,6 @@ async function marcarNoHistorico(botao) {
   const r = await api().tratamentos_marcar_atendido(botao.dataset.id, botao.dataset.mes, veio);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   aplicarAgenda(r); // já recarrega o histórico, que está aberto
-  // O foco volta para a mesma célula, para seguir marcando pelo teclado.
-  const [id, mes] = [botao.dataset.id, botao.dataset.mes];
-  setTimeout(() => $(`.ag-hist-botao[data-id="${id}"][data-mes="${mes}"]`)?.focus(), 150);
 }
 
 async function abrirHistoricoDoPaciente(id) {
@@ -493,6 +527,7 @@ async function abrirHistoricoDoPaciente(id) {
     : "Ainda não há meses completos no histórico.";
   $("#ag-hist-lista").replaceChildren(...r.meses.map((m) => {
     const li = document.createElement("li");
+    if (emTratamento(m.situacao)) li.className = "ag-em-tratamento";
     li.append(marcaDoMes(m.situacao),
       Object.assign(document.createElement("span"), { textContent: `${MESES[m.mes - 1]} de ${m.ano}` }),
       Object.assign(document.createElement("span"), {
