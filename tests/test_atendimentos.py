@@ -151,6 +151,27 @@ def api(tmp_path, monkeypatch):
     return Api()
 
 
+@pytest.mark.parametrize("ano, mes, dias", [(2026, 2, 28), (2028, 2, 29), (2026, 11, 30), (2026, 12, 31)])
+def test_inicio_mes_vazio_tem_todos_os_dias(api, ano, mes, dias):
+    widget = api._widget_atendimentos(date(ano, mes, 5))
+    assert widget["dias"] == [
+        {"dia": date(ano, mes, d).isoformat(), "pago": 0, "falta": 0, "qtd": 0}
+        for d in range(1, dias + 1)
+    ]
+    assert widget["qtd"] == widget["recebido_centavos"] == widget["a_receber_centavos"] == 0
+
+
+def test_inicio_ignora_datas_invalidas_e_conta_atendimento_sem_valor(api, monkeypatch):
+    lista = [_atendimento(id=str(i), data=data, valor_centavos=3000)
+             for i, data in enumerate(["", None, "sem data", "2026-11-31", "2026-11-00"])]
+    lista.append(_atendimento(data="2026-11-30", valor_centavos=None))
+    monkeypatch.setattr(api, "_atendimentos", lambda: lista)
+    widget = api._widget_atendimentos(NOV)
+    assert widget["dias"][-1] == {"dia": "2026-11-30", "pago": 0, "falta": 0, "qtd": 1}
+    assert widget["qtd"] == 1
+    assert widget["a_receber_centavos"] == widget["nao_pago_centavos"] == 0
+
+
 def test_api_salva_e_lista_o_mes_do_atendimento(api):
     r = api.atendimentos_salvar({"nome": "Ana Exemplo", "data": "2026-10-20", "valor": "150", "forma": "credito",
                                "parcelas": 3, "tratamento": "Limpeza", "pago": True})

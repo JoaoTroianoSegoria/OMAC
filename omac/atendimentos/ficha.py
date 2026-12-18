@@ -11,6 +11,7 @@ depois disso vira "não". Se pagar depois, é só marcar.
 from __future__ import annotations
 
 import uuid
+from calendar import monthrange
 from datetime import date
 
 from .. import texto as tx
@@ -53,6 +54,14 @@ def _data(texto) -> str:
         return date.fromisoformat(str(texto)).isoformat()
     except ValueError as e:
         raise AtendimentoInvalido("A data do atendimento não existe.") from e
+
+
+def data_valida(atendimento: dict) -> bool:
+    dia = atendimento.get("data")
+    try:
+        return _data(dia) == dia
+    except AtendimentoInvalido:
+        return False
 
 
 def validar(dados: dict) -> dict:
@@ -324,3 +333,20 @@ def totais(lista: list[dict]) -> dict:
         "nao_pagos": sum(a["situacao"] == NAO_PAGO for a in lista),
         "sem_nota": sum(a["nota_situacao"] == FALTA for a in lista),
     }
+
+
+def resumo_do_inicio(lista: list[dict], hoje: date) -> dict:
+    """Os totais da ficha do mês e, dia a dia (pela data do atendimento), o que foi pago e o que falta."""
+    dias = {}
+    for numero in range(1, monthrange(hoje.year, hoje.month)[1] + 1):
+        data = hoje.replace(day=numero).isoformat()
+        dias[data] = {"dia": data, "pago": 0, "falta": 0, "qtd": 0}
+    for a in lista:
+        dia = dias.get(a["data"])
+        if dia is None:
+            continue
+        dia["qtd"] += 1
+        dia["pago" if a["situacao"] == PAGO else "falta"] += a["valor_centavos"] or 0
+
+    # Os totais são os mesmos de Atendimentos: incluem os de meses anteriores, que não têm dia aqui.
+    return {**totais(lista), "qtd": len(lista), "dias": list(dias.values())}

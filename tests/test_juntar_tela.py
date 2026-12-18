@@ -12,7 +12,10 @@ def test_junta_tudo_na_ordem_e_o_index_pede_um_de_cada(tmp_path):
     html = (pasta / "index.html").read_text(encoding="utf-8")
     assert scripts_do_index(html) == [JS]
     assert estilos_do_index(html) == [CSS]
-    assert sorted(p.name for p in pasta.iterdir()) == sorted(["index.html", JS, CSS])
+    extras = ["Inter-latin.woff2", "OFL.txt"]
+    assert sorted(p.name for p in pasta.iterdir()) == sorted(["index.html", JS, CSS, *extras])
+    for nome in extras:
+        assert (pasta / nome).read_bytes() == (UI / nome).read_bytes() != b""
 
     js = (pasta / JS).read_text(encoding="utf-8")
     assert js.startswith('"use strict";\n')
@@ -24,6 +27,9 @@ def test_junta_tudo_na_ordem_e_o_index_pede_um_de_cada(tmp_path):
         assert linhas[inicio - 1] == primeira, nome
 
     css = (pasta / CSS).read_text(encoding="utf-8")
+    fontes = re.findall(r"""@font-face\s*\{[^}]*?url\(["']?([^"')]+\.woff2)["']?\)""", css)
+    assert "Inter-latin.woff2" in fontes
+    assert all((pasta / nome).is_file() for nome in fontes)
     posicoes = [css.index(f"/* ===== {nome} ===== */") for nome in estilos]
     assert posicoes == sorted(posicoes)
 

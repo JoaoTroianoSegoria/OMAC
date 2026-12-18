@@ -68,8 +68,11 @@ def test_criar_renomear_e_separar(api):
     assert [a["nome"] for a in r["atendimentos"]] == ["Ana Exemplo"] and r["totais"]["recebido_centavos"] == 10000
 
     # O Início (e o resto do app) continua somando todas as listas.
-    widget = api._widget_atendimentos(__import__("datetime").date(2026, 11, 20))
+    widget = api._widget_atendimentos(date(2026, 11, 20))
     assert widget["qtd"] == 2 and widget["recebido_centavos"] == 10000 and widget["a_receber_centavos"] == 25000
+    # Pagou no dia 20, mas os dois atendimentos foram no dia 10.
+    assert widget["dias"][9] == {"dia": "2026-11-10", "pago": 10000, "falta": 25000, "qtd": 2}
+    assert widget["dias"][19]["qtd"] == 0
 
 
 def test_mudar_de_lista_ao_alterar(api):

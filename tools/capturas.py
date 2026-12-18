@@ -273,7 +273,7 @@ def main() -> None:
                 pagina.evaluate("mostrarValores(true)")
                 pagina.wait_for_timeout(300)
                 if "mes" in extras:
-                    pagina.select_option("#sel-mes", str(extras["mes"]))
+                    pagina.evaluate("mes => mudarMes(2026, mes)", extras["mes"])
                     pagina.wait_for_selector("#notas-vazio:not([hidden])")
                 if view != "relatorio":
                     pagina.click(f'.menu-item[data-view="{view}"]')

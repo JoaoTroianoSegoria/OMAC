@@ -43,7 +43,7 @@ const api = () => window.pywebview.api;
 /* Um script vazio ou cortado não gera erro nenhum: sem esta conferência, a tela fica muda. */
 const MODULOS_ESPERADOS = ["inicio", "relatorio", "notas", "extrato", "lembretes", "modelos", "contatos", "tratamentos", "atendimentos",
   "backup", "resumo", "atualizacao", "configuracoes", "emitir", "menu", "mensagem", "textos",
-  "config", "cfgMenu"];
+  "config", "cfgMenu", "visual", "roda"];
 const ARQUIVO_DO_MODULO = { config: "cfg-menu", cfgMenu: "cfg-menu" };
 
 async function conferirModulos() {

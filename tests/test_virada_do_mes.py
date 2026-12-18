@@ -117,6 +117,31 @@ def test_pagou_no_mes_seguinte_fica_nele(api):
     assert _nomes(api.atendimentos_listar(2027, 1)) == []
 
 
+def test_inicio_soma_so_os_dias_do_mes_e_separa_a_virada(api):
+    _salvar(api, "Ana Atrasada")
+    _salvar(api, "Bia Semnota", pago=True)
+    Relogio.dia = date(2026, 12, 15)
+    _salvar(api, "Caio Exemplo", pago=True, nota="ok")  # de novembro, pagou em dezembro
+    _salvar(api, "Davi Exemplo", data="2026-12-01", valor="20,50", pago=True)
+    _salvar(api, "Eva Exemplo", data="2026-12-01", valor="10,01", pago=True)
+    _salvar(api, "Fabi Exemplo", data="2026-12-10", valor="31,10")
+    _salvar(api, "Gabi Exemplo", data="2026-12-15", valor="15", pago=True)
+
+    ficha = api.atendimentos_listar(2026, 12)
+    assert ficha["totais"]["recebido_centavos"] == 44551
+    widget = api._widget_atendimentos(Relogio.dia)
+    assert widget["qtd"] == 7
+    assert widget["recebido_centavos"] == 44551  # o mesmo número da tela Atendimentos
+    assert widget["sem_nota"] == ficha["totais"]["sem_nota"]
+    assert widget["nao_pago_centavos"] == 20000
+    dias = widget["dias"]
+    assert dias[0] == {"dia": "2026-12-01", "pago": 3051, "falta": 0, "qtd": 2}
+    assert dias[9] == {"dia": "2026-12-10", "pago": 0, "falta": 3110, "qtd": 1}
+    assert sum(d["qtd"] for d in dias) == 4
+    assert sum(d["pago"] for d in dias) == 4551  # sem o que é de novembro
+    assert sum(d["falta"] for d in dias) == widget["a_receber_centavos"] == 3110
+
+
 def test_nota_emitida_volta_para_o_mes_dele(api):
     bia = _salvar(api, "Bia Semnota", pago=True, forma="pix_pj")
     Relogio.dia = date(2026, 12, 3)

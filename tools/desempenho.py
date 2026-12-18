@@ -4,7 +4,8 @@
     python tools/desempenho.py . build/tela # a tela junta, como vai no .exe (tools/juntar_tela.py)
 
 Precisa do Playwright (pip install playwright && playwright install chromium). Roteiro igual
-nos 4 modos: abrir, 16 trocas de tela, rolagem do Início e das Configurações, 6 cliques no olho.
+nos 4 modos: abrir, 16 trocas de tela, rolagem do Início e das Configurações e, em Atendimentos,
+4 giros na roda, 4 aberturas e fechamentos da janela e 6 cliques no olho.
 No GitHub Actions a tabela também sai nas anotações da execução, para comparar versões.
 Referência (1.10.2, PC de desenvolvimento): bonito 5,7% de quadros travados e 1874 ms no total;
 otimizado 0% e 1252 ms.
@@ -32,7 +33,9 @@ QUADROS = """
 window._q = []; (function f(t){ if (window._ult) window._q.push(t - window._ult); window._ult = t; requestAnimationFrame(f); })();
 """
 MODOS = [("bonito", False), ("bonito", True), ("otimizado", False), ("otimizado", True)]
-VIEWS = ["relatorio", "resumo", "atendimentos", "tratamentos", "contatos", "lembretes", "config", "inicio"]
+TROCAS = [f'.menu-item[data-view="{v}"]' for v in
+          ("relatorio", "resumo", "atendimentos", "tratamentos", "contatos", "lembretes", "config")]
+TROCAS.append('[data-acao="cfg-voltar"]')  # a cortina das Configurações cobre o menu
 
 
 def main():
@@ -81,12 +84,12 @@ def main():
 
                 trocas = []
                 for _ in range(2):
-                    for v in VIEWS:
-                        t = pagina.evaluate(f"""async () => {{
+                    for seletor in TROCAS:
+                        t = pagina.evaluate("""async seletor => {
                           const t0 = performance.now();
-                          document.querySelector('.menu-item[data-view="{v}"]').click();
+                          document.querySelector(seletor).click();
                           await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-                          return performance.now() - t0; }}""")
+                          return performance.now() - t0; }""", seletor)
                         trocas.append(t)
                         pagina.wait_for_timeout(350)
                 for v in ("inicio", "config"):
@@ -103,7 +106,16 @@ def main():
                 pagina.click('[data-acao="cfg-voltar"]')
                 pagina.wait_for_timeout(600)
                 pagina.click('.menu-item[data-view="atendimentos"]')
-                pagina.wait_for_timeout(400)
+                pagina.wait_for_selector("#pg-corpo tr")
+                # Só o mês atual tem dados. Espere a ficha mudar a cada giro, mesmo no Otimizado.
+                pagina.hover("#roda")
+                for delta in (-100, 100, -100, 100):
+                    pagina.mouse.wheel(0, delta)
+                    pagina.wait_for_selector("#pg-vazio" if delta < 0 else "#pg-corpo tr")
+                for _ in range(4):
+                    pagina.click('#pg-corpo tr:first-child [data-acao="pg-editar"]')
+                    pagina.click('#pg-atendimento .janela-topo [data-acao="pg-fechar"]')
+                    pagina.wait_for_selector("#pg-atendimento", state="hidden")
                 olho = []
                 for _ in range(6):
                     olho.append(pagina.evaluate("""async () => { const t0 = performance.now();

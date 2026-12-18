@@ -876,10 +876,13 @@ function desenharRegua(corpo, f, w) {
     p.append(rotulo);
     if (valor != null) p.append(dinheiro(valor));
     legenda.append(p);
+    return p;
   };
-  item("cor-pago", "Recebido", f.recebido_centavos);
+  const recebido = item("cor-pago", "Recebido", f.recebido_centavos);
+  const deAntes = f.recebido_centavos - f.dias.reduce((s, d) => s + d.pago, 0);
+  if (deAntes > 0) recebido.append("(", dinheiro(deAntes), " de meses anteriores)"); // não têm barra
   item("cor-nao", "Falta receber", f.a_receber_centavos);
-  if (f.nao_pago_centavos) item("rg-antes", "De meses anteriores", f.nao_pago_centavos);
+  if (f.nao_pago_centavos) item("rg-antes", "Atrasado de meses anteriores", f.nao_pago_centavos);
   if (contas.length) item("rg-conta", "Conta a pagar");
 
   const maior = Math.max(1, ...f.dias.map((d) => d.pago + d.falta));
