@@ -111,7 +111,7 @@ _SONDA_TELA = """(function () {
     meses: document.querySelectorAll("#sel-mes option").length,
     anos: document.querySelectorAll("#sel-ano option").length,
     roda: roda?.offsetWidth ? Number(roda.getAttribute("aria-valuenow")) : null,
-    lancamentos: document.querySelectorAll("#ext-corpo tr .c-data").length,
+    lancamentos: document.querySelectorAll("#ext-corpo .ext-dia li").length,
   };
 })()"""
 

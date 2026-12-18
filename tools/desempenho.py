@@ -20,6 +20,7 @@ import tempfile
 import time
 from datetime import date
 from pathlib import Path
+from string import ascii_uppercase
 
 RAIZ = Path(sys.argv[1]).resolve()
 TELA = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else RAIZ / "omac" / "ui"
@@ -52,11 +53,15 @@ def main():
         api._cfg.update({"pasta_notas": str(pasta), "pasta_extratos": str(pasta / "Extratos"),
                          "assistente_nome": "Exemplo", "lembrete_fechamento_dia": 0, "abrir_em": "inicio"})
         hoje = date.today()
-        for i in range(25):
-            api.atendimentos_salvar({"nome": f"Paciente Exemplo {i}", "data": hoje.isoformat(), "valor": "180,00",
-                                     "tratamento": "Limpeza", "forma": "pix_pj"})
-        for i in range(12):
-            api.contatos_salvar({"nome": f"Orto Exemplo {i}", "orto": True, "valor": "250,00", "situacao": "ativo"})
+        # Nome só com letras: com número o OMAC recusa, e o roteiro mediria telas vazias.
+        def salvar(r):
+            assert not r.get("erro"), r["erro"]
+
+        for letra in ascii_uppercase[:25]:
+            salvar(api.atendimentos_salvar({"nome": f"Paciente Exemplo {letra}", "data": hoje.isoformat(), "valor": "180,00",
+                                     "tratamento": "Limpeza", "forma": "pix_pj"}))
+        for letra in ascii_uppercase[:12]:
+            salvar(api.contatos_salvar({"nome": f"Orto Exemplo {letra}", "orto": True, "valor": "250,00", "situacao": "ativo"}))
         with api._contas() as d:
             d["ultima_abertura"] = hoje.isoformat()
 
