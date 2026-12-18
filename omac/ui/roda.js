@@ -22,7 +22,7 @@ function fonteDaRoda() {
     return {
       ano: estado.ano, mes: estado.mes, ir: mudarMes,
       meses: (notas ? notasEstado.dados?.competencias : extrato.dados?.meses) || [],
-      nome: notas ? ["nota", "notas"] : ["lançamento", "lançamentos"],
+      nome: notas ? ["nota", "notas"] : ["lançamento", "lançamentos"], curto: ["lanç.", "lanç."],
       parada: notas && notasEstado.escopo !== "mes", // pesquisando no ano ou num período: o mês não vale
     };
   }
@@ -51,6 +51,7 @@ function atualizarRoda() {
   if (!f || !f.ano) return;
   caixa.inert = !!f.parada || document.documentElement.dataset.lado === "1";
   roda.nome = f.nome;
+  roda.curto = f.curto || f.nome;
   roda.contagem = new Map(f.meses.map(([a, m, n]) => [a * 12 + m - 1, n]));
   roda.pecas.forEach((p) => { p.indice = null; }); // as contagens mudaram: escreve de novo
   const alvo = f.ano * 12 + f.mes - 1;
@@ -162,7 +163,7 @@ function escreverMes(peca, i) {
   const [ano, mes] = deIndice(i);
   const n = roda.contagem.get(i);
   peca.el.firstChild.textContent = MESES[mes - 1].slice(0, 3).toLowerCase();
-  peca.el.lastChild.textContent = peca.lente || mes === 1 || mes === 12 ? String(ano) : n ? plural(n, ...roda.nome) : "";
+  peca.el.lastChild.textContent = peca.lente || mes === 1 || mes === 12 ? String(ano) : n ? plural(n, ...roda.curto) : "";
 }
 
 /* ---------- Bolha do mês: pular de ano ---------- */

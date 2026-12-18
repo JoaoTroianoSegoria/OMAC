@@ -101,12 +101,16 @@ async function carregarNotas() {
     avisarNotasNovas(r.novas);
     const env = await api().notas_enviadas();
     if (notasEstado.chave !== chaveNotas()) return;
+    const mes = estado.ano * 12 + estado.mes;
+    const sentido = mes - (notasEstado.naTela || mes);
+    notasEstado.naTela = mes;
     notasEstado.dados = r;
     $("#rel-entrega").hidden = !Array.isArray(env.numeros);
     notasEstado.enviadas = new Set(env.numeros ?? []);
     if (relatorio.aba === "notas") preencherSeletores($("#sel-mes"), $("#sel-ano"), r.competencias);
     $("#rel-qtd-notas").textContent = `(${r.notas.length})`;
     await pesquisarNotas();
+    acompanharRoda(sentido, $("#tabela-caixa"), $("#notas-vazio"));
   } finally {
     clearTimeout(progressoTimer);
     $("#progresso").hidden = true;

@@ -59,11 +59,11 @@ const categoriaAtual = () => textos.categorias.find((c) => c.id === textos.categ
 const comandoPorId = (id) => (categoriaAtual() ? categoriaAtual().comandos.find((c) => c.id === id) : null);
 
 // A largura da coluna e o tamanho da letra mudam quantas linhas cabem.
-const medirTextos = new ResizeObserver((entradas) => {
+const medirTextos = new ResizeObserver((entradas) => requestAnimationFrame(() => {
   for (const { target } of entradas) {
-    if (!target.classList.contains("aberto")) target.nextElementSibling.hidden = target.scrollHeight <= target.clientHeight;
+    if (target.isConnected && !target.classList.contains("aberto")) target.nextElementSibling.hidden = target.scrollHeight <= target.clientHeight;
   }
-});
+}));
 
 function desenharComandos() {
   medirTextos.disconnect();

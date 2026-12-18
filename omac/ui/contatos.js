@@ -181,10 +181,10 @@ function ligarIndiceContatos() {
   const indice = $("#ct-indice");
   const bolha = $("#ct-bolha");
   const topo = $("#view-contatos .topo");
-  const tamanho = new ResizeObserver(() => {
+  const tamanho = new ResizeObserver(() => requestAnimationFrame(() => {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     indice.classList.toggle("baixo", innerHeight - topo.offsetHeight < 29 * rem);
-  });
+  }));
   tamanho.observe(topo);
   tamanho.observe($("#conteudo"));
   const letras = Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (letra) => {

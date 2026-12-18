@@ -47,9 +47,13 @@ async function carregarExtrato() {
     if (extrato.chave !== chaveExtrato()) return;
     if (r.sem_pasta) return mostrarSemPasta();
     if (r.erro) return mostrarToast(r.erro, { erro: true });
+    const mes = estado.ano * 12 + estado.mes;
+    const sentido = mes - (extrato.naTela || mes);
+    extrato.naTela = mes;
     extrato.dados = r;
     if (relatorio.aba !== "notas") preencherSeletores($("#sel-mes"), $("#sel-ano"), r.meses);
     desenharExtrato();
+    acompanharRoda(sentido, $("#ext-tabela-caixa"), $("#ext-vazio"));
   } finally {
     btn.disabled = false;
     btn.classList.remove("girando");
