@@ -113,6 +113,18 @@ def salvar(cfg: dict) -> dict:
     return cfg
 
 
+def juntar(cfg: dict, novas: dict) -> dict:
+    """`cfg` com as mudanças. Trocou a pasta do backup, das notas ou dos extratos: o que a situação do
+    backup dizia era das pastas de antes, e não vale mais (1.21.1)."""
+    trocou = {k for k in ("backup_pasta", "pasta_notas", "pasta_extratos") if novas.get(k, cfg[k]) != cfg[k]}
+    zerar = {}
+    if trocou:
+        zerar.update(backup_arquivos_ultimo="", backup_arquivos_erro="")
+    if "backup_pasta" in trocou:
+        zerar.update(backup_ultimo="", backup_erro="")
+    return {**cfg, **zerar, **novas}
+
+
 def normalizar(cfg: dict) -> dict:
     limpo = {k: cfg.get(k, v) for k, v in PADRAO.items()}
     for chave, opcoes in _VALIDOS.items():

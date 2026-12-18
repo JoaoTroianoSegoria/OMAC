@@ -41,7 +41,11 @@ class ServicoNotas:
         pasta = self._pasta()
         if not pasta:
             raise SemPasta("Escolha a pasta das notas primeiro.")
-        if not Path(pasta).is_dir():
+        try:
+            existe = Path(pasta).is_dir()
+        except OSError as e:  # rede ou permissão: para quem usa as notas, é como não ter a pasta (1.21.1)
+            raise SemPasta(f"Não consegui abrir a pasta “{pasta}” ({e.strerror or e}).") from e
+        if not existe:
             raise SemPasta(f"Não encontrei a pasta “{pasta}”. Ela foi movida ou renomeada?")
         return Path(pasta)
 

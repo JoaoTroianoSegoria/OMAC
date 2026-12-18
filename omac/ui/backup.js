@@ -66,7 +66,8 @@ function aplicarBackup(r) {
 
 async function carregarBackup() {
   const r = await api().backup_situacao();
-  if (r.erro) return mostrarToast(r.erro, { erro: true });
+  // Com a situação, "erro" é o da última tentativa de backup (desenhado na tela), não desta chamada.
+  if (r.erro && !("pasta" in r)) return mostrarToast(r.erro, { erro: true });
   aplicarBackup(r);
 }
 
@@ -103,17 +104,18 @@ async function verificarBackup() {
     // Tenta de novo a cada hora, mas o mesmo motivo só avisa uma vez (o Início e as Configurações continuam mostrando).
     backup.avisado = r.arquivos_erro;
     if (avisado !== r.arquivos_erro) {
-      mostrarToast(`Backup dos dados feito, mas faltou copiar notas ou extratos. ${r.arquivos_erro}`, {
+      mostrarToast(`${r.arquivo ? "Backup dos dados feito, mas faltou" : "Ainda falta"} copiar notas ou extratos. ${r.arquivos_erro}`, {
         erro: true, acoes: [["Abrir Configurações", () => irPara("config", "backup")]],
       });
     }
     atualizarInicioSeAberto();
   } else if (r.feito) {
     backup.avisado = "";
-    mostrarToast("Backup automático feito.");
+    mostrarToast(r.arquivo ? "Backup automático feito." : "Cópia das notas e dos extratos em dia.");
     atualizarInicioSeAberto();
   } else if (r.falhou) {
-    mostrarToast(`O backup automático não deu certo: ${r.erro}`, {
+    backup.avisado = r.erro;
+    if (avisado !== r.erro) mostrarToast(`O backup automático não deu certo: ${r.erro}`, {
       erro: true, acoes: [["Abrir Configurações", () => irPara("config", "backup")]],
     });
     atualizarInicioSeAberto();

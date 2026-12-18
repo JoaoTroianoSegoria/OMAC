@@ -93,7 +93,7 @@ def test_pendrive_que_sai_no_meio_nao_insiste_em_tudo(api, monkeypatch):
 
     monkeypatch.setattr(bk.shutil, "copy2", falhar)
     with pytest.raises(bk.CopiaIncompleta, match="20 itens ou mais"):
-        bk.espelhar(str(api.notas), api.pendrive / "Notas", api.pendrive)
+        bk.espelhar(str(api.notas), api.pendrive / "Notas")
     assert len(tentativas) == bk.MAX_FALHAS
 
 
@@ -103,18 +103,32 @@ def test_sobras_do_windows_nao_contam(api, monkeypatch):
     assert api.backup_agora()["copiados"] == 2
 
 
-def test_pastas_uma_dentro_da_outra_sao_recusadas(api):
-    dentro = api.notas / "backup"
-    dentro.mkdir()
-    with pytest.raises(bk.CopiaIncompleta, match="fica dentro de"):
-        bk.espelhar(str(api.notas), dentro / "Notas", dentro)
-    assert list(dentro.iterdir()) == []
-    copia = api.pendrive / "Notas"
-    copia.mkdir()
-    with pytest.raises(bk.CopiaIncompleta, match="já é a cópia|fica dentro de"):
-        bk.espelhar(str(copia), copia, api.pendrive)
-    # Lado a lado dentro da mesma pasta continua valendo.
-    assert bk.espelhar(str(api.notas), api.notas.parent / "Notas copia", api.notas.parent / "bk") == 1
+def _motivos(base, notas="", extratos=""):
+    return bk.conferir_pastas(base, {"Notas": (str(notas), base / "Notas"), "Extratos": (str(extratos), base / "Extratos")})
+
+
+def test_pastas_uma_dentro_da_outra_sao_recusadas(tmp_path):
+    c = tmp_path / "Clinica"
+    assert "fica dentro de" in _motivos(c / "notas" / "bk", c / "notas")["Notas"]
+    assert "dentro das cópias" in _motivos(c, c / "Notas")["Notas"]
+    assert "dentro das cópias" in _motivos(c, c / "Notas" / "2026")["Notas"]
+    # Lado a lado dentro da mesma pasta continua valendo, e sem pasta escolhida não há o que conferir.
+    assert _motivos(c, c / "NFS-e 2026", c / "Banco") == {} and _motivos(c) == {}
+
+
+def test_um_espelho_nao_passa_por_cima_dos_originais_do_outro(api, tmp_path):
+    """Codex, rodada 19: os extratos originais ficam onde iria a cópia das notas."""
+    clinica = tmp_path / "Clinica"
+    notas, extratos = clinica / "2026" / "Notas", clinica / "Notas" / "Banco"
+    (notas / "Banco").mkdir(parents=True)
+    extratos.mkdir(parents=True)
+    (notas / "Banco" / "documento.pdf").write_bytes(b"da nota")
+    (extratos / "documento.pdf").write_bytes(b"original do extrato")
+    api.salvar_config({"backup_pasta": str(clinica), "pasta_notas": str(notas), "pasta_extratos": str(extratos)})
+    r = api.backup_agora()
+    assert (extratos / "documento.pdf").read_bytes() == b"original do extrato"
+    assert "Notas:" in r["arquivos_erro"] and "Extratos:" in r["arquivos_erro"] and not r["arquivos_ultimo"]
+    assert r["ultimo"]  # o .zip dos dados é feito do mesmo jeito
 
 
 def test_esta_na_hora_olha_tambem_a_copia_dos_arquivos():
@@ -124,6 +138,141 @@ def test_esta_na_hora_olha_tambem_a_copia_dos_arquivos():
     assert not bk.esta_na_hora(cfg, agora)
     assert bk.esta_na_hora({**cfg, "backup_arquivos": True}, agora)
     assert not bk.esta_na_hora({**cfg, "backup_arquivos": True, "backup_arquivos_ultimo": "2026-12-18T08:00:00"}, agora)
+
+
+def test_tentar_so_a_copia_nao_gasta_os_zips_antigos(api, monkeypatch):
+    """Codex, rodada 19: backup mensal, 12 guardados e a pasta de extratos fora do ar por dias."""
+    from omac.backup import api as bk_api
+    for mes in range(1, 13):
+        (api.pendrive / f"OMAC-backup-2026-{mes:02d}-01.zip").write_bytes(b"antigo")
+    shutil.rmtree(api.extratos)
+    api.salvar_config({"backup_frequencia": "mes", "backup_dia_mes": 1, "backup_ultimo": "2026-12-01T10:00:00"})
+    antes = sorted(p.name for p in bk.backups(api.pendrive))
+
+    class Relogio(datetime):
+        dia = 2
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, cls.dia, 9)
+
+    monkeypatch.setattr(bk_api, "datetime", Relogio)
+    for Relogio.dia in range(2, 20):
+        r = api.backup_verificar()
+        assert r["feito"] and r["arquivo"] == "" and r["arquivos_erro"]
+    assert sorted(p.name for p in bk.backups(api.pendrive)) == antes
+    api.extratos.mkdir()
+    assert api.backup_verificar()["arquivos_erro"] == ""
+    assert api.backup_verificar()["feito"] is False
+
+
+def test_backup_manual_parcial_faz_o_automatico_tentar_de_novo(api):
+    api.backup_agora()
+    guardada = api.notas.rename(api.notas.with_name("fora"))
+    assert api.backup_agora()["arquivos_erro"]
+    guardada.rename(api.notas)
+    r = api.backup_verificar()  # já havia uma cópia completa hoje, mas a última falhou
+    assert r["feito"] and r["arquivo"] == "" and r["arquivos_erro"] == ""
+
+
+def test_temporario_da_copia_nao_mexe_em_arquivo_da_pessoa(api, monkeypatch):
+    destino = api.pendrive / "Notas"
+    destino.mkdir()
+    (destino / "n.pdf.tmp").write_bytes(b"da pessoa")
+    with monkeypatch.context() as m:
+        m.setattr(bk.shutil, "copy2", lambda de, para: (_ for _ in ()).throw(PermissionError(13, "preso", str(de))))
+        assert api.backup_agora()["arquivos_erro"]
+    assert (destino / "n.pdf.tmp").read_bytes() == b"da pessoa"
+    api.backup_agora()
+    assert (destino / "n.pdf.tmp").read_bytes() == b"da pessoa" and (destino / "n.pdf").read_bytes() == b"nota"
+    assert not list(destino.glob(".omac-*"))
+
+
+def test_trocar_a_pasta_durante_a_copia_nao_vale_para_a_nova(api, tmp_path, monkeypatch):
+    nova = tmp_path / "outro pendrive"
+    nova.mkdir()
+    original = bk.espelhar
+
+    def espelhar(origem, destino):
+        if api._cfg["backup_pasta"] != str(nova):
+            api.salvar_config({"backup_pasta": str(nova)})  # alguém troca nas Configurações
+        return original(origem, destino)
+
+    with monkeypatch.context() as m:
+        m.setattr(bk, "espelhar", espelhar)
+        api.backup_verificar()
+    assert not api.backup_situacao()["ultimo"] and not api.backup_situacao()["arquivos_ultimo"]
+    r = api.backup_verificar()
+    assert r["feito"] and r["arquivos_ultimo"] and len(bk.backups(nova)) == 1
+    assert (nova / "Notas" / "n.pdf").exists()
+
+
+def test_trocar_a_pasta_das_notas_pede_copia_nova(api, tmp_path):
+    api.backup_agora()
+    assert api.backup_verificar()["feito"] is False
+    (tmp_path / "NFS-e 2027").mkdir()
+    (tmp_path / "NFS-e 2027" / "nova.pdf").write_bytes(b"x")
+    api.salvar_config({"pasta_notas": str(tmp_path / "NFS-e 2027")})
+    r = api.backup_verificar()
+    assert r["feito"] and r["arquivo"] == "" and (api.pendrive / "Notas" / "nova.pdf").exists()
+
+
+def test_restaurar_com_outra_pasta_de_notas_pede_copia_nova(api, tmp_path):
+    api.backup_agora()
+    [zip_feito] = bk.backups(api.pendrive)
+    (tmp_path / "outra").mkdir()
+    api.salvar_config({"pasta_notas": str(tmp_path / "outra")})
+    assert api.backup_verificar()["arquivos_ultimo"]
+    ultimo = api.backup_situacao()["ultimo"]
+    assert "erro" not in api.backup_restaurar(str(zip_feito))
+    s = api.backup_situacao()
+    assert api._cfg["pasta_notas"] == str(api.notas) and s["arquivos_ultimo"] == "" and s["ultimo"] == ultimo
+
+
+def test_mudanca_no_mesmo_segundo_e_copiada(tmp_path):
+    import os
+    origem, destino = tmp_path / "o", tmp_path / "d"
+    origem.mkdir()
+    a = origem / "a.pdf"
+    a.write_bytes(b"1234")
+    os.utime(a, ns=(0, 1_700_000_000_100_000_100))
+    assert bk.espelhar(str(origem), destino) == 1 and bk.espelhar(str(origem), destino) == 0
+    a.write_bytes(b"5678")
+    os.utime(a, ns=(0, 1_700_000_000_600_000_100))
+    assert bk.espelhar(str(origem), destino) == 1 and (destino / "a.pdf").read_bytes() == b"5678"
+    # Pendrive FAT: só guarda de 2 em 2 segundos, e nem por isso copia tudo de novo a cada vez.
+    os.utime(destino / "a.pdf", ns=(0, 1_700_000_002_000_000_000))
+    assert bk.espelhar(str(origem), destino) == 0
+
+
+def test_limite_de_falhas_vale_tambem_para_subpastas(tmp_path, monkeypatch):
+    avisos = []
+
+    def andar(raiz, onerror):
+        for i in range(100):
+            avisos.append(i)
+            onerror(PermissionError(13, "Acesso negado", f"sub{i}"))
+        yield from ()
+
+    monkeypatch.setattr(bk.os, "walk", andar)
+    with pytest.raises(bk.CopiaIncompleta, match="20 itens ou mais"):
+        bk.espelhar(str(tmp_path), tmp_path / "d")
+    assert len(avisos) == bk.MAX_FALHAS
+
+
+def test_pasta_das_notas_com_erro_de_rede_nao_impede_salvar_atendimento(api, monkeypatch):
+    """Codex, rodada 19: gravava, a resposta falhava, e salvar de novo duplicava."""
+    original = Path.is_dir
+
+    def is_dir(p, **k):
+        if p == api.notas:
+            raise PermissionError(13, "Acesso negado")
+        return original(p, **k)
+
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+    r = api.atendimentos_salvar({"nome": "Ana Exemplo", "data": "2026-12-02", "valor": "100", "pago_em": "2026-12-02"})
+    assert "erro" not in r and len(api._atendimentos()) == 1
+    assert r["notas_sem_ler"] and r["nota_presa"] == ""
 
 
 # --- Contatos: dependentes de uma vez só ---------------------------------------------------------
