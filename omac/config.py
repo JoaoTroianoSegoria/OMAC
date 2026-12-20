@@ -20,6 +20,7 @@ PADRAO = {
     "escala_fonte": 1.0,  # 1.0 a 2.0
     "alto_contraste": False,
     "reduzir_movimento": False,
+    "roda_lente": "vidro",  # bolinha do mês na roda: "vidro" (2.0.1) | "solida" (a da 2.0.0)
     "formato": "xlsx",  # "xlsx" | "csv"
     "pasta_saida": "",
     "assistente_nome": "",  # assina as mensagens: "*Assistente Fulano:*"
@@ -65,6 +66,7 @@ PADRAO = {
 
 _VALIDOS = {
     "visual": {"bonito", "otimizado"},
+    "roda_lente": {"vidro", "solida"},
     "tema": {"sistema", "claro", "escuro"},
     "formato": {"xlsx", "csv"},
     "whatsapp_destino": {"app", "web"},

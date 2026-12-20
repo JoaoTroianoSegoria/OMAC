@@ -234,7 +234,8 @@ def test_volta_na_proxima_vez_continua_como_antes():
 def test_termina_so_vale_nos_que_repetem(api):
     r = api.lembretes_salvar_livre({"titulo": "Sem repetir", "termina_ao_fazer": True})
     assert r["salvo"]["termina_ao_fazer"] is False
-    r = api.lembretes_salvar_livre({"titulo": "Data", "repetir": "data", "data": "2026-12-20", "termina_ao_fazer": True})
+    r = api.lembretes_salvar_livre({"titulo": "Data", "repetir": "data", "data": (date.today() + timedelta(days=30)).isoformat(),
+                                    "termina_ao_fazer": True})
     assert r["salvo"]["termina_ao_fazer"] is False
     item = api.lembretes_salvar_livre({"titulo": "Ligar para o laboratório", "repetir": "semana",
                                        "dia_semana": date.today().weekday(), "termina_ao_fazer": True})["salvo"]

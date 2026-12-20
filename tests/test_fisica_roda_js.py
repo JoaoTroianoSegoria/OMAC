@@ -105,3 +105,19 @@ def test_indice_da_roda_avanca_um_na_virada():
     atualizarRoda();
     assert.equal(roda.mola.alvo, dezembro + 1);
     """)
+
+
+def test_roda_aparece_e_some_direto_sem_animacao():
+    """2.0.1: sem tela anterior (ou sem animação), a gaveta só mostra e esconde a roda."""
+    rodar("roda.js", """
+    const estado = { view: "atendimentos" }, ficha = { ano: 2026, mes: 12 };
+    const document = { documentElement: { dataset: {} } };
+    const caixa = { hidden: true }, $ = () => caixa;
+    function irParaMesDaFicha() {}
+    roda.mola = { ja(i) { this.x = this.alvo = i; }, para(i) { this.alvo = i; } };
+    atualizarRoda();
+    assert.equal(caixa.hidden, false);
+    estado.view = "contatos";
+    atualizarRoda();
+    assert.equal(caixa.hidden, true);
+    """)

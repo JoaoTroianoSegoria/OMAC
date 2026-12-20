@@ -104,6 +104,7 @@ function aplicarConfig() {
   const escuro = c.tema === "escuro" || (c.tema === "sistema" && temaEscuroSistema.matches);
   html.dataset.tema = escuro ? "escuro" : "claro";
   html.dataset.visual = c.visual;
+  html.dataset.lente = c.roda_lente; // a bolinha do mês na roda (roda.js)
   html.style.setProperty("--escala", c.escala_fonte);
   if (c.alto_contraste) html.dataset.contraste = "alto"; else delete html.dataset.contraste;
   if (c.reduzir_movimento) html.dataset.movimento = "reduzido"; else delete html.dataset.movimento;
