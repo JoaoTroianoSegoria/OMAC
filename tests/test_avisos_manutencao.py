@@ -366,3 +366,11 @@ def test_pasta_que_sumiu_nao_culpa_o_pdf_de_antes(api, monkeypatch):
     shutil.rmtree(api.notas)
     r = api.atendimentos_listar(2026, 12)
     assert r["nota_presa"] == "" and r["notas_sem_ler"]
+
+
+def test_bolinha_do_mes_vidro_ou_solida():
+    """2.0.1: a lente da roda pode ser de vidro (o padrão) ou a sólida da 2.0.0."""
+    from omac import config
+    assert config.normalizar({})["roda_lente"] == "vidro"
+    assert config.normalizar({"roda_lente": "solida"})["roda_lente"] == "solida"
+    assert config.normalizar({"roda_lente": "bolha"})["roda_lente"] == "vidro"

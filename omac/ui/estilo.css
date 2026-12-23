@@ -187,16 +187,23 @@ button { cursor: pointer; }
 /* ---------- Estrutura ---------- */
 .app {
   display: grid; grid-template-columns: 14.5rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
-  height: 100%; padding: 0 .625rem .625rem 0;
+  position: relative; height: 100%; padding: 0 .625rem .625rem 0;
 }
-.palco { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.palco { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .folha {
   position: relative; flex: 1; min-height: 0; margin-top: .625rem;
   border-radius: 1.75rem; overflow: hidden;
   color: var(--texto); background: var(--folha);
   box-shadow: 0 .9rem 2.5rem rgba(0, 16, 20, .28);
 }
-.roda-caixa:not([hidden]) + .folha { margin-top: 0; }
+.roda-caixa:not([hidden], .saindo) + .folha { margin-top: 0; }
+/* A gaveta da roda (roda.js): enquanto a folha desliza, ela vai até o pé da tela e o palco apara
+ * os cantos de baixo; a sombra fica parada no lugar final, fora do recorte. */
+.gaveta .palco { clip-path: inset(0 round 0 0 1.75rem 1.75rem); }
+.gaveta .folha { margin-bottom: calc(var(--curso) * -1); box-shadow: none; will-change: transform; }
+.gaveta::before { content: ""; position: absolute; grid-area: 1 / 2; inset: var(--curso) 0 0; border-radius: 1.75rem; box-shadow: 0 .9rem 2.5rem rgba(0, 16, 20, .28); pointer-events: none; }
+.gaveta .roda-caixa { transition: none; will-change: transform, opacity; }
+.gaveta .roda-caixa.saindo { position: absolute; inset: 0 0 auto; }
 
 /* A lateral não rola inteira (1.20.1): rola só a lista de telas; o logo fica em cima e
  * Configurações + lápis embaixo. */
@@ -534,7 +541,7 @@ input[type="range"]:active::-webkit-slider-thumb { scale: 1.14; }
 .roda-caixa[inert] { opacity: .45; }
 .roda-passo .ic { transform: rotate(90deg); }
 .roda-passo + .roda + .roda-passo .ic { transform: rotate(-90deg); }
-.roda { position: relative; flex: 1; height: 100%; overflow: hidden; cursor: grab; touch-action: pan-y; border-radius: 1.4rem; user-select: none; }
+.roda { position: relative; z-index: 0; flex: 1; height: 100%; overflow: hidden; cursor: grab; touch-action: pan-y; border-radius: 1.4rem; user-select: none; }
 .roda.pega { cursor: grabbing; }
 .roda:focus-visible { outline-offset: -4px; }
 .roda-fita { position: absolute; left: 50%; top: 0; height: 100%; width: 0; }
@@ -558,6 +565,16 @@ input[type="range"]:active::-webkit-slider-thumb { scale: 1.14; }
 [data-menu-compacto="1"] .roda-lente { top: .3rem; bottom: .45rem; }
 [data-menu-compacto="1"] .roda-cima { clip-path: inset(.3rem calc(50% - 4.6rem) .45rem round 99px); }
 [data-menu-compacto="1"] .roda-cima b { font-size: 1.3rem; }
+/* A lente de vidro (Configurações → Geral → Bolinha do mês): por cima dos meses, que passam por
+ * baixo; roda.js faz a refração da borda e a física. Otimizado e alto contraste ficam na sólida. */
+[data-visual="bonito"][data-lente="vidro"]:not([data-contraste="alto"]) .roda-lente {
+  z-index: 1; border-radius: 1.8rem;
+  -webkit-backdrop-filter: url(#f-vidro) brightness(1.08) saturate(1.5); backdrop-filter: url(#f-vidro) brightness(1.08) saturate(1.5);
+  background: rgba(255, 255, 255, .13);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6), inset 0 .5rem .9rem -.5rem rgba(255, 255, 255, .8), inset 0 -.5rem .9rem -.6rem rgba(0, 16, 20, .55), 0 .4rem 1.15rem rgba(0, 16, 20, .3);
+}
+[data-visual="bonito"][data-lente="vidro"]:not([data-contraste="alto"]) .roda-cima { clip-path: inset(.5rem calc(50% - 4.6rem) .9rem round 1.8rem); }
+[data-visual="bonito"][data-lente="vidro"][data-menu-compacto="1"]:not([data-contraste="alto"]) .roda-cima { clip-path: inset(.3rem calc(50% - 4.6rem) .45rem round 1.8rem); }
 .bolha-ano { display: flex; justify-content: space-between; align-items: center; padding: .1rem .25rem .4rem; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .bolha-ano .btn-linha:first-child .ic { transform: rotate(90deg); }
 .bolha-ano .btn-linha:last-child .ic { transform: rotate(-90deg); }
@@ -616,6 +633,7 @@ input[type="range"]:active::-webkit-slider-thumb { scale: 1.14; }
   --foco: #00e5ff; --rolagem: #fff; --rolagem-forte: #fff;
 }
 [data-contraste="alto"] .fundo { background: var(--moldura); }
+[data-contraste="alto"] .gaveta::before { box-shadow: none; }
 [data-contraste="alto"] :is(.vidro:not(.lateral, .tabela-caixa, .cartao, .vazio), .folha, .btn, .select select, .escolhas:not(.escolhas-cartao), .escolhas-cartao .escolha, .campo-texto input, .campo-texto textarea, .caixa-pesquisa, .flutua, .toast, .faixa, .chave) {
   border: 2px solid var(--solido-borda); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
 }

@@ -71,6 +71,12 @@
 .cfg-miniaturas [data-valor="claro"] i { --papel: var(--sobre); --tinta: var(--moldura); }
 .cfg-miniaturas [data-valor="escuro"] i { --papel: var(--lente); --tinta: var(--sobre); }
 .cfg-miniaturas [data-valor="sistema"] i { --papel: linear-gradient(105deg, var(--sobre) 50%, var(--lente) 50%); --tinta: var(--a-receber); }
+/* Bolinha do mês: a roda em miniatura, com a lente de vidro ou sólida no meio */
+.cfg-lente i { background: var(--moldura); }
+.cfg-lente i::before { inset: .7rem 1.2rem .9rem; border-radius: 99px; background: var(--lente); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); }
+.cfg-lente i::after { top: 1.25rem; left: calc(50% - .45rem); width: .9rem; height: .2rem; background: var(--sobre); box-shadow: -1.45rem .03rem rgba(255, 255, 255, .5), 1.45rem .03rem rgba(255, 255, 255, .5); }
+.cfg-lente [data-valor="vidro"] i::before { z-index: 1; border-radius: .6rem; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), inset 0 .25rem .35rem -.2rem rgba(255, 255, 255, .8); }
+.cfg-lente [data-valor="vidro"] i::after { box-shadow: -1.45rem .03rem rgba(255, 255, 255, .5), 1.45rem .03rem rgba(255, 255, 255, .5), -.75rem 0 var(--sobre), .75rem 0 var(--sobre); }
 [data-contraste="alto"] .cfg-miniaturas i { border: 1px solid currentColor; }
 [data-contraste="alto"] .cfg-categoria .escolhas-cartao .escolha[aria-pressed="true"] { background: var(--acento); }
 @container folha (max-width: 39rem) {
