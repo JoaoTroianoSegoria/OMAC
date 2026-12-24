@@ -561,12 +561,16 @@ function desenharHistorico() {
 
 async function marcarNoHistorico(botao) {
   const veio = botao.getAttribute("aria-pressed") !== "true";
-  const r = await api().tratamentos_marcar_atendido(botao.dataset.id, botao.dataset.mes, veio);
-  if (r.erro) return mostrarToast(r.erro, { erro: true });
   const { id, mes } = botao.dataset;
+  const nome = agenda.historico.pacientes.find((p) => p.id === id).nome;
+  if (!(await perguntarMarca(botao, veio, {
+    marcar: [`Marcar que ${nome} veio em ${nomeDoMes(mes)}?`, "Marcar que veio"],
+    desmarcar: [`Tirar o veio de ${nome} em ${nomeDoMes(mes)}?`, "Tirar o veio"],
+  }))) return;
+  const r = await api().tratamentos_marcar_atendido(id, mes, veio);
+  if (r.erro) return mostrarToast(r.erro, { erro: true });
   if (veio) {
     agenda.vistoNoHistorico = id;
-    const nome = agenda.historico.pacientes.find((p) => p.id === id)?.nome;
     avisarFeito(`${nome}: veio em ${nomeDoMes(mes)}.`,
       async () => aplicarAgenda(await api().tratamentos_marcar_atendido(id, mes, false)));
   }

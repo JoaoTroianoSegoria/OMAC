@@ -652,13 +652,19 @@ function escolherAcao(texto, rotuloSim, rotuloOutro = "") {
   });
 }
 
+/* A pergunta de todo "marcar como feito" (e de desmarcar). Desistiu: o foco volta para o botão. */
+async function perguntarMarca(alvo, marcar, perguntas) {
+  const sim = await confirmarAcao(...(marcar ? perguntas.marcar : perguntas.desmarcar));
+  if (!sim) alvo.focus();
+  return sim;
+}
+
 /* Caixa de marcar que pede confirmação: o clique já trocou a marca, então ela volta até a
  * pessoa confirmar. `fazer(marcar)` grava; se der erro, a caixa fica como estava. */
 async function marcarComConfirmacao(caixa, perguntas, fazer) {
   const marcar = caixa.checked;
   caixa.checked = !marcar;
-  const [texto, rotulo] = marcar ? perguntas.marcar : perguntas.desmarcar;
-  if (!(await confirmarAcao(texto, rotulo))) return caixa.focus();
+  if (!(await perguntarMarca(caixa, marcar, perguntas))) return;
   caixa.checked = marcar;
   await fazer(marcar);
   // A lista se redesenha: o foco volta para a mesma caixa, para seguir com o teclado.
