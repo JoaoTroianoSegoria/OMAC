@@ -7,6 +7,7 @@
 const whats = {
   aba: "enviar",
   notas: [],
+  enviadasAgora: new Set(), // marcadas nesta sessão: só elas saem da lista com o visto
   contas: [],
   destinatario: null, // contato que recebe os lembretes
   livres: { em_aberto: [], programados: [], feitos: [], padrao: "", nomes: [] },
@@ -144,15 +145,19 @@ async function carregarAEnviar() {
     }
     linha.inert = true;
     if (!linha.saida) {
-      const ja = linha.querySelector(".lb-ja"); // primeiro confirma, depois sai
-      ja.innerHTML = '<svg class="ic"><use href="#i-ok"/></svg>Enviada';
-      ja.classList.add("lb-enviada");
-      marcarVisto(ja);
+      // Enviada: primeiro confirma, depois sai. O PDF que sumiu da pasta só sai.
+      const enviada = whats.enviadasAgora.has(Number(linha.dataset.numero));
+      if (enviada) {
+        const ja = linha.querySelector(".lb-ja");
+        ja.innerHTML = '<svg class="ic"><use href="#i-ok"/></svg>Enviada';
+        ja.classList.add("lb-enviada");
+        marcarVisto(ja);
+      }
       linha.saida = linha.animate([
         { transform: "none", opacity: 1 },
         { transform: "translateX(-.4rem)", opacity: 1, offset: .25 },
         { transform: "translateX(60%)", opacity: 0 },
-      ], { delay: 380, duration: 300, easing: "ease-in", fill: "forwards" });
+      ], { delay: enviada ? 380 : 0, duration: 300, easing: "ease-in", fill: "forwards" });
     }
     saidas.push(linha.saida.finished);
   }
@@ -248,11 +253,13 @@ async function marcarSemEnviar(botao) {
   }))) return;
   const r = await api().notas_marcar_enviada(numero, true);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
+  whats.enviadasAgora.add(numero);
   await carregarAEnviar();
   notasMudaram();
   mostrarToast(`Nota nº ${numero} marcada como enviada.`, {
     acoes: [["Desfazer", async () => {
       await api().notas_marcar_enviada(numero, false);
+      whats.enviadasAgora.delete(numero);
       await carregarAEnviar();
       notasMudaram();
     }]],

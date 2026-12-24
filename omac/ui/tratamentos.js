@@ -343,8 +343,9 @@ function marcarNaAgenda(caixa, perguntas, gravar) {
   });
 }
 
-/* O visto na etiqueta que acabou de ser marcada, e o Desfazer. */
-function confirmarNaAgenda(acao, id) {
+/* O visto na etiqueta que acabou de ser marcada, e o Desfazer. `antes`: o próximo mês já estava
+ * agendado e só o dia mudou, então desfazer volta o dia, sem tirar o agendado. */
+function confirmarNaAgenda(acao, id, antes = null) {
   const p = [...agenda.ativos, ...agenda.altas].find((x) => x.id === id);
   const el = document.querySelector(`#view-tratamentos [data-acao="${acao}"][data-id="${id}"]`);
   marcarVisto(el?.closest(".sit") || el);
@@ -352,7 +353,8 @@ function confirmarNaAgenda(acao, id) {
   const [feito, desfazer] = {
     "ag-marcar": ["agendado", () => api().tratamentos_marcar(id, false)],
     "ag-atendido": ["atendido", () => api().tratamentos_marcar_atendido(id, mesAtualDaAgenda(), false)],
-    "ag-agendar-proximo": [`${nomeDoMes(agenda.proximoMes)} agendado`, () => api().tratamentos_agendar_proximo(id, false, "")],
+    "ag-agendar-proximo": [antes ? `dia da consulta de ${nomeDoMes(agenda.proximoMes)} salvo` : `${nomeDoMes(agenda.proximoMes)} agendado`,
+      () => api().tratamentos_agendar_proximo(id, !!antes, antes?.consulta || "")],
   }[acao];
   avisarFeito(`${p.nome}: ${feito}.`, async () => aplicarAgenda(await desfazer()));
 }
@@ -405,6 +407,8 @@ async function salvarAgendar(agendado) {
   const { id, qual } = agenda.agendando || {};
   if (!id) return;
   const dia = agendado ? $("#ag-agendar-dia").value : "";
+  const proximo = [...agenda.ativos, ...agenda.altas].find((p) => p.id === id)?.proximo;
+  const antes = qual === "proximo" && proximo?.agendado ? { ...proximo } : null;
   const r = qual === "mes"
     ? await api().tratamentos_marcar(id, agendado, dia)
     : await api().tratamentos_agendar_proximo(id, agendado, dia);
@@ -415,7 +419,7 @@ async function salvarAgendar(agendado) {
   }
   $("#ag-agendar").close();
   aplicarAgenda(r);
-  if (agendado) confirmarNaAgenda(qual === "mes" ? "ag-marcar" : "ag-agendar-proximo", id);
+  if (agendado) confirmarNaAgenda(qual === "mes" ? "ag-marcar" : "ag-agendar-proximo", id, antes);
 }
 
 function marcarAtendido(caixa) {
