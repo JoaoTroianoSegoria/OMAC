@@ -103,6 +103,7 @@ function aplicarConfig() {
   const html = document.documentElement;
   const escuro = c.tema === "escuro" || (c.tema === "sistema" && temaEscuroSistema.matches);
   html.dataset.tema = escuro ? "escuro" : "claro";
+  html.dataset.cor = c.cor || "verde"; // cores.css
   html.dataset.visual = c.visual;
   html.dataset.lente = c.roda_lente; // a bolinha do mês na roda (roda.js)
   html.style.setProperty("--escala", c.escala_fonte);
@@ -697,7 +698,11 @@ function ligarEventos() {
   });
 
   $$(".escolhas[data-config] .escolha").forEach((b) => b.addEventListener("click", () => {
-    mudarConfig({ [b.closest(".escolhas").dataset.config]: b.dataset.valor });
+    const qual = b.closest(".escolhas").dataset.config;
+    const mudar = () => mudarConfig({ [qual]: b.dataset.valor });
+    if (!["tema", "cor"].includes(qual) || estado.cfg[qual] === b.dataset.valor) return mudar();
+    const r = b.getBoundingClientRect();
+    espalharCor(mudar, r.left + r.width / 2, r.top + r.height / 2);
   }));
   $$("[data-config-bool]").forEach((b) => b.addEventListener("click", () => {
     mudarConfig({ [b.dataset.configBool]: !estado.cfg[b.dataset.configBool] });

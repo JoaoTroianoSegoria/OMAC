@@ -105,8 +105,12 @@ class ServicoNotas:
     def preso(self) -> str:
         """O PDF que não abriu na última leitura; "" se não houver ou se a pasta inteira sumiu."""
         try:
-            pasta = str(self.pasta())
-        except SemPasta:
+            pasta_caminho = self.pasta()
+            pasta = str(pasta_caminho)
+            # A pasta pode ter saído do ar depois da leitura, mesmo que is_dir() ainda retorne True.
+            with os.scandir(pasta_caminho):
+                pass
+        except (SemPasta, OSError):
             return ""
         if self._ultima is None or self._pasta_lida != pasta:
             return ""

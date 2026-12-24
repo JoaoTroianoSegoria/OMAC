@@ -20,8 +20,9 @@
 #whats-corpo h2 { display: flex; align-items: baseline; gap: .65rem; padding: .35rem .3rem; }
 #whats-corpo h2 .dica { font-weight: 500; }
 .lb-nota .dinheiro { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; margin-right: .5rem; }
-.lb-nota .btn-linha { color: var(--ok); }
-.lb-nota .btn-linha .ic { width: 1.4rem; height: 1.4rem; }
+.lb-ja { width: 7.2rem; padding-inline: 0; background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--texto-2) 45%, transparent); }
+.lb-ja:hover { background: var(--campo); }
+.lb-ja.lb-enviada { color: var(--ok); background: var(--ok-fundo); box-shadow: none; }
 
 /* Contas. A base da régua e a marca de hoje vêm do Início. */
 #lb-mes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -31,7 +32,7 @@
 #lb-regua .rg-dia small { margin-top: .3rem; }
 .lb-ponto {
   display: grid; place-items: center; width: min(100%, 1.2rem); aspect-ratio: 1; border-radius: 50%;
-  background: var(--cor); color: var(--folha); font-weight: 800; font-size: .8rem; line-height: 1; cursor: help;
+  background: var(--cor); color: var(--folha); font-weight: 800; font-size: .8125rem; line-height: 1; cursor: help;
 }
 #lb-regua .lb-ponto.cor-nao { border: 0; background: var(--erro); color: var(--folha); }
 .lb-ponto.cor-pago { background: var(--ok); color: var(--ok-texto); }
@@ -39,13 +40,13 @@
 .lb-ponto:is(:hover, :focus)::after {
   content: attr(aria-label); position: absolute; bottom: calc(100% - .25rem); left: 50%; transform: translateX(-50%);
   width: max-content; max-width: 95%; z-index: 1; pointer-events: none; padding: .5rem .8rem; overflow-wrap: anywhere;
-  border-radius: var(--raio-p); background: var(--acento); color: var(--acento-texto); font-size: .9rem; font-weight: 600; line-height: 1.35;
+  border-radius: var(--raio-m); background: var(--acento); color: var(--acento-texto); font-size: .9375rem; font-weight: 600; line-height: 1.35;
 }
 .lb-barra-contas { align-items: center; }
 .lb-barra-texto { flex: 1 1 16rem; font-weight: 600; overflow-wrap: anywhere; }
 .lb-conta .lb-livre-botoes { min-width: 6.8rem; justify-content: flex-end; }
 .lb-passado {
-  background: none; border: 0; padding: 0; color: var(--erro); font-weight: 600; font-size: .85rem;
+  background: none; border: 0; padding: 0; color: var(--erro); font-weight: 600; font-size: .875rem;
   text-decoration: underline; text-underline-offset: .18em; text-decoration-color: var(--nao-pago);
 }
 #form-conta { padding-block: .5rem 1rem; border-bottom: 1px solid var(--linha); }
@@ -77,7 +78,7 @@
 .lb-circulo input:checked + .lb-visto::before { transform: scale(1); }
 .lb-circulo input:checked + .lb-visto::after { clip-path: inset(0); }
 .lb-feito .lb-livre-corpo > :is(strong, p) { text-decoration: line-through; color: var(--texto-2); }
-.btn-feito[aria-pressed="true"] { background: var(--ok); color: var(--ok-texto); }
+:is(.btn-feito, .ini-conta .btn)[aria-pressed="true"] { background: var(--ok); color: var(--ok-texto); }
 
 @container folha (max-width: 42rem) {
   #whats-abas .escolha { padding-inline: .55rem; }

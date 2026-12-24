@@ -256,7 +256,7 @@ function linhasDeAviso(itens) {
   ul.append(...itens.map(([frase, view, aba]) => {
     const b = Object.assign(document.createElement("button"), { type: "button", className: "ini-aviso" });
     const [, numero, resto] = /^(\d+) (.+)$/.exec(frase) || [];
-    const icone = aba === "enviar" ? "i-whats" : ICONE_DO_AVISO[view] || "i-sino";
+    const icone = aba === "enviar" ? "i-whats" : aba === "contas" ? "i-conta" : ICONE_DO_AVISO[view] || "i-sino";
     b.innerHTML = `<span class="ini-aviso-icone"><svg class="ic"><use href="#${icone}"/></svg></span>`;
     b.append(texto("span", numero ? resto[0].toUpperCase() + resto.slice(1) : frase, "ini-aviso-texto"));
     if (numero) b.append(texto("b", numero));

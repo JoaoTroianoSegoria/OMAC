@@ -12,7 +12,7 @@
 .cfg-leitura > .campo, .cfg-quando > * { border-top: 1px solid var(--linha); }
 .cfg-categoria .campo { min-width: 0; }
 .cfg-categoria .campo-texto { flex: none; }
-.cfg-categoria .rotulo-campo { font-size: .94rem; color: var(--texto); }
+.cfg-categoria .rotulo-campo { font-size: .9375rem; color: var(--texto); }
 .cfg-categoria .btn, .cfg-categoria .escolha { white-space: normal; }
 .cfg-categoria .escolha { flex-basis: auto; min-width: 0; }
 .cfg-categoria .opcao-texto { gap: .16rem; }
@@ -34,17 +34,17 @@
 .cfg-opcoes .escolhas-cartao [aria-pressed="true"] { background: var(--acento-suave); }
 .cfg-saiba { padding: 0; border: 0; background: none; color: var(--acento); font-weight: 600; white-space: nowrap; }
 .cfg-saiba:hover { text-decoration: underline; }
-.cfg-categoria .bolha { padding: 1rem 1.15rem; font-size: .9rem; text-align: left; max-height: 70vh; }
+.cfg-categoria .bolha { padding: 1rem 1.15rem; font-size: .9375rem; text-align: left; max-height: 70vh; }
 .cfg-estado { font-size: 1.65rem; font-weight: 650; line-height: 1.2; letter-spacing: -.025em; }
 .cfg-estado .dica { display: block; margin-top: .35rem; font-weight: 450; letter-spacing: normal; }
 #view-config #atualizacao-instalada { padding: 0; }
-.cfg-destaque { outline: 2px solid var(--acento); outline-offset: .2rem; border-radius: var(--raio-p); }
+.cfg-destaque { outline: 2px solid var(--acento); outline-offset: .2rem; border-radius: var(--raio-m); }
 
 /* Miniaturas da interface */
 .cfg-miniaturas { flex: 0 1 21rem; justify-content: flex-end; gap: .35rem; }
 .cfg-miniaturas .escolha {
   flex: 0 1 6.6rem; flex-direction: column; align-items: center; justify-content: center;
-  gap: .4rem; padding: .55rem; background: transparent; font-size: .83rem;
+  gap: .4rem; padding: .55rem; background: transparent; font-size: .8125rem;
 }
 .cfg-miniaturas:not(.com-gota) .escolha[aria-pressed="true"] { background: var(--acento-suave); }
 .cfg-miniaturas .escolha[aria-pressed="true"]::after {
@@ -54,16 +54,16 @@
 .cfg-miniaturas .escolha:hover { background: var(--passar); }
 .cfg-miniaturas i {
   --papel: var(--folha); --tinta: var(--texto-2);
-  position: relative; width: 4.5rem; height: 3rem; max-width: 100%; border-radius: .45rem; background: var(--moldura);
+  position: relative; width: 4.5rem; height: 3rem; max-width: 100%; border-radius: var(--raio-p); background: var(--moldura);
   box-shadow: inset 0 0 0 1px var(--linha);
 }
 .cfg-miniaturas i::before {
   content: ""; position: absolute; inset: .3rem .25rem .25rem 1.05rem;
-  background: var(--papel); border-radius: .25rem;
+  background: var(--papel); border-radius: var(--raio-p);
 }
 .cfg-miniaturas i::after {
   content: ""; position: absolute; top: .85rem; left: 1.45rem; height: .18rem; width: 1.9rem;
-  border-radius: var(--raio-p); background: var(--tinta); box-shadow: .32rem .55rem var(--tinta), 0 1.1rem var(--tinta);
+  border-radius: var(--raio-m); background: var(--tinta); box-shadow: .32rem .55rem var(--tinta), 0 1.1rem var(--tinta);
 }
 .cfg-miniaturas [data-valor="bonito"] i { background: linear-gradient(135deg, var(--moldura), var(--pago)); }
 .cfg-miniaturas [data-valor="bonito"] i::before { box-shadow: -.42rem .15rem 0 -.15rem var(--menta); }
@@ -71,11 +71,14 @@
 .cfg-miniaturas [data-valor="claro"] i { --papel: var(--sobre); --tinta: var(--moldura); }
 .cfg-miniaturas [data-valor="escuro"] i { --papel: var(--lente); --tinta: var(--sobre); }
 .cfg-miniaturas [data-valor="sistema"] i { --papel: linear-gradient(105deg, var(--sobre) 50%, var(--lente) 50%); --tinta: var(--a-receber); }
+.cfg-cores [data-valor="verde"] i { background: #0b3a43; --tinta: #0b5461; }
+.cfg-cores [data-valor="azul"] i { background: #14264f; --tinta: #1f4394; }
+.cfg-cores i { --papel: #fff; }
 /* Bolinha do mês: a roda em miniatura, com a lente de vidro ou sólida no meio */
 .cfg-lente i { background: var(--moldura); }
 .cfg-lente i::before { inset: .7rem 1.2rem .9rem; border-radius: 99px; background: var(--lente); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); }
 .cfg-lente i::after { top: 1.25rem; left: calc(50% - .45rem); width: .9rem; height: .2rem; background: var(--sobre); box-shadow: -1.45rem .03rem rgba(255, 255, 255, .5), 1.45rem .03rem rgba(255, 255, 255, .5); }
-.cfg-lente [data-valor="vidro"] i::before { z-index: 1; border-radius: .6rem; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), inset 0 .25rem .35rem -.2rem rgba(255, 255, 255, .8); }
+.cfg-lente [data-valor="vidro"] i::before { z-index: 1; border-radius: var(--raio-m); background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), inset 0 .25rem .35rem -.2rem rgba(255, 255, 255, .8); }
 .cfg-lente [data-valor="vidro"] i::after { box-shadow: -1.45rem .03rem rgba(255, 255, 255, .5), 1.45rem .03rem rgba(255, 255, 255, .5), -.75rem 0 var(--sobre), .75rem 0 var(--sobre); }
 [data-contraste="alto"] .cfg-miniaturas i { border: 1px solid currentColor; }
 [data-contraste="alto"] .cfg-categoria .escolhas-cartao .escolha[aria-pressed="true"] { background: var(--acento); }
@@ -94,15 +97,15 @@
 .cfg-mensagem, .cfg-inserir { display: flex; flex-direction: column; gap: .85rem; }
 .cfg-edicao { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1.5rem; }
 .cfg-edicao .cfg-previa { background: none; padding: 0; gap: .4rem; }
-.cfg-edicao .cfg-previa-rotulo { font-size: .94rem; color: var(--texto); }
+.cfg-edicao .cfg-previa-rotulo { font-size: .9375rem; color: var(--texto); }
 .cfg-edicao .cfg-previa-texto { margin-right: .6rem; }
 .cfg-inserir { gap: .45rem; }
 .cfg-variaveis { display: flex; flex-wrap: wrap; gap: .4rem; }
-.cfg-variaveis .btn-peq { font-size: .78rem; min-height: 1.9rem; padding: .15rem .6rem; }
+.cfg-variaveis .btn-peq { font-size: .75rem; min-height: 1.9rem; padding: .15rem .6rem; }
 .cfg-mensagem textarea { field-sizing: content; min-width: 0; min-height: 10rem; max-height: 45vh; resize: vertical; }
 
 .cfg-teste {
-  font-size: .88rem; padding: .6rem .8rem; border-radius: var(--raio-p);
+  font-size: .875rem; padding: .6rem .8rem; border-radius: var(--raio-m);
   background: var(--vidro-forte); display: flex; flex-direction: column; gap: .3rem;
 }
 .cfg-teste:empty { display: none; }
@@ -113,21 +116,21 @@
 
 .cfg-previa {
   display: flex; flex-direction: column; gap: .3rem;
-  padding: .7rem .9rem; border-radius: var(--raio-p); background: var(--vidro-forte);
+  padding: .7rem .9rem; border-radius: var(--raio-m); background: var(--vidro-forte);
 }
-.cfg-previa-rotulo { font-size: .78rem; font-weight: 600; color: var(--texto-3); }
+.cfg-previa-rotulo { font-size: .75rem; font-weight: 600; color: var(--texto-3); }
 .cfg-previa-texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .cfg-link { display: flex; flex-direction: column; gap: .45rem; }
 .cfg-link-texto {
-  font-size: .82rem; padding: .45rem .6rem; border-radius: var(--raio-p);
+  font-size: .8125rem; padding: .45rem .6rem; border-radius: var(--raio-m);
   background: var(--vidro-forte); overflow-wrap: anywhere; user-select: all;
 }
 .cfg-link-botoes { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 /* ---------- Mensagens ---------- */
 .cfg-categoria .cfg-msg { gap: .85rem; }
-.cfg-msg-grupo { color: var(--texto-3); font-size: .86rem; font-weight: 600; }
+.cfg-msg-grupo { color: var(--texto-3); font-size: .875rem; font-weight: 600; }
 .cfg-msg h3 { margin: 0; font-size: 1.28rem; letter-spacing: -.02em; }
 .cfg-msg > .dica { margin-top: -.55rem; }
 .cfg-abas {
@@ -142,7 +145,7 @@
 }
 .cfg-aba:hover { color: var(--texto); }
 .cfg-aba[aria-selected="true"] { background: var(--gota); color: var(--texto); box-shadow: 0 .12rem .5rem rgba(0, 0, 0, .12); }
-.cfg-aba-marca { font-size: .72rem; font-weight: 600; opacity: .85; }
+.cfg-aba-marca { font-size: .75rem; font-weight: 600; opacity: .85; }
 .cfg-aba-marca:empty { display: none; }
 [data-contraste="alto"] .cfg-aba[aria-selected="true"] { color: var(--acento-texto); }
 
@@ -216,8 +219,8 @@
   font-size: .75rem; font-weight: 600;
 }
 .cfg-atalho {
-  border: 0; border-radius: .6rem; background: transparent; color: var(--texto-2);
-  padding: .3rem .5rem; text-align: left; font-size: .85rem;
+  border: 0; border-radius: var(--raio-m); background: transparent; color: var(--texto-2);
+  padding: .3rem .5rem; text-align: left; font-size: .875rem;
 }
 .cfg-atalho:hover { background: var(--acento-suave); color: var(--texto); }
 .cfg-atalho[aria-current="true"] { color: var(--acento); font-weight: 700; }
@@ -229,9 +232,9 @@
   padding: .45rem .7rem; text-align: left; color: var(--texto);
 }
 .cfg-resultado:hover, .cfg-resultado:focus-visible { background: var(--acento-suave); }
-.cfg-resultado strong { font-size: .88rem; font-weight: 600; overflow-wrap: anywhere; }
+.cfg-resultado strong { font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
 .cfg-resultado small { font-size: .75rem; color: var(--texto-3); }
-.cfg-nada { margin: .5rem .7rem; color: var(--texto-3); font-size: .88rem; }
+.cfg-nada { margin: .5rem .7rem; color: var(--texto-3); font-size: .875rem; }
 
 /* Atualizações (1.20.0): modo, versão instalada e a janela de atualizar. */
 .cfg-icone { width: 2.3rem; height: 2.3rem; color: var(--acento); }

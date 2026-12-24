@@ -160,7 +160,9 @@ const feitoNoMes = (p) => p.agendado && p.atendido;
 function caixaDaAgenda(acao, p, marcada, rotulo, dia) {
   const agendar = acao === "ag-marcar";
   const classe = agendar ? "ag-agendada" : "sit-pago";
-  const sit = texto("label", "", `sit ${marcada ? classe : "ag-falta"}`);
+  // O próximo passo aparece em destaque: agendar e, só depois de agendado, atender.
+  const agora = !marcada && (agendar ? !p.atendido : p.agendado);
+  const sit = texto("label", "", `sit ${marcada ? classe : agora ? "ag-falta ag-agora" : "ag-falta"}`);
   const caixa = Object.assign(document.createElement("input"), { type: "checkbox", className: "sit-caixa", checked: marcada });
   caixa.dataset.acao = acao;
   caixa.dataset.id = p.id;
@@ -337,7 +339,22 @@ function marcarNaAgenda(caixa, perguntas, gravar) {
       return mostrarToast(r.erro, { erro: true });
     }
     aplicarAgenda(r);
+    if (marcar) confirmarNaAgenda(caixa.dataset.acao, caixa.dataset.id);
   });
+}
+
+/* O visto na etiqueta que acabou de ser marcada, e o Desfazer. */
+function confirmarNaAgenda(acao, id) {
+  const p = [...agenda.ativos, ...agenda.altas].find((x) => x.id === id);
+  const el = document.querySelector(`#view-tratamentos [data-acao="${acao}"][data-id="${id}"]`);
+  marcarVisto(el?.closest(".sit") || el);
+  if (!p) return;
+  const [feito, desfazer] = {
+    "ag-marcar": ["agendado", () => api().tratamentos_marcar(id, false)],
+    "ag-atendido": ["atendido", () => api().tratamentos_marcar_atendido(id, mesAtualDaAgenda(), false)],
+    "ag-agendar-proximo": [`${nomeDoMes(agenda.proximoMes)} agendado`, () => api().tratamentos_agendar_proximo(id, false, "")],
+  }[acao];
+  avisarFeito(`${p.nome}: ${feito}.`, async () => aplicarAgenda(await desfazer()));
 }
 
 function marcarAgendado(caixa) {
@@ -398,6 +415,7 @@ async function salvarAgendar(agendado) {
   }
   $("#ag-agendar").close();
   aplicarAgenda(r);
+  if (agendado) confirmarNaAgenda(qual === "mes" ? "ag-marcar" : "ag-agendar-proximo", id);
 }
 
 function marcarAtendido(caixa) {
@@ -537,12 +555,21 @@ function desenharHistorico() {
   const foco = document.activeElement.closest(".ag-hist-sit")?.dataset.id;
   $("#ag-hist-corpo").replaceChildren(...visiveis.map((p) => linhaDoHistorico(p, h)));
   if (foco) $(`.ag-hist-sit[data-id="${foco}"]`)?.focus({ preventScroll: true });
+  if (agenda.vistoNoHistorico) marcarVisto($(`.ag-hist-sit[data-id="${agenda.vistoNoHistorico}"]`));
+  agenda.vistoNoHistorico = "";
 }
 
 async function marcarNoHistorico(botao) {
   const veio = botao.getAttribute("aria-pressed") !== "true";
   const r = await api().tratamentos_marcar_atendido(botao.dataset.id, botao.dataset.mes, veio);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
+  const { id, mes } = botao.dataset;
+  if (veio) {
+    agenda.vistoNoHistorico = id;
+    const nome = agenda.historico.pacientes.find((p) => p.id === id)?.nome;
+    avisarFeito(`${nome}: veio em ${nomeDoMes(mes)}.`,
+      async () => aplicarAgenda(await api().tratamentos_marcar_atendido(id, mes, false)));
+  }
   aplicarAgenda(r); // já recarrega o histórico, que está aberto
 }
 
@@ -616,20 +643,22 @@ registrarWidget("tratamentos", {
       corpo.append(texto("p", "Nenhum paciente em tratamento.", "dica"), rodape(botaoIr("Abrir tratamentos", "tratamentos")));
       return;
     }
-    const linha = texto("div", "", "ini-aneis");
-    const anel = (n, r, cor) => {
-      const volta = 2 * Math.PI * r;
-      return `<circle cx="50" cy="50" r="${r}" class="anel-fundo ${cor}"/>${n ? `<circle cx="50" cy="50" r="${r}" class="anel ${cor}" stroke-dasharray="${(volta * n) / o.ativos} ${volta}" transform="rotate(-90 50 50)"/>` : ""}`;
-    };
-    linha.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${anel(o.agendados, 42, "cor-pago")}${anel(o.atendidos, 29, "cor-nao")}</svg>`;
-    const numerosDoMes = texto("div", "");
-    for (const [cor, n, nome] of [["cor-pago", o.agendados, "agendados"], ["cor-nao", o.atendidos, "atendidos"]]) {
+    // As mesmas três partes e a mesma barra da tela Tratamentos.
+    const so = Math.max(0, o.agendados - o.atendidos);
+    const partes = [["cor-pago", o.atendidos, "Atendidos"], ["cor-receber", so, "Agendados"], ["cor-nao", o.ativos - o.atendidos - so, "Faltam"]];
+    const barra = texto("div", "", "prop");
+    const numerosDoMes = texto("div", "", "ini-partes");
+    barra.setAttribute("aria-hidden", "true");
+    for (const [cor, n, nome] of partes) {
+      const parte = texto("i", "", cor);
+      parte.style.flexGrow = n;
+      parte.hidden = !n;
+      barra.append(parte);
       const p = texto("p", "", cor);
-      p.append(Object.assign(document.createElement("i"), { className: "marca-cor" }), `${n} de ${o.ativos} ${nome}`);
+      p.append(texto("b", String(n)), Object.assign(document.createElement("i"), { className: "marca-cor" }), nome);
       numerosDoMes.append(p);
     }
-    linha.append(numerosDoMes);
-    corpo.append(linha);
+    corpo.append(numerosDoMes, barra);
     const linhas = [];
     if (o.altas_terminadas) linhas.push(plural(o.altas_terminadas, "alta temporária já terminou", "altas temporárias já terminaram"));
     for (const a of o.altas_acabando) linhas.push(`Alta de ${a.nome} acaba em ${dataBR(a.alta_fim).slice(0, 5)}`);

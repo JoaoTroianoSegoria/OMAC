@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="ficha.css">
   <link rel="stylesheet" href="mensagens.css">
   <link rel="stylesheet" href="mensagem.css">
+  <link rel="stylesheet" href="cores.css">
   <script>
     /* Antes de tudo: se um script não carregar ou quebrar, a tela diz qual, em vez de ficar muda. */
     window.omacErrosDeTela = [];
@@ -135,6 +136,7 @@
       <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
       <symbol id="i-cofre" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="15" rx="2"/><circle cx="12" cy="11.5" r="3.2"/><path d="M12 8.3v1M12 13.7v1M6 19v2M18 19v2"/></symbol>
       <symbol id="i-juntar" viewBox="0 0 24 24"><path d="M5 4v4a4 4 0 0 0 4 4h6a4 4 0 0 1 4 4v4M19 4v4a4 4 0 0 1-4 4"/><path d="m16 17 3 3 3-3"/></symbol>
+      <symbol id="i-conta" viewBox="0 0 24 24"><path d="M6 3.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="M9.2 8.2h5.6M9.2 12h5.6"/></symbol>
       <symbol id="i-sino" viewBox="0 0 24 24"><path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4s2-1.5 2-6.5zM10 19.5a2.2 2.2 0 0 0 4 0"/></symbol>
       <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></symbol>
       <symbol id="i-impressora" viewBox="0 0 24 24"><path d="M7 8.5V3.5h10v5M7 17.5H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/></symbol>
@@ -1315,6 +1317,16 @@
                 <button class="escolha" data-valor="sistema"><i aria-hidden="true"></i>Automático</button>
                 <button class="escolha" data-valor="claro"><i aria-hidden="true"></i>Claro</button>
                 <button class="escolha" data-valor="escuro"><i aria-hidden="true"></i>Escuro</button>
+              </div>
+            </div>
+            <div class="opcao cfg-linha" role="group" aria-labelledby="l-cor">
+              <div class="opcao-texto">
+                <strong id="l-cor" data-busca="estilo azul verde">Cor</strong>
+                <small>Vale no claro e no escuro. O verde de “pago” não muda.</small>
+              </div>
+              <div class="escolhas escolhas-cartao cfg-miniaturas cfg-cores" data-config="cor">
+                <button class="escolha" data-valor="verde"><i aria-hidden="true"></i>Verde</button>
+                <button class="escolha" data-valor="azul"><i aria-hidden="true"></i>Azul</button>
               </div>
             </div>
           </section>

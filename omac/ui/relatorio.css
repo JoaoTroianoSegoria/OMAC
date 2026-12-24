@@ -10,7 +10,7 @@
 .select select:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ---------- Pasta e entrega ---------- */
-#rel-barra { padding-top: .65rem; border-top: 1px solid var(--linha); color: var(--texto-3); font-size: .84rem; }
+#rel-barra { padding-top: .65rem; border-top: 1px solid var(--linha); color: var(--texto-3); font-size: .8125rem; }
 #rel-barra .btn:not(:hover), .rel-ilha .btn-peq:not(:hover) { background: transparent; color: var(--acento); }
 #res-total { font-size: 1.7rem; line-height: 1.15; }
 #rel-entrega {
@@ -22,9 +22,9 @@
 
 /* ---------- Avisos ---------- */
 .rel-alerta {
-  display: flex; align-items: center; gap: .5rem; width: 100%; padding: .38rem .7rem;
-  border: 0; border-left: .2rem solid var(--aviso-borda); border-radius: .3rem;
-  background: var(--aviso-fundo); color: var(--aviso-texto); text-align: left; font-size: .86rem;
+  display: flex; align-items: center; gap: .5rem; width: 100%; padding: .5rem .8rem;
+  border: 0; border-radius: var(--raio-m);
+  background: var(--aviso-fundo); color: var(--aviso-texto); text-align: left; font-size: .875rem;
 }
 .rel-alerta .ic { width: 1rem; height: 1rem; }
 .rel-alerta .faixa-acao { white-space: nowrap; }
@@ -36,7 +36,7 @@
 }
 .rel-avisos li {
   display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center;
-  padding: .5rem 0; border-bottom: 1px solid var(--linha); font-size: .86rem; overflow-wrap: anywhere;
+  padding: .5rem 0; border-bottom: 1px solid var(--linha); font-size: .875rem; overflow-wrap: anywhere;
 }
 .rel-avisos li span { color: var(--texto-2); }
 @container folha (max-width: 38rem) {
@@ -54,12 +54,12 @@
 #tabela .c-num { color: var(--texto-3); white-space: nowrap; padding-inline: .25rem; }
 #tabela .c-acao { width: 7rem; white-space: nowrap; }
 #tabela .c-data { width: 1%; }
-#tabela small { display: block; color: var(--texto-3); font-size: .78rem; }
+#tabela small { display: block; color: var(--texto-3); font-size: .75rem; }
 .rel-paciente { overflow-wrap: anywhere; min-width: 7rem; }
 .rel-paciente strong { font-weight: 600; }
 .rel-ponto {
   display: inline-grid; place-items: center; vertical-align: middle; width: 1.4rem; height: 1.6rem;
-  padding: 0; border: 0; background: none; border-radius: var(--raio-p);
+  padding: 0; border: 0; background: none; border-radius: var(--raio-m);
 }
 .rel-ponto::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--aviso-borda); }
 .rel-ponto:hover { background: var(--aviso-fundo); }
@@ -87,12 +87,12 @@
 #rel-ilha-lista { width: 24rem; max-height: 42vh; overflow-y: auto; list-style: none; }
 #rel-ilha-lista li {
   display: flex; align-items: center; justify-content: space-between; gap: .6rem;
-  padding: .25rem .35rem .25rem .6rem; font-size: .86rem; overflow-wrap: anywhere;
+  padding: .25rem .35rem .25rem .6rem; font-size: .875rem; overflow-wrap: anywhere;
 }
 #rel-ilha-lista li + li { border-top: 1px solid var(--linha); }
 #rel-ilha-lista .btn-linha { flex: none; }
 @container folha (max-width: 33rem) {
-  .rel-ilha, .rel-ilha-info { gap: .15rem; font-size: .84rem; }
+  .rel-ilha, .rel-ilha-info { gap: .15rem; font-size: .8125rem; }
   .rel-ilha .btn, .rel-ilha-info { padding-inline: .55rem; }
 }
 
@@ -107,7 +107,7 @@
 .rel-abas-linha { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; }
 .rel-lidas {
   display: inline-flex; align-items: center; gap: .4rem; margin: 0;
-  font-size: .85rem; color: var(--texto-3); font-variant-numeric: tabular-nums;
+  font-size: .875rem; color: var(--texto-3); font-variant-numeric: tabular-nums;
 }
 .rel-lidas .ic { width: 1rem; height: 1rem; color: var(--acento); }
 

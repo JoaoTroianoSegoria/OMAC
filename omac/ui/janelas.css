@@ -4,7 +4,7 @@
   width: min(36rem, calc(100vw - 2rem));
   height: fit-content; max-height: calc(100vh - 2rem);
   overflow: auto;
-  padding: 0; border: 0; border-radius: 1.5rem;
+  padding: 0; border: 0; border-radius: var(--raio);
   color: var(--texto); background: var(--cel);
   box-shadow: 0 1.1rem 3.5rem rgba(0, 16, 20, .38), 0 0 0 1px var(--linha);
 }
@@ -39,4 +39,4 @@
 /* A pergunta antes de marcar (Pago, Agendado, Atendido): curta e com o texto maior. */
 .modal-confirmar { width: min(28rem, calc(100vw - 2rem)); }
 .confirmar-texto { font-size: 1.1rem; line-height: 1.45; }
-.modal .faixa { padding: .85rem 1rem; border-radius: var(--raio-p); }
+.modal .faixa { padding: .85rem 1rem; border-radius: var(--raio-m); }

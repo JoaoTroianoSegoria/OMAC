@@ -4,7 +4,7 @@
 .menu-grupo-titulo {
   display: flex; align-items: center; gap: .5rem;
   padding: .8rem .7rem .25rem;
-  color: var(--texto-3); font-size: .78rem; font-weight: 600;
+  color: var(--texto-3); font-size: .75rem; font-weight: 600;
 }
 [data-menu-compacto="1"] .menu-grupo-titulo { padding-top: .4rem; }
 [data-trilho="1"] .menu-grupo-titulo { margin: .4rem .6rem; padding: 0; height: 1px; background: var(--linha); }
@@ -43,8 +43,8 @@
 [data-menu-editando="1"] .menu-editando .menu-grupo-titulo { height: auto; margin: 0; background: none; padding: .2rem .2rem .2rem .4rem; }
 .menu-grupo-nome {
   flex: 1; min-width: 0;
-  font: inherit; font-size: .85rem; font-weight: 700; color: var(--texto);
-  padding: .3rem .5rem; border-radius: .5rem;
+  font: inherit; font-size: .875rem; font-weight: 700; color: var(--texto);
+  padding: .3rem .5rem; border-radius: var(--raio-p);
   border: 1px solid var(--linha); background: var(--vidro-forte);
 }
 .menu-grupo-nome::placeholder { color: var(--texto-3); font-weight: 500; }
@@ -53,5 +53,5 @@
 .menu-arrastando { opacity: .35; }
 .menu-edicao { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .5rem .25rem; }
 .menu-edicao-topo { padding: 0 .25rem .5rem .5rem; }
-.menu-edicao-topo strong { flex: 1; font-size: .9rem; }
-.menu-edicao .dica { flex: 1 1 100%; margin: 0; font-size: .8rem; }
+.menu-edicao-topo strong { flex: 1; font-size: .9375rem; }
+.menu-edicao .dica { flex: 1 1 100%; margin: 0; font-size: .8125rem; }

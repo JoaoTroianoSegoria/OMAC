@@ -1,6 +1,10 @@
 """Modelos (1.8.0): guardar uma cópia, imprimir, abrir, baixar, apagar e o backup."""
 
+import base64
+import os
+import struct
 import zipfile
+import zlib
 from datetime import date, datetime
 from pathlib import Path
 
@@ -10,6 +14,7 @@ from omac import config, sistema
 from omac.app import Api
 from omac.backup import backup as bk
 from omac.modelos import modelos as md
+from reportlab.pdfgen import canvas
 
 
 @pytest.fixture
@@ -162,6 +167,83 @@ def test_widget_lista_os_modelos(api, tmp_path):
     api.modelos_salvar({"titulo": "Receita", "caminho": str(_arquivo(tmp_path))})
     [w] = api._widget_modelos(date(2026, 11, 18))["modelos"]
     assert (w["titulo"], w["tipo"]) == ("Receita", "PDF")
+
+
+def _pdf_com_cores(caminho):
+    c = canvas.Canvas(str(caminho), pagesize=(200, 300))
+    c.setFillColorRGB(1, 0, 0)  # em cima, vermelho; embaixo, verde: pega imagem virada e cores trocadas
+    c.rect(0, 150, 200, 150, fill=1, stroke=0)
+    c.setFillColorRGB(0, 1, 0)
+    c.rect(0, 0, 200, 150, fill=1, stroke=0)
+    c.showPage()
+    c.save()
+
+
+def _png_rgb(data):
+    pos, largura, altura, idat = 8, 0, 0, b""
+    while pos < len(data):
+        tamanho = struct.unpack(">I", data[pos:pos + 4])[0]
+        tipo = data[pos + 4:pos + 8]
+        conteudo = data[pos + 8:pos + 8 + tamanho]
+        pos += tamanho + 12
+        if tipo == b"IHDR":
+            largura, altura = struct.unpack(">II", conteudo[:8])
+        elif tipo == b"IDAT":
+            idat += conteudo
+    bruto = zlib.decompress(idat)
+    linha = largura * 3 + 1
+    return largura, altura, bruto[1:linha], bruto[(altura * 3 // 4) * linha + 1:(altura * 3 // 4) * linha + 4]
+
+
+def test_capa_pdf_png_tem_cores_e_cache_muda_com_o_arquivo(api, tmp_path, monkeypatch):
+    origem = tmp_path / "cores.pdf"
+    _pdf_com_cores(origem)
+    modelo = api.modelos_salvar({"titulo": "Cores", "caminho": str(origem)})["modelos"][0]
+    primeira = api.modelos_capa(modelo["id"])["capa"]
+    dados = base64.b64decode(primeira.split(",", 1)[1])
+    assert dados.startswith(b"\x89PNG\r\n\x1a\n")
+    largura, altura, vermelho, verde = _png_rgb(dados)
+    assert largura == 360 and altura <= 900 and vermelho[:3] == bytes((255, 0, 0)) and verde[:3] == bytes((0, 255, 0))
+    from omac.modelos import api as modelos_api
+    monkeypatch.setattr(modelos_api, "primeira_pagina_png",
+                        lambda *a: (_ for _ in ()).throw(AssertionError("cache não usado")))
+    assert api.modelos_capa(modelo["id"])["capa"] == primeira
+    guardado = _pasta(api).parent / "capas-modelos"
+    assert len(list(guardado.glob("*.png"))) == 1
+    arquivo = _pasta(api) / f"{modelo['id']}.pdf"
+    monkeypatch.undo()
+    _pdf_com_cores(arquivo)
+    os.utime(arquivo, ns=(arquivo.stat().st_atime_ns, arquivo.stat().st_mtime_ns + 2_000_000_000))
+    segunda = api.modelos_capa(modelo["id"])["capa"]
+    assert segunda != primeira and len(list(guardado.glob("*.png"))) == 1
+
+
+def test_capa_pdf_estragado_word_e_fora_do_backup(api, tmp_path):
+    pdf = api.modelos_salvar({"titulo": "Ruim", "caminho": str(_arquivo(tmp_path, "ruim.pdf", b"lixo"))})["modelos"][0]
+    word = api.modelos_salvar({"titulo": "Word", "caminho": str(_arquivo(tmp_path, "a.docx", b"word"))})["modelos"][0]
+    assert api.modelos_capa(pdf["id"]) == {"capa": ""}
+    assert api.modelos_capa(word["id"]) == {"capa": ""}
+    capa_dir = config.pasta_dados() / "capas-modelos"
+    capa_dir.mkdir()
+    (capa_dir / "sobras.png").write_bytes(b"cache")
+    destino = tmp_path / "pendrive"
+    destino.mkdir()
+    zip_ = bk.fazer(config.pasta_dados(), str(destino), datetime(2026, 11, 18, 9))
+    with zipfile.ZipFile(zip_) as z:
+        assert not any(n.startswith("capas-modelos/") for n in z.namelist())
+
+
+def test_capa_de_modelo_apagado_sai(api, tmp_path):
+    ids = []
+    for nome in ("um", "dois"):
+        origem = tmp_path / f"{nome}.pdf"
+        _pdf_com_cores(origem)
+        ids.append(api.modelos_salvar({"titulo": nome, "caminho": str(origem)})["id"])
+    assert api.modelos_capa(ids[0])["capa"]
+    api.modelos_apagar(ids[0])
+    assert api.modelos_capa(ids[0]) == {"capa": ""}
+    assert api.modelos_capa(ids[1])["capa"]
+    assert [p.name.split("-")[0] for p in (config.pasta_dados() / "capas-modelos").iterdir()] == [ids[1]]
 
 
 # --- Backup ---------------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 #msg .escolha, #msg .btn { white-space: normal; }
 #msg-resumo { cursor: pointer; color: var(--acento); font-weight: 600; font-variant-numeric: tabular-nums; }
 .msg-pessoa { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
-#msg-inicial { width: 2.6rem; height: 2.6rem; font-size: .95rem; }
+#msg-inicial { width: 2.6rem; height: 2.6rem; font-size: .9375rem; }
 #msg-inicial:empty { display: none; }
 #msg-nome { flex: 1 1 8rem; }
 #msg-telefone-campo { flex: 0 1 12rem; }

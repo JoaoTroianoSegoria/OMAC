@@ -1,0 +1,29 @@
+/* Dois estilos de cor (23/12/2026), cada um com claro e escuro:
+ *   Verde (padrão): claro da 2.0.1 + Grafite no escuro.   Azul: Azul claro + Azul noite.
+ * Só trocam cores do estilo.css. O alto contraste tem as cores dele e fica de fora. */
+:root[data-tema="escuro"]:not([data-contraste="alto"]) {
+  --campo: rgba(255, 255, 255, .1); --solido: var(--cel); --info-fundo: var(--solido-2); --a-receber: #7d8794;
+}
+/* Grafite: cinza neutro na folha, moldura petróleo da marca. */
+:root[data-tema="escuro"]:not([data-cor="azul"]):not([data-contraste="alto"]) {
+  --folha: #1b1c1f; --cel: #26282c; --solido-2: #34373c; --gota: #4a4e55; --vidro-flutua: rgba(48, 50, 55, .86);
+  --texto: #f3f4f5; --texto-2: #c6c9ce; --texto-3: #b2b6bd; --info-texto: #e3e6ea;
+}
+/* Azul noite: tudo puxa para o azul, inclusive a moldura. */
+:root[data-tema="escuro"][data-cor="azul"]:not([data-contraste="alto"]) {
+  --moldura: #080e1c; --moldura-luz: rgba(42, 72, 140, .5); --lente: #1d3158; --sobre-2: #b9c6de;
+  --folha: #141c2e; --cel: #1e2840; --solido-2: #2a3654; --gota: #3f5078; --vidro-flutua: rgba(38, 50, 80, .86);
+  --texto: #f0f4fb; --texto-2: #c2cce0; --texto-3: #adb9d1; --info-texto: #dbe5fa;
+}
+/* Azul claro: o lugar do petróleo vira azul-marinho; "pago" continua verde, porque é situação. */
+:root[data-tema="claro"][data-cor="azul"]:not([data-contraste="alto"]) {
+  --moldura: #14264f; --moldura-luz: rgba(58, 104, 200, .55); --lente: #2a4688; --sobre: #f1f5fe; --sobre-2: #bccbe8;
+  --cel: #f3f5fa; --campo: rgba(22, 44, 96, .09); --passar: rgba(16, 30, 64, .045);
+  --texto: #111c36; --texto-2: #48556f; --texto-3: #4f5b74;
+  --acento: #1f4394; --acento-forte: #1f4394; --acento-suave: rgba(45, 95, 200, .13);
+  --linha: rgba(16, 30, 64, .12); --solido-2: #e5e9f3; --solido-borda: rgba(16, 30, 64, .14);
+  --a-receber: #94a5c6; --info-fundo: #e5ecfa; --info-borda: #3563c4; --info-texto: #1b3a80;
+  --foco: #1f4394; --rolagem: rgba(16, 30, 64, .24); --rolagem-forte: rgba(16, 30, 64, .5); --sombra: 0 1rem 3rem rgba(5, 14, 40, .28);
+}
+[data-cor="azul"]:not([data-contraste="alto"]) :is(.lateral, .roda-caixa) { --texto-2: #d5def0; }
+[data-cor="azul"][data-visual="otimizado"]:not([data-contraste="alto"]) .cfg-cortina-titulo { background: var(--lente); }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import os
 import shutil
 import tempfile
@@ -13,7 +14,10 @@ from .. import config, sistema
 from ..dados import esquema
 from ..inicio.registro import widget
 from ..nucleo import ApiBase, caminho_unico, seguro
+from ..pdf import PdfIlegivel, primeira_pagina_png
 from . import modelos as md
+
+PASTA_CAPAS = "capas-modelos"
 
 
 class ModelosApi(ApiBase):
@@ -58,6 +62,41 @@ class ModelosApi(ApiBase):
                 for sobra in md.sem_uso(self._pasta_modelos(), self._lista_de_modelos()):
                     sobra.unlink(missing_ok=True)
         return self._vista_modelos()
+
+    @seguro
+    def modelos_capa(self, modelo_id: str):
+        """A primeira página do PDF como imagem; "" se não der (a tela mostra um ícone no lugar)."""
+        modelo = next((m for m in self._lista_de_modelos() if m["id"] == modelo_id), None)
+        if modelo is None or md.tipo(modelo) != "PDF":
+            return {"capa": ""}
+        try:
+            png = self._png_da_capa(modelo_id, self._pasta_modelos() / modelo["arquivo"])
+        except (OSError, PdfIlegivel):
+            return {"capa": ""}
+        return {"capa": "data:image/png;base64," + base64.b64encode(png).decode("ascii")}
+
+    def _png_da_capa(self, modelo_id: str, caminho: Path) -> bytes:
+        """Guardada em <dados>/capas-modelos (fora do backup: dá para desenhar de novo). O nome tem a
+        data e o tamanho do arquivo: trocar o arquivo do modelo muda a capa."""
+        info = caminho.stat()
+        pasta = config.pasta_dados() / PASTA_CAPAS
+        guardada = pasta / f"{modelo_id}-{info.st_mtime_ns}-{info.st_size}.png"
+        try:
+            return guardada.read_bytes()
+        except OSError:
+            png = primeira_pagina_png(caminho)
+        try:
+            pasta.mkdir(parents=True, exist_ok=True)
+            temporario = guardada.with_suffix(".tmp")
+            temporario.write_bytes(png)
+            os.replace(temporario, guardada)
+            ids = {m["id"] for m in self._lista_de_modelos()}
+            for p in pasta.iterdir():  # a capa antiga deste modelo e as de modelos apagados
+                if p != guardada and p.suffix in (".png", ".tmp") and p.name.split("-")[0] not in ids - {modelo_id}:
+                    p.unlink(missing_ok=True)
+        except OSError:
+            pass  # sem guardar, desenha de novo da próxima vez
+        return png
 
     @seguro
     def modelos_escolher_arquivo(self):

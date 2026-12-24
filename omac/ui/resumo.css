@@ -1,7 +1,7 @@
 /* OMAC — Resumo do ano. O gráfico compacto do Início usa inicio.css. */
 .rs-anos { display: flex; align-items: center; gap: .2rem; font-variant-numeric: tabular-nums; }
 #rs-ano {
-  appearance: none; padding: .25rem; background: var(--folha); border: 0; border-radius: var(--raio-p);
+  appearance: none; padding: .25rem; background: var(--folha); border: 0; border-radius: var(--raio-m);
   font-size: 1.25rem; font-weight: 700; text-align: center; cursor: pointer;
 }
 #rs-ano:hover { background: var(--passar); }
@@ -24,9 +24,9 @@
 .rs-legenda h2, #rs-banco { display: flex; align-items: center; gap: .5rem; }
 .rs-legenda h2 { font-size: 1rem; }
 .rs-legenda h2::before {
-  content: ""; width: .8rem; height: .8rem; background: var(--pago); border-radius: .2rem;
+  content: ""; width: .8rem; height: .8rem; background: var(--pago); border-radius: var(--raio-p);
 }
-#rs-banco { font-size: .88rem; color: var(--banco); }
+#rs-banco { font-size: .875rem; color: var(--banco); }
 #rs-banco::before { content: ""; width: 1.7rem; border-top: .13rem solid var(--banco); }
 #rs-comparacao:empty { display: none; }
 #rs-comparacao { font-weight: 600; color: var(--texto); }
@@ -59,7 +59,7 @@
 }
 .rs-sigla {
   position: absolute; top: 100%; left: 0; width: 100%; padding-top: .45rem;
-  color: var(--texto-2); font-size: .82rem; font-weight: 500;
+  color: var(--texto-2); font-size: .8125rem; font-weight: 500;
 }
 .rs-mensal[aria-current] .rs-sigla { text-decoration: underline; text-underline-offset: .25rem; }
 .rs-melhor .rs-sigla, .rs-mensal:is(:hover, :focus-visible) .rs-sigla { font-weight: 750; color: var(--texto); }
@@ -67,21 +67,21 @@
 .rs-valor {
   display: none; position: absolute; bottom: calc(var(--altura) + .3rem); left: 50%; z-index: 2;
   transform: translateX(clamp(calc(-100cqw * var(--centro)), -50%, calc(100cqw * (1 - var(--centro)) - 100%)));
-  white-space: nowrap; pointer-events: none; font-size: .84rem; font-weight: 700;
-  padding: .05rem .25rem; border-radius: .3rem; background: var(--folha);
+  white-space: nowrap; pointer-events: none; font-size: .8125rem; font-weight: 700;
+  padding: .05rem .25rem; border-radius: var(--raio-p); background: var(--folha);
 }
 .rs-melhor .rs-valor { display: block; }
 .rs-mensal:is(:hover, :focus-visible)::before {
   content: ""; position: absolute; inset: -1.75rem auto 0 50%; border-left: 1px solid var(--texto-2); pointer-events: none;
 }
 .rs-mensal:is(:hover, :focus-visible) .rs-valor { display: block; bottom: calc(100% + 1.9rem); z-index: 3; }
-.rs-sem-dados { font-size: .86rem; color: var(--texto-3); }
+.rs-sem-dados { font-size: .875rem; color: var(--texto-3); }
 .rs-tabela .c-valor { font-variant-numeric: tabular-nums; }
 @container folha (max-width: 43rem) {
   #view-resumo .resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
   #view-resumo .resumo .cartao-valor { font-size: 1.2rem; white-space: normal; overflow-wrap: anywhere; }
   #view-resumo .cartao-rotulo { white-space: normal; }
-  .rs-sigla { font-size: .72rem; }
+  .rs-sigla { font-size: .75rem; }
   .rs-plot { height: 10rem; }
 }
 [data-contraste="alto"] .rs-mensal:not(.rs-melhor) .rs-volume:not(.rs-sem-notas) {

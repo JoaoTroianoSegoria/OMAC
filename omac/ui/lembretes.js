@@ -141,10 +141,17 @@ async function carregarAEnviar() {
       continue;
     }
     linha.inert = true;
-    linha.saida ??= linha.animate([
-      { transform: "translateX(0)", opacity: 1 },
-      { transform: "translateX(35%)", opacity: 0 },
-    ], { duration: 220, easing: "ease-in", fill: "forwards" });
+    if (!linha.saida) {
+      const ja = linha.querySelector(".lb-ja"); // primeiro confirma, depois sai
+      ja.innerHTML = '<svg class="ic"><use href="#i-ok"/></svg>Enviada';
+      ja.classList.add("lb-enviada");
+      marcarVisto(ja);
+      linha.saida = linha.animate([
+        { transform: "none", opacity: 1 },
+        { transform: "translateX(-.4rem)", opacity: 1, offset: .25 },
+        { transform: "translateX(60%)", opacity: 0 },
+      ], { delay: 380, duration: 300, easing: "ease-in", fill: "forwards" });
+    }
     saidas.push(linha.saida.finished);
   }
   if (saidas.length) {
@@ -168,8 +175,11 @@ function linhaDaNotaAEnviar(n) {
   enviar.dataset.acao = "whats-enviar";
   enviar.dataset.numero = n.numero;
   enviar.setAttribute("aria-label", `Enviar a nota ${n.numero}`);
-  linha.append(dados, dinheiro(n.valor_centavos), enviar,
-    botaoIcone("whats-ja-enviada", "i-ok", `Marcar a nota ${n.numero} como já enviada`, { numero: n.numero }));
+  const ja = Object.assign(texto("button", "Já enviei", "btn btn-peq lb-ja"), { type: "button" });
+  ja.dataset.acao = "whats-ja-enviada";
+  ja.dataset.numero = n.numero;
+  ja.setAttribute("aria-label", `Já enviei a nota ${n.numero}: marcar como enviada`);
+  linha.append(dados, dinheiro(n.valor_centavos), enviar, ja);
   return linha;
 }
 
@@ -215,7 +225,7 @@ function desenharAEnviar(r, subir = false) {
   for (const el of linhas()) {
     const y = antes.get(el.dataset.chave) - el.getBoundingClientRect().top;
     if (y > 0) el.animate([{ transform: `translateY(${y}px)` }, { transform: "none" }],
-      { duration: 150, easing: "ease-out" });
+      { duration: 320, easing: "cubic-bezier(.2, .8, .2, 1)" });
   }
 }
 
@@ -358,8 +368,17 @@ async function marcarContaPaga(caixa) {
   const focada = document.activeElement === caixa;
   if (pedido === pedidoDeContas) desenharContas(r);
   else await carregarContas();
+  const agora = whats.contas.findIndex((c) => c.nome === conta.nome);
+  if (!anterior && whats.contas[agora]?.este_mes === "paga") {
+    marcarVisto($(`#contas-corpo input[data-indice="${agora}"]`)?.closest(".sit"));
+    avisarFeito(`${conta.nome}: paga.`, async () => {
+      const volta = await api().lembretes_marcar_paga(conta.nome, mes, false);
+      if (volta.erro) return mostrarToast(volta.erro, { erro: true });
+      desenharContas(volta);
+    });
+  }
   if (focada) {
-    const i = whats.contas.findIndex((c) => c.nome === conta.nome);
+    const i = agora;
     $(`#contas-corpo input[data-indice="${i}"]`)?.focus({ preventScroll: true });
   }
   if (anterior) mostrarToast(`${conta.nome} marcada como paga em ${r.nome_mes_passado.toLowerCase()}.`, {
@@ -532,7 +551,10 @@ function corpoDoLivre(l, feito, quando) {
 }
 
 function mostrarFeito(botao) {
-  if (botao.type !== "checkbox") botao.setAttribute("aria-pressed", "true");
+  if (botao.type !== "checkbox") {
+    botao.setAttribute("aria-pressed", "true");
+    marcarVisto(botao);
+  }
   botao.closest("li")?.classList.add("lb-feito");
   if (!semAnimacao()) return new Promise((pronto) => setTimeout(pronto, 400));
 }
@@ -559,6 +581,7 @@ async function marcarPagaNoLembrete(botao) {
   conta.paga = paga;
   botao.setAttribute("aria-pressed", String(paga));
   botao.closest("li").classList.toggle("paga", paga);
+  if (paga) marcarVisto(botao);
   if (whats.contas.length) desenharContas(r);
   const abertas = whats.lembrete.contas.filter((c) => !c.paga);
   if (abertas.length) {
@@ -590,6 +613,7 @@ async function enviarLembrete() {
 async function marcarContaPagaNoInicio(botao) {
   const r = await api().lembretes_marcar_paga(botao.dataset.nome, botao.dataset.mes, true);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
+  await mostrarFeito(botao);
   mostrarToast(`${botao.dataset.nome} marcada como paga.`, {
     acoes: [["Desfazer", async () => {
       await api().lembretes_marcar_paga(botao.dataset.nome, botao.dataset.mes, false);

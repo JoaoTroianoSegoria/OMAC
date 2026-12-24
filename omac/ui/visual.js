@@ -284,3 +284,59 @@ function abrirBolha(ancora, el) {
     setTimeout(() => { el.fechouAgora = null; }, 250);
   }, { once: true });
 }
+
+/* ---------- Feito: a mesma marcação em todo o app (2.1.0) ----------
+ * Marcou alguma coisa como feita (pago, agendado, atendido, conta paga, nota enviada, lembrete):
+ * o visto se desenha, um anel verde se abre e o aviso diz o que foi feito, com Desfazer. */
+function marcarVisto(el) {
+  if (!el) return;
+  el.classList.remove("visto-agora");
+  void el.offsetWidth;
+  el.classList.add("visto-agora");
+  el.onanimationend = (e) => { if (e.target === el) el.classList.remove("visto-agora"); }; // o do ícone também sobe até aqui
+}
+
+function avisarFeito(frase, desfazer) {
+  $$("#toasts .toast-feito").forEach((t) => t.remove()); // marcando vários em seguida, fica só o último
+  mostrarToast(frase, { acoes: [["Desfazer", desfazer]] });
+  $("#toasts").lastElementChild.classList.add("toast-feito");
+}
+
+/* ---------- A cor nova se espalha a partir de um ponto ---------- */
+function espalharCor(mudar, x, y) {
+  if (semAnimacao() || !document.startViewTransition || document.hidden) return mudar();
+  const html = document.documentElement;
+  const raio = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  html.classList.add("espalhando");
+  const passagem = document.startViewTransition(mudar);
+  passagem.ready.then(() => html.animate(
+    { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${raio}px at ${x}px ${y}px)`] },
+    { duration: 480, easing: "cubic-bezier(.3, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" })).catch(() => {});
+  passagem.finished.catch(() => {}).then(() => { if (!document.activeViewTransition) html.classList.remove("espalhando"); });
+}
+
+/* ---------- O dinheiro passa de um total para o outro ---------- */
+function passarDinheiro(centavos, de, para) {
+  if (semAnimacao() || !centavos || !de || !para) return;
+  const a = de.getBoundingClientRect(), b = para.getBoundingClientRect();
+  // Só quando os totais estão na tela. Com a lista rolada, ficam o visto e o aviso.
+  const aVista = (r, el) => r.width && el.parentElement.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  if (!aVista(a, de) || !aVista(b, para)) return;
+  const moeda = texto("div", "", "dinheiro-passando");
+  moeda.setAttribute("aria-hidden", "true");
+  moeda.append(dinheiro(centavos));
+  document.body.append(moeda);
+  const m = moeda.getBoundingClientRect();
+  const x0 = a.left + a.width / 2 - m.width / 2, y0 = a.top + a.height / 2 - m.height / 2;
+  const x1 = b.left + b.width / 2 - m.width / 2, y1 = b.top + b.height / 2 - m.height / 2;
+  const alto = Math.max(4, Math.min(y0, y1) - 26);
+  moeda.animate([
+    { transform: `translate(${x0}px, ${y0}px) scale(.8)`, opacity: 0 },
+    { transform: `translate(${x0 + (x1 - x0) * .2}px, ${y0 + (alto - y0) * .7}px)`, opacity: 1, offset: .25 },
+    { transform: `translate(${x0 + (x1 - x0) * .75}px, ${alto}px)`, opacity: 1, offset: .7 },
+    { transform: `translate(${x1}px, ${y1}px) scale(.75)`, opacity: 0 },
+  ], { duration: 650, easing: "cubic-bezier(.4, 0, .2, 1)" }).finished.catch(() => {}).then(() => {
+    moeda.remove();
+    para.animate([{ scale: 1 }, { scale: 1.06 }, { scale: 1 }], { duration: 260, easing: "ease-out" });
+  });
+}

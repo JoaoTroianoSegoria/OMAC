@@ -4,7 +4,7 @@
 .pg-barra { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .35rem; }
 .pg-barra .linha-pesquisa { flex: 1 1 22rem; justify-content: flex-end; }
 .pg-barra .caixa-pesquisa { flex: 1 1 8rem; max-width: 17rem; }
-.duvida { width: 1.75rem; height: 1.75rem; background: var(--campo); font-weight: 700; font-size: .85rem; }
+.duvida { width: 1.75rem; height: 1.75rem; background: var(--campo); font-weight: 700; font-size: .875rem; }
 #pg-resumo .cartao:nth-child(3) .cartao-valor { color: var(--erro); }
 #pg-resumo .cartao:nth-child(4) { margin-left: auto; text-align: right; }
 #pg-resumo .prop { flex: 1 0 100%; }
@@ -12,7 +12,7 @@
 /* A situação: a etiqueta inteira marca como pago (a caixa de verdade fica por baixo). */
 .sit {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .3rem;
-  width: 6.5rem; height: 1.75rem; border-radius: 99px; font-weight: 600; font-size: .84rem; cursor: pointer;
+  width: 6.5rem; height: 1.75rem; border-radius: 99px; font-weight: 600; font-size: .8125rem; cursor: pointer;
   transition: scale .28s var(--mola);
 }
 .sit:active { scale: .94; transition-duration: .08s; }
@@ -22,8 +22,6 @@
 .sit-pago { color: var(--ok); background: color-mix(in srgb, var(--pago) 15%, transparent); }
 .sit-aguardando { color: var(--texto-2); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--texto-2) 45%, transparent); }
 .sit-nao_pago { color: var(--erro); background: color-mix(in srgb, var(--nao-pago) 17%, transparent); }
-.sit-carimbo { animation: carimbo .3s var(--mola); }
-@keyframes carimbo { from { scale: 1.3; opacity: 0; } }
 [data-contraste="alto"] .sit { border: 2px solid currentColor; background: none; box-shadow: none; color: var(--texto); }
 [data-contraste="alto"] .sit-nao_pago { text-decoration: underline; }
 
@@ -47,7 +45,7 @@
 [data-menu-compacto="1"] #pg-atendimento.ao-lado { top: 3.9rem; max-height: calc(100vh - 5.15rem); }
 #pg-atendimento.ao-lado .pg-campo-curto { flex: 1 1 8rem !important; }
 #pg-atendimento.ao-lado :is(.pg-formas, .pg-notas) { flex-wrap: nowrap; }
-#pg-atendimento.ao-lado :is(.pg-formas, .pg-notas) .escolha { padding-inline: .3rem; font-size: .82rem; }
+#pg-atendimento.ao-lado :is(.pg-formas, .pg-notas) .escolha { padding-inline: .3rem; font-size: .8125rem; }
 #pg-atendimento.ao-lado .pg-dia-escolha .escolhas { flex-basis: 100%; }
 /* Entra e sai pela borda de onde veio. A classe fica até a próxima abertura, para a saída ser a mesma. */
 #pg-atendimento.ao-lado { opacity: 1; scale: 1; translate: 27.5rem 0; }
@@ -121,7 +119,7 @@ body:has(#view-atendimentos:not([hidden])) #pg-atendimento[open]:not(:modal) ~ .
 
 .pg-notas { flex-wrap: wrap; }
 .pg-notas .escolha { flex: 1 1 auto; }
-.pg-nao-precisa { color: var(--texto-2); font-size: .85rem; white-space: nowrap; }
+.pg-nao-precisa { color: var(--texto-2); font-size: .875rem; white-space: nowrap; }
 #view-atendimentos .pg-c-nota { width: 5.75rem; }
 .pg-contato-novo { display: flex; align-items: center; gap: .35rem; margin: 0; color: var(--acento); font-weight: 600; }
 .pg-contato-novo .ic { width: 1rem; height: 1rem; }
@@ -151,3 +149,8 @@ body:has(#view-atendimentos:not([hidden])) #pg-atendimento[open]:not(:modal) ~ .
 .pg-dia-escolha .campo-texto { flex: 0 1 11rem; }
 .pg-sem-data { margin-left: .35rem; border: 0; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 600; }
 .pg-outra-data { display: inline-flex; margin-top: .25rem; padding-inline: .4rem; border: 0; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+
+/* Emitir é o que falta fazer: cor do app, mais leve que o botão principal. */
+.pg-emitir { color: var(--acento); background: var(--acento-suave); }
+.pg-emitir:hover { background: color-mix(in srgb, var(--acento) 22%, transparent); }
+[data-contraste="alto"] .pg-emitir { border: 2px solid currentColor; background: none; }

@@ -452,9 +452,19 @@ async function confirmarPagamento(e) {
     return;
   }
   $("#pg-pagar").close();
+  const eraPago = a.situacao === "pago"; // só mudou o dia
+  const de = $(a.situacao === "nao_pago" ? "#pg-nao-pago" : "#pg-a-receber");
   aplicarFicha(r);
-  $(`#pg-corpo tr[data-id="${a.id}"] .sit-pago`)?.classList.add("sit-carimbo");
+  if (!eraPago) {
+    marcarVisto($(`#pg-corpo tr[data-id="${a.id}"] .sit-pago`));
+    avisarFeito(`${a.nome}: pago.`, async () => {
+      const volta = await api().atendimentos_marcar_pago(a.id, false, ficha.ano, ficha.mes, ficha.lista);
+      if (volta.erro) return mostrarToast(volta.erro, { erro: true });
+      aplicarFicha(volta);
+    });
+  }
   document.querySelector(`[data-acao="${foco.dataset.acao}"][data-id="${a.id}"]`)?.focus();
+  if (!eraPago) passarDinheiro(a.valor_centavos, de, $("#pg-recebido")); // por último: o foco pode rolar a folha
 }
 
 async function usarDataDaNota(botao) {
