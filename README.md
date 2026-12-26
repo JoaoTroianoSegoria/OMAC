@@ -30,7 +30,7 @@ extrato do banco precisavam ser passadas à mão para uma planilha que vai para 
 - **O mês dia a dia:** no alto, o que foi recebido e o que falta receber em cada dia, com um traço nos dias que têm conta a pagar.
 - **O dia numa tela só, em widgets:** Hoje, Lembretes (contas que vencem, com o botão **Paga** ali mesmo, notas a enviar e lembretes em aberto), Tratamentos, Atendimentos do mês, Relatório mensal (o fechamento do mês anterior), Contatos, Resumo do ano e Modelos (com o botão **Imprimir**).
 - **Hoje:** junta o que está para hoje em todos os módulos, as pendências dos meses anteriores e o aviso de backup atrasado ou com falha. Cada linha leva direto para a tela certa.
-- **Personalizável:** no botão **Personalizar** dá para arrastar os widgets (ou usar as setas, pelo teclado), esconder os que não interessam e deixar um widget largo. Nas Configurações escolhe-se abrir o app no Início ou direto no Relatório mensal.
+- **Personalizável:** no botão **Personalizar** dá para arrastar os widgets como os ícones na tela do celular (ou usar as setas, pelo teclado; Esc desiste), esconder os que não interessam e deixar um widget largo. Nas Configurações escolhe-se abrir o app no Início ou direto no Relatório mensal.
 
 ### Resumo do ano
 
@@ -306,7 +306,7 @@ omac/
 ├── resumo/           ano.py · api.py
 ├── inicio/           registro.py (widgets) · api.py
 ├── atualizacao/      github.py · troca.py · api.py
-└── ui/               index.html, estilo.css, cores.css, nucleo.js, roda.js (a roda dos meses), fisica.js, mensagem.js (a janela de WhatsApp de todas as telas) + um .js/.css por módulo
+└── ui/               index.html, estilo.css, cores.css, nucleo.js, roda.js (a roda dos meses), fisica.js, ordenar.js (mudar de lugar arrastando), mensagem.js (a janela de WhatsApp de todas as telas) + um .js/.css por módulo
 tests/                testes + gerador de notas e extratos de exemplo
 ```
 
@@ -321,6 +321,7 @@ Para criar um módulo: uma pasta em `omac/` com a classe da API (herdando de `Ap
 
 ## Próximos passos
 
+- [x] **Arrastar como no celular** no Início e no menu lateral: o item segue o mouse e os outros abrem espaço (2.2.0).
 - [x] **Aviso de atualização só do que é novo**, inclusive da versão final para quem está num teste (2.1.2).
 - [x] **Espaçamento e alinhamento iguais em todas as telas**, inclusive em alto contraste e com o texto em 200% (2.1.1).
 - [x] **Cores Verde e Azul**, fonte nova, a mesma marca de "feito" em todo o app com a pergunta antes, e a primeira página dos PDFs em Modelos (2.1.0).
