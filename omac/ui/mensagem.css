@@ -2,7 +2,7 @@
 #msg { overflow-wrap: anywhere; }
 #msg .escolha, #msg .btn { white-space: normal; }
 #msg-resumo { cursor: pointer; color: var(--acento); font-weight: 600; font-variant-numeric: tabular-nums; }
-.msg-pessoa { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+.msg-pessoa { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 #msg-inicial { width: 2.6rem; height: 2.6rem; font-size: .9375rem; }
 #msg-inicial:empty { display: none; }
 #msg-nome { flex: 1 1 8rem; }
@@ -11,7 +11,7 @@
 .msg-balao {
   --balao: color-mix(in srgb, var(--pago) 12%, var(--folha));
   position: relative; background: var(--balao); border-radius: var(--raio-m) 0 var(--raio-m) var(--raio-m);
-  margin-right: .55rem; padding: .85rem 1rem;
+  margin-right: var(--space-2); padding: var(--space-3) var(--space-4);
 }
 .msg-balao::after {
   content: ""; position: absolute; left: 100%; top: 0; width: .6rem; height: .9rem;
@@ -25,5 +25,5 @@
 #msg-texto-campo:focus-within::after { background: var(--foco); }
 #msg-texto:focus { outline: none; }
 #form-msg:has(#msg-passo:not([hidden])) > :is(#msg-busca-campo, #msg-destinos-campo, #msg-tipos, #msg-envio, #msg-falta) { display: none; }
-#msg-passo { display: flex; align-items: center; gap: .75rem; font-size: 1.06rem; }
+#msg-passo { display: flex; align-items: center; gap: var(--space-3); font-size: 1.06rem; }
 #msg-passo .ic { width: 2rem; height: 2rem; color: var(--ok); }

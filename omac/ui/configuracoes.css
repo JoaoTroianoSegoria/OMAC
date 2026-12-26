@@ -1,12 +1,13 @@
 /* Configurações: linhas na folha, com os controles alinhados à direita. */
-#view-config { max-width: 60rem; }
+/* A tela tem a largura das outras (o título não muda de lugar ao entrar); só o conteúdo é mais estreito. */
+#view-config .cfg-categoria { max-width: 60rem; }
 .cfg-caminho { display: none; }
-.cfg-categoria { display: flex; flex-direction: column; gap: 1.55rem; overflow-wrap: anywhere; }
+.cfg-categoria { display: flex; flex-direction: column; gap: var(--space-6); overflow-wrap: anywhere; }
 .cfg-categoria .grupo { padding: 0; gap: 0; min-width: 0; }
-.cfg-categoria .grupo h2:not(.so-leitor) { font-size: 1.16rem; padding-bottom: .2rem; color: var(--acento); }
+.cfg-categoria .grupo h2:not(.so-leitor) { font-size: 1.16rem; padding-bottom: var(--space-1); color: var(--acento); }
 .cfg-categoria :is(.grupo, .opcao, .campo, .cfg-inserir, .cfg-link, .cfg-estado) { scroll-margin-top: calc(var(--topo) + 1rem); }
 .cfg-categoria .grupo:not(.cfg-msg) > :not(h2, .cfg-leitura, .cfg-quando), .cfg-leitura > *, .cfg-quando > * {
-  padding-block: .85rem;
+  padding-block: var(--space-3);
 }
 .cfg-categoria .grupo:not(.cfg-msg) > :is(.opcao, .campo, .pg-novo-tratamento, .cfg-link, .privacidade):not(h2 + *),
 .cfg-leitura > .campo, .cfg-quando > * { border-top: 1px solid var(--linha); }
@@ -15,36 +16,39 @@
 .cfg-categoria .rotulo-campo { font-size: .9375rem; color: var(--texto); }
 .cfg-categoria .btn, .cfg-categoria .escolha { white-space: normal; }
 .cfg-categoria .escolha { flex-basis: auto; min-width: 0; }
-.cfg-categoria .opcao-texto { gap: .16rem; }
+.cfg-categoria .opcao-texto { gap: var(--space-05); }
 .cfg-categoria .opcao-texto > strong { font-weight: 600; }
-.cfg-linha { flex-direction: row; align-items: center; gap: 1rem; }
+.cfg-linha { flex-direction: row; align-items: center; gap: var(--space-4); }
 .cfg-seletor, .cfg-pasta, .cfg-escala {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 46%); align-items: center; gap: .2rem 1rem;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 46%); align-items: center; gap: var(--space-1) var(--space-4);
 }
 .cfg-seletor .select, .cfg-pasta .pasta-linha, .cfg-escala .escala-linha {
   grid-column: 2; grid-row: 1 / span 2; min-width: 0;
 }
+/* Sem explicação embaixo, não há segunda linha para dividir. A barrinha fica na linha do nome e do "100%". */
+.cfg-seletor:not(:has(> .dica)) .select, .cfg-escala .escala-linha { grid-row: 1; }
+.cfg-escala > :not(.escala-linha) { grid-column: 1; }
 .cfg-amostra { font-size: 1rem; }
 .cfg-escala input { min-width: 0; }
 .cfg-escala .btn { flex: none; }
 .cfg-opcoes { display: block; }
-.cfg-opcoes legend { float: left; width: 40%; padding: .5rem .8rem .5rem 0; margin: 0; }
+.cfg-opcoes legend { float: left; width: 40%; padding: var(--space-2) var(--space-3) var(--space-2) 0; margin: 0; }
 .cfg-opcoes .escolhas { margin-left: 40%; }
 .cfg-opcoes .escolhas-cartao .escolha { align-items: center; flex: 1 1 12rem; }
 .cfg-opcoes .escolhas-cartao [aria-pressed="true"] { background: var(--acento-suave); }
 .cfg-saiba { padding: 0; border: 0; background: none; color: var(--acento); font-weight: 600; white-space: nowrap; }
 .cfg-saiba:hover { text-decoration: underline; }
-.cfg-categoria .bolha { padding: 1rem 1.15rem; font-size: .9375rem; text-align: left; max-height: 70vh; }
+.cfg-categoria .bolha { padding: var(--space-4) var(--space-5); font-size: .9375rem; text-align: left; max-height: 70vh; }
 .cfg-estado { font-size: 1.65rem; font-weight: 650; line-height: 1.2; letter-spacing: -.025em; }
-.cfg-estado .dica { display: block; margin-top: .35rem; font-weight: 450; letter-spacing: normal; }
+.cfg-estado .dica { display: block; margin-top: var(--space-1); font-weight: 450; letter-spacing: normal; }
 #view-config #atualizacao-instalada { padding: 0; }
 .cfg-destaque { outline: 2px solid var(--acento); outline-offset: .2rem; border-radius: var(--raio-m); }
 
 /* Miniaturas da interface */
-.cfg-miniaturas { flex: 0 1 21rem; justify-content: flex-end; gap: .35rem; }
+.cfg-miniaturas { flex: 0 1 21rem; justify-content: flex-end; gap: var(--space-1); }
 .cfg-miniaturas .escolha {
   flex: 0 1 6.6rem; flex-direction: column; align-items: center; justify-content: center;
-  gap: .4rem; padding: .55rem; background: transparent; font-size: .8125rem;
+  gap: var(--space-2); padding: var(--space-2); background: transparent; font-size: .8125rem;
 }
 .cfg-miniaturas:not(.com-gota) .escolha[aria-pressed="true"] { background: var(--acento-suave); }
 .cfg-miniaturas .escolha[aria-pressed="true"]::after {
@@ -83,10 +87,10 @@
 [data-contraste="alto"] .cfg-miniaturas i { border: 1px solid currentColor; }
 [data-contraste="alto"] .cfg-categoria .escolhas-cartao .escolha[aria-pressed="true"] { background: var(--acento); }
 @container folha (max-width: 39rem) {
-  .cfg-linha, .cfg-seletor, .cfg-pasta, .cfg-escala { display: flex; flex-direction: column; align-items: stretch; gap: .45rem; }
+  .cfg-linha, .cfg-seletor, .cfg-pasta, .cfg-escala { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); }
   .cfg-miniaturas { flex-basis: auto; justify-content: flex-start; }
-  .cfg-miniaturas .escolha { flex: 1 0 5.7rem; padding-inline: .3rem; }
-  .cfg-opcoes legend { float: none; width: auto; padding: 0 0 .45rem; }
+  .cfg-miniaturas .escolha { flex: 1 0 5.7rem; padding-inline: var(--space-1); }
+  .cfg-opcoes legend { float: none; width: auto; padding: 0 0 var(--space-2); }
   .cfg-opcoes .escolhas { margin: 0; }
   .cfg-categoria .btn { max-width: 100%; }
   .cfg-categoria .select select { min-width: 0; text-overflow: ellipsis; }
@@ -94,53 +98,52 @@
 }
 
 /* Leitura e modelos */
-.cfg-mensagem, .cfg-inserir { display: flex; flex-direction: column; gap: .85rem; }
-.cfg-edicao { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1.5rem; }
-.cfg-edicao .cfg-previa { background: none; padding: 0; gap: .4rem; }
+.cfg-mensagem, .cfg-inserir { display: flex; flex-direction: column; gap: var(--space-3); }
+.cfg-edicao { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: var(--space-6); }
+.cfg-edicao .cfg-previa { background: none; padding: 0; gap: var(--space-2); }
 .cfg-edicao .cfg-previa-rotulo { font-size: .9375rem; color: var(--texto); }
-.cfg-edicao .cfg-previa-texto { margin-right: .6rem; }
-.cfg-inserir { gap: .45rem; }
-.cfg-variaveis { display: flex; flex-wrap: wrap; gap: .4rem; }
-.cfg-variaveis .btn-peq { font-size: .75rem; min-height: 1.9rem; padding: .15rem .6rem; }
+.cfg-edicao .cfg-previa-texto { margin-right: var(--space-2); }
+.cfg-inserir { gap: var(--space-2); }
+.cfg-variaveis { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.cfg-variaveis .btn-peq { font-size: .75rem; padding-inline: var(--space-2); }
 .cfg-mensagem textarea { field-sizing: content; min-width: 0; min-height: 10rem; max-height: 45vh; resize: vertical; }
 
 .cfg-teste {
-  font-size: .875rem; padding: .6rem .8rem; border-radius: var(--raio-m);
-  background: var(--vidro-forte); display: flex; flex-direction: column; gap: .3rem;
+  font-size: .875rem; padding: var(--space-2) var(--space-3); border-radius: var(--raio-m);
+  background: var(--vidro-forte); display: flex; flex-direction: column; gap: var(--space-1);
 }
 .cfg-teste:empty { display: none; }
 .cfg-teste-ok { background: var(--info-fundo); color: var(--info-texto); }
 .cfg-teste-aviso { background: var(--aviso-fundo); color: var(--aviso-texto); }
 .cfg-teste-erro { color: var(--erro); }
-.cfg-teste-lista { margin: 0; padding-left: 1.1rem; overflow-wrap: anywhere; }
+.cfg-teste-lista { margin: 0; padding-left: var(--space-4); overflow-wrap: anywhere; }
 
 .cfg-previa {
-  display: flex; flex-direction: column; gap: .3rem;
-  padding: .7rem .9rem; border-radius: var(--raio-m); background: var(--vidro-forte);
+  display: flex; flex-direction: column; gap: var(--space-1);
+  padding: var(--space-3) var(--space-4); border-radius: var(--raio-m); background: var(--vidro-forte);
 }
 .cfg-previa-rotulo { font-size: .75rem; font-weight: 600; color: var(--texto-3); }
 .cfg-previa-texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.cfg-link { display: flex; flex-direction: column; gap: .45rem; }
+.cfg-link { display: flex; flex-direction: column; gap: var(--space-2); }
 .cfg-link-texto {
-  font-size: .8125rem; padding: .45rem .6rem; border-radius: var(--raio-m);
+  font-size: .8125rem; padding: var(--space-2); border-radius: var(--raio-m);
   background: var(--vidro-forte); overflow-wrap: anywhere; user-select: all;
 }
-.cfg-link-botoes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cfg-link-botoes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* ---------- Mensagens ---------- */
-.cfg-categoria .cfg-msg { gap: .85rem; }
+.cfg-categoria .cfg-msg { gap: var(--space-3); }
 .cfg-msg-grupo { color: var(--texto-3); font-size: .875rem; font-weight: 600; }
 .cfg-msg h3 { margin: 0; font-size: 1.28rem; letter-spacing: -.02em; }
-.cfg-msg > .dica { margin-top: -.55rem; }
 .cfg-abas {
-  display: flex; flex-wrap: wrap; gap: .25rem; align-self: flex-start;
-  padding: .25rem; border-radius: 99px; background: var(--vidro-forte);
+  display: flex; flex-wrap: wrap; gap: var(--space-1); align-self: flex-start;
+  padding: var(--space-1); border-radius: 99px; background: var(--vidro-forte);
 }
 .cfg-msg .cfg-abas { border-radius: var(--raio); }
 .cfg-aba {
-  display: inline-flex; align-items: baseline; gap: .4rem;
-  border: 0; border-radius: 99px; padding: .4rem .9rem;
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--altura-peq); line-height: 1.25rem;
+  border: 0; border-radius: 99px; padding: var(--space-1) var(--space-4);
   background: transparent; color: var(--texto-2); font-weight: 600;
 }
 .cfg-aba:hover { color: var(--texto); }
@@ -157,8 +160,8 @@
  * do Voltar e a largura dele são medidos (ajustarVoltar): ele fica no lugar exato do botão. */
 .cfg-cortina {
   position: absolute; inset: 0; z-index: 3;
-  display: none; flex-direction: column; gap: .5rem;
-  padding: 1.1rem .6rem .6rem .75rem;
+  display: none; flex-direction: column; gap: var(--space-2);
+  padding: var(--space-4) var(--space-3) var(--space-3);
   border-radius: 0;
   overflow: hidden; /* quem rola é a lista (categorias ou resultados): o Voltar fica sempre à vista */
   background: transparent;
@@ -168,8 +171,8 @@
 [data-trilho="1"][data-config-aberta] .app { grid-template-columns: 15rem 1fr; }
 
 .cfg-cortina-titulo {
-  display: flex; align-items: center; gap: .75rem; flex: none;
-  min-height: 2.75rem; padding: .55rem .8rem;
+  display: flex; align-items: center; gap: var(--space-3); flex: none;
+  min-height: var(--altura-g); padding: var(--space-2) var(--space-3);
   border-radius: var(--raio-m); background: rgba(255, 255, 255, .14);
   font-weight: 600; color: var(--texto);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .26), inset 0 1px 0 rgba(255, 255, 255, .22);
@@ -180,23 +183,23 @@
 [data-contraste="alto"] .cfg-cortina-titulo .ic { color: inherit; }
 
 .cfg-busca {
-  display: flex; align-items: center; gap: .5rem; flex: none;
-  padding: .1rem .7rem; border-radius: var(--raio-m);
+  display: flex; align-items: center; gap: var(--space-3); flex: none;
+  min-height: var(--altura); padding: 0 var(--space-3); border-radius: var(--raio-m);
   background: var(--campo);
 }
 .cfg-busca:focus-within { outline: 3px solid var(--foco); outline-offset: 1px; }
 .cfg-busca .ic { color: var(--texto-3); flex: none; }
-.cfg-busca input { flex: 1; min-width: 0; border: 0; background: transparent; padding: .5rem 0; outline: none; }
+.cfg-busca input { flex: 1; min-width: 0; border: 0; background: transparent; padding: var(--space-2) 0; outline: none; }
 [data-contraste="alto"] .cfg-busca { border: 2px solid var(--solido-borda); }
 
 .cfg-categorias, .cfg-resultados {
-  display: flex; flex-direction: column; gap: .2rem;
+  display: flex; flex-direction: column; gap: var(--space-1);
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
 }
 .cfg-categorias[hidden], .cfg-resultados[hidden] { display: none; }
 .cfg-cat {
-  display: flex; align-items: center; gap: .75rem; flex: none;
-  width: 100%; min-height: 2.4rem; padding: .35rem .7rem;
+  display: flex; align-items: center; gap: var(--space-3); flex: none;
+  width: 100%; min-height: var(--altura); padding: var(--space-1) var(--space-3);
   border: 0; border-radius: var(--raio-m); background: transparent;
   color: var(--texto-2); text-align: left; font-weight: 500;
   transition: background-color .18s, color .18s;
@@ -205,46 +208,45 @@
 .cfg-cat[aria-current="page"] { color: var(--texto); background: var(--acento-suave); font-weight: 700; }
 .cfg-cat[aria-current="page"] .ic { color: var(--acento); }
 /* Mesmo tamanho do botão Configurações (.menu-item), que ele substitui. */
-.cfg-voltar { margin-top: auto; align-self: flex-start; min-height: 2.4rem; padding-block: .35rem; }
-[data-menu-compacto="1"] .cfg-cat { min-height: 2.2rem; padding-block: .3rem; }
-[data-menu-compacto="1"] .cfg-voltar { min-height: 2.1rem; padding-block: .2rem; }
+.cfg-voltar { margin-top: auto; align-self: flex-start; }
+[data-menu-compacto="1"] .cfg-cat { min-height: var(--altura-peq); }
 
 /* Atalhos das mensagens, embaixo de "Mensagens" */
 .cfg-sub {
-  display: flex; flex-direction: column; gap: .1rem;
-  margin: .1rem 0 .3rem 1.6rem; padding-left: .6rem; border-left: 2px solid var(--linha);
+  display: flex; flex-direction: column; gap: var(--space-05);
+  margin: var(--space-05) 0 var(--space-1) var(--space-6); padding-left: var(--space-2); border-left: 2px solid var(--linha);
 }
 .cfg-sub-grupo {
-  padding: .45rem .5rem .1rem; color: var(--texto-3);
+  padding: var(--space-2) var(--space-2) var(--space-05); color: var(--texto-3);
   font-size: .75rem; font-weight: 600;
 }
 .cfg-atalho {
   border: 0; border-radius: var(--raio-m); background: transparent; color: var(--texto-2);
-  padding: .3rem .5rem; text-align: left; font-size: .875rem;
+  padding: var(--space-1) var(--space-2); text-align: left; font-size: .875rem;
 }
 .cfg-atalho:hover { background: var(--acento-suave); color: var(--texto); }
 .cfg-atalho[aria-current="true"] { color: var(--acento); font-weight: 700; }
 
 /* Resultados da procura */
 .cfg-resultado {
-  display: flex; flex-direction: column; align-items: flex-start; gap: .1rem;
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-05);
   border: 0; border-radius: var(--raio-m); background: transparent;
-  padding: .45rem .7rem; text-align: left; color: var(--texto);
+  padding: var(--space-2) var(--space-3); text-align: left; color: var(--texto);
 }
 .cfg-resultado:hover, .cfg-resultado:focus-visible { background: var(--acento-suave); }
 .cfg-resultado strong { font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
 .cfg-resultado small { font-size: .75rem; color: var(--texto-3); }
-.cfg-nada { margin: .5rem .7rem; color: var(--texto-3); font-size: .875rem; }
+.cfg-nada { margin: var(--space-2) var(--space-3); color: var(--texto-3); font-size: .875rem; }
 
 /* Atualizações (1.20.0): modo, versão instalada e a janela de atualizar. */
 .cfg-icone { width: 2.3rem; height: 2.3rem; color: var(--acento); }
-.cfg-detalhes { border-block: 1px solid var(--linha); padding-block: .8rem; overflow-wrap: anywhere; }
+.cfg-detalhes { border-block: 1px solid var(--linha); padding-block: var(--space-3); overflow-wrap: anywhere; }
 .cfg-detalhes summary { cursor: pointer; color: var(--acento); font-weight: 600; }
-.cfg-detalhes > * + * { margin-top: .85rem; }
-.atualizacao-botoes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cfg-detalhes > * + * { margin-top: var(--space-3); }
+.atualizacao-botoes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .atualizacao-versoes { max-height: 16rem; overflow-y: auto; }
 .atualizacao-versoes .escolha { flex: 1 1 100%; }
-.atualizacao-andamento { display: flex; flex-direction: column; gap: .4rem; }
+.atualizacao-andamento { display: flex; flex-direction: column; gap: var(--space-2); }
 .atualizacao-andamento .trilho { flex: none; }
 #atualizacao-cheio { width: 100%; transform: scaleX(0); transform-origin: left; transition: transform .12s; }
 .modal-atualizacao .modal-acoes { flex-wrap: wrap; }

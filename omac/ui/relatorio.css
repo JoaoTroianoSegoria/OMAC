@@ -4,25 +4,25 @@
 /* ---------- Pesquisa ---------- */
 .rel-busca { flex: 1 1 18rem; }
 #rel-escopo { flex-wrap: wrap; }
-#rel-escopo .escolha { flex: 0 1 auto; padding: .3rem .95rem; }
-.rel-periodo { display: flex; flex-wrap: wrap; gap: 1rem; }
+#rel-escopo .escolha { flex: 0 1 auto; padding: var(--space-1) var(--space-4); }
+.rel-periodo { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .rel-periodo .campo { min-width: 10rem; }
 .select select:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ---------- Pasta e entrega ---------- */
-#rel-barra { padding-top: .65rem; border-top: 1px solid var(--linha); color: var(--texto-3); font-size: .8125rem; }
+#rel-barra { padding-top: var(--space-3); border-top: 1px solid var(--linha); color: var(--texto-3); font-size: .8125rem; }
 #rel-barra .btn:not(:hover), .rel-ilha .btn-peq:not(:hover) { background: transparent; color: var(--acento); }
-#res-total { font-size: 1.7rem; line-height: 1.15; }
+#res-total { font-size: 1.7rem; }
 #rel-entrega {
   margin-left: auto; flex: 1 1 19rem; max-width: 38rem;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem .75rem;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3);
 }
 #rel-entrega .prop { flex-basis: 100%; }
 #rel-entrega .prop i { transition: none; }
 
 /* ---------- Avisos ---------- */
 .rel-alerta {
-  display: flex; align-items: center; gap: .5rem; width: 100%; padding: .5rem .8rem;
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-3);
   border: 0; border-radius: var(--raio-m);
   background: var(--aviso-fundo); color: var(--aviso-texto); text-align: left; font-size: .875rem;
 }
@@ -31,12 +31,12 @@
 .rel-alerta:hover .faixa-acao { text-decoration-thickness: .12rem; }
 .rel-alerta[aria-expanded="true"] .faixa-seta { transform: rotate(180deg); }
 .rel-avisos .lista-simples {
-  display: grid; grid-template-columns: fit-content(30%) minmax(0, 1fr) auto; gap: 0 .8rem;
-  list-style: none; margin: 0; padding: 0 .35rem; max-height: 15rem; overflow: auto;
+  display: grid; grid-template-columns: fit-content(30%) minmax(0, 1fr) auto; gap: 0 var(--space-3);
+  list-style: none; margin: 0; padding: 0 var(--recuo-linha); max-height: 15rem; overflow: auto;
 }
 .rel-avisos li {
   display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center;
-  padding: .5rem 0; border-bottom: 1px solid var(--linha); font-size: .875rem; overflow-wrap: anywhere;
+  padding: var(--space-2) 0; border-bottom: 1px solid var(--linha); font-size: .875rem; overflow-wrap: anywhere;
 }
 .rel-avisos li span { color: var(--texto-2); }
 @container folha (max-width: 38rem) {
@@ -51,7 +51,7 @@
 /* ---------- Notas ---------- */
 .c-sel { width: 2.4rem; text-align: left !important; padding-right: 0 !important; }
 .tabela tr.rel-escolhida td { background: var(--acento-suave); }
-#tabela .c-num { color: var(--texto-3); white-space: nowrap; padding-inline: .25rem; }
+#tabela .c-num { color: var(--texto-3); white-space: nowrap; padding-inline: var(--space-1); }
 #tabela .c-acao { width: 7rem; white-space: nowrap; }
 #tabela .c-data { width: 1%; }
 #tabela small { display: block; color: var(--texto-3); font-size: .75rem; }
@@ -64,7 +64,7 @@
 .rel-ponto::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--aviso-borda); }
 .rel-ponto:hover { background: var(--aviso-fundo); }
 @container folha (max-width: 43rem) {
-  #tabela :is(td, th) { padding-inline: .3rem; }
+  #tabela :is(td, th) { padding-inline: var(--space-1); }
   #tabela .c-data small { white-space: normal; }
   #tabela .c-num { width: 1%; }
   #tabela .c-acao { width: 2.4rem; white-space: normal; }
@@ -73,11 +73,12 @@
 /* ---------- Ilha das notas escolhidas ---------- */
 .rel-ilha {
   position: sticky; bottom: .9rem; z-index: 4; align-self: center;
-  display: flex; align-items: center; gap: .35rem; max-width: 100%;
-  padding: .4rem; border-radius: 99px; white-space: nowrap;
+  display: flex; align-items: center; gap: var(--space-1); max-width: 100%;
+  padding: var(--space-2); border-radius: 99px; white-space: nowrap;
 }
+.rel-ilha .btn { min-height: var(--altura); }
 .rel-ilha-info {
-  display: flex; align-items: center; gap: .35rem; padding: .5rem .6rem .5rem .85rem;
+  display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   min-width: 0; border: 0; background: none; border-radius: 99px;
   font-weight: 600; font-variant-numeric: tabular-nums;
 }
@@ -86,27 +87,27 @@
 .rel-ilha-info .ic { transform: rotate(180deg); width: 1rem; height: 1rem; }
 #rel-ilha-lista { width: 24rem; max-height: 42vh; overflow-y: auto; list-style: none; }
 #rel-ilha-lista li {
-  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
-  padding: .25rem .35rem .25rem .6rem; font-size: .875rem; overflow-wrap: anywhere;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2); font-size: .875rem; overflow-wrap: anywhere;
 }
 #rel-ilha-lista li + li { border-top: 1px solid var(--linha); }
 #rel-ilha-lista .btn-linha { flex: none; }
 @container folha (max-width: 33rem) {
-  .rel-ilha, .rel-ilha-info { gap: .15rem; font-size: .8125rem; }
-  .rel-ilha .btn, .rel-ilha-info { padding-inline: .55rem; }
+  .rel-ilha, .rel-ilha-info { gap: var(--space-05); font-size: .8125rem; }
+  .rel-ilha .btn, .rel-ilha-info { padding-inline: var(--space-2); }
 }
 
 /* ---------- Janela de envio ---------- */
 .rel-lote-notas { max-height: 9.5rem; overflow-y: auto; font-variant-numeric: tabular-nums; }
 .rel-lote-total { font-weight: 700; }
-.msg-envio { display: flex; flex-direction: column; gap: 1rem; }
-.rel-lote-colar { display: flex; flex-direction: column; gap: .3rem; }
-.rel-lote-colar .dica { margin: 0 0 0 1.9rem; }
+.msg-envio { display: flex; flex-direction: column; gap: var(--space-4); }
+.rel-lote-colar { display: flex; flex-direction: column; gap: var(--space-1); }
+.rel-lote-colar .dica { margin: 0 0 0 calc(1.45rem + var(--space-2)); } /* a caixa de marcar e o espaço dela */
 
 /* Abas à esquerda e, na aba das notas, a hora da última leitura da pasta à direita. */
-.rel-abas-linha { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; }
+.rel-abas-linha { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); flex-wrap: wrap; }
 .rel-lidas {
-  display: inline-flex; align-items: center; gap: .4rem; margin: 0;
+  display: inline-flex; align-items: center; gap: var(--space-2); margin: 0;
   font-size: .875rem; color: var(--texto-3); font-variant-numeric: tabular-nums;
 }
 .rel-lidas .ic { width: 1rem; height: 1rem; color: var(--acento); }

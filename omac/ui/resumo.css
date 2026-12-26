@@ -1,14 +1,14 @@
 /* OMAC — Resumo do ano. O gráfico compacto do Início usa inicio.css. */
-.rs-anos { display: flex; align-items: center; gap: .2rem; font-variant-numeric: tabular-nums; }
+.rs-anos { margin-right: var(--space-1); display: flex; align-items: center; gap: var(--space-1); font-variant-numeric: tabular-nums; }
 #rs-ano {
-  appearance: none; padding: .25rem; background: var(--folha); border: 0; border-radius: var(--raio-m);
+  appearance: none; padding: var(--space-1); background: var(--folha); border: 0; border-radius: var(--raio-m);
   font-size: 1.25rem; font-weight: 700; text-align: center; cursor: pointer;
 }
 #rs-ano:hover { background: var(--passar); }
 #rs-ano option { background: var(--folha); }
 #rs-anterior .ic { transform: rotate(90deg); }
 #rs-proximo .ic { transform: rotate(-90deg); }
-#view-resumo .resumo { justify-content: space-between; gap: 1rem 1.5rem; }
+#view-resumo .resumo { justify-content: space-between; gap: var(--space-4) var(--space-6); }
 #view-resumo button.cartao:enabled .cartao-valor {
   color: var(--acento); text-decoration: underline; text-underline-offset: .18em;
   text-decoration-color: var(--linha); text-decoration-thickness: .09rem;
@@ -18,10 +18,10 @@
 
 .rs-grafico-caixa {
   --banco: var(--texto);
-  display: grid; grid-template-columns: minmax(0, 1fr); padding-top: 1.1rem; border-top: 1px solid var(--linha);
+  display: grid; grid-template-columns: minmax(0, 1fr); padding-top: var(--space-4); border-top: 1px solid var(--linha);
 }
-.rs-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.5rem; }
-.rs-legenda h2, #rs-banco { display: flex; align-items: center; gap: .5rem; }
+.rs-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); }
+.rs-legenda h2, #rs-banco { display: flex; align-items: center; gap: var(--space-2); }
 .rs-legenda h2 { font-size: 1rem; }
 .rs-legenda h2::before {
   content: ""; width: .8rem; height: .8rem; background: var(--pago); border-radius: var(--raio-p);
@@ -58,7 +58,7 @@
   width: 32%; left: 34%; height: .12rem; min-height: 0; background: var(--texto-3); border-radius: 99px;
 }
 .rs-sigla {
-  position: absolute; top: 100%; left: 0; width: 100%; padding-top: .45rem;
+  position: absolute; top: 100%; left: 0; width: 100%; padding-top: var(--space-2);
   color: var(--texto-2); font-size: .8125rem; font-weight: 500;
 }
 .rs-mensal[aria-current] .rs-sigla { text-decoration: underline; text-underline-offset: .25rem; }
@@ -68,7 +68,7 @@
   display: none; position: absolute; bottom: calc(var(--altura) + .3rem); left: 50%; z-index: 2;
   transform: translateX(clamp(calc(-100cqw * var(--centro)), -50%, calc(100cqw * (1 - var(--centro)) - 100%)));
   white-space: nowrap; pointer-events: none; font-size: .8125rem; font-weight: 700;
-  padding: .05rem .25rem; border-radius: var(--raio-p); background: var(--folha);
+  padding: 0 var(--space-1); border-radius: var(--raio-p); background: var(--folha);
 }
 .rs-melhor .rs-valor { display: block; }
 .rs-mensal:is(:hover, :focus-visible)::before {
@@ -78,11 +78,32 @@
 .rs-sem-dados { font-size: .875rem; color: var(--texto-3); }
 .rs-tabela .c-valor { font-variant-numeric: tabular-nums; }
 @container folha (max-width: 43rem) {
-  #view-resumo .resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
-  #view-resumo .resumo .cartao-valor { font-size: 1.2rem; white-space: normal; overflow-wrap: anywhere; }
+  #view-resumo .resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  #view-resumo .resumo .cartao-valor { font-size: 1.2rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
   #view-resumo .cartao-rotulo { white-space: normal; }
   .rs-sigla { font-size: .75rem; }
   .rs-plot { height: 10rem; }
+}
+/* Texto muito grande: sete colunas não cabem. Cada mês vira um bloco, com o nome de cada valor ao lado dele. */
+@container folha (max-width: 42rem) {
+  .rs-tabela, #rs-corpo { display: block; }
+  .rs-tabela thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  #rs-corpo tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-8);
+    padding: var(--space-3) var(--recuo-linha); border-bottom: 1px solid var(--linha);
+  }
+  #rs-corpo :is(th, td) { height: auto; padding: 0 !important; border: 0; }
+  #rs-corpo :is(th, .rs-sem-dados) { grid-column: 1 / -1; }
+  #rs-corpo th { font-weight: 600; }
+  #rs-corpo .c-valor { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-2); }
+  #rs-corpo .c-valor:empty { display: none; }
+  #rs-corpo .c-valor::before { font-weight: 500; color: var(--texto-2); }
+  #rs-corpo td:nth-child(2)::before { content: "Notas"; }
+  #rs-corpo td:nth-child(3)::before { content: "Faturamento"; }
+  #rs-corpo td:nth-child(4)::before { content: "Entradas no banco"; }
+  #rs-corpo td:nth-child(5)::before { content: "Saídas do banco"; }
+  #rs-corpo td:nth-child(6)::before { content: "Recebido na ficha"; }
+  #rs-corpo td:nth-child(7)::before { content: "Pendente na ficha"; }
 }
 [data-contraste="alto"] .rs-mensal:not(.rs-melhor) .rs-volume:not(.rs-sem-notas) {
   background: var(--folha); border: .1rem solid var(--pago);

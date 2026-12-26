@@ -641,7 +641,7 @@ function abrirAtendimento(a) {
  * lista aberta ou o próprio atendimento em edição fica parado até fechar. Sem espaço (janela
  * estreita ou texto grande), ela abre no meio, como as outras. */
 
-const cabeAoLado = () => innerWidth / (16 * estado.cfg.escala_fonte) >= 68;
+const cabeAoLado = () => innerWidth / (16 * estado.cfg.escala_fonte) >= 72; // menos que isso, a tabela rolaria para o lado
 
 function abrirJanelaDoAtendimento() {
   const janela = $("#pg-atendimento");
