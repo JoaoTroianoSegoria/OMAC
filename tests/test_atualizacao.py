@@ -159,6 +159,56 @@ def test_desenvolvedor_nao_avisa_do_commit_que_ja_esta_instalado(api, monkeypatc
     assert api.atualizacao_procurar()["novas"] == ["v99.0.0"]
 
 
+def _no_teste(monkeypatch, *publicadas, pr=30, commit="abcdef1234567"):
+    """O OMAC aberto é a versão de teste do PR, e o GitHub tem as `publicadas`."""
+    monkeypatch.setattr(att, "info_do_build", lambda: {"canal": "teste", "pr": pr, "commit": commit, "titulo": ""})
+    monkeypatch.setattr(gh, "todas", lambda: [gh.ler_release(r) for r in publicadas])
+
+
+def _situacoes(r):
+    return {v["tag"]: v["situacao"] for v in r.get("versoes", [])}
+
+
+def test_desenvolvedor_separa_a_instalada_e_as_anteriores_das_novas(api, monkeypatch):
+    api.salvar_config({"atualizacao_modo": "dev"})
+    _no_teste(monkeypatch, _teste(30, __version__), _teste(29, "1.99.0", "1111111aaaa"), _release("v1.98.0"))
+    for automatico in ((), (False, True)):  # ao abrir e de fundo: nada novo, nenhum aviso
+        assert api.atualizacao_procurar(*automatico) == {}
+    r = api.atualizacao_procurar(True)
+    assert r["novas"] == []
+    assert _situacoes(r) == {"teste-pr-30": "instalada", "teste-pr-29": "anterior", "v1.98.0": "anterior"}
+
+
+def test_push_novo_no_mesmo_pr_e_novidade(api, monkeypatch):
+    api.salvar_config({"atualizacao_modo": "dev"})
+    _no_teste(monkeypatch, _teste(30, __version__, "9999999aaaa"))
+    assert api.atualizacao_procurar()["novas"] == ["teste-pr-30"]
+
+
+@pytest.mark.parametrize("modo", ["usuario", "dev"])
+def test_quem_esta_no_teste_e_avisado_da_final_com_o_mesmo_numero(api, monkeypatch, modo):
+    api.salvar_config({"atualizacao_modo": modo})
+    final = _release(f"v{__version__}", (32, 64))
+    _no_teste(monkeypatch, final)
+    r = api.atualizacao_procurar()
+    assert r["novas"] == [f"v{__version__}"] and _situacoes(r) == {f"v{__version__}": "nova"}
+    # Com o PR ainda aberto, a estável de mesmo número é de antes do teste.
+    _no_teste(monkeypatch, _teste(30, __version__), final)
+    assert api.atualizacao_procurar() == {}
+
+
+def test_usuario_num_teste_so_recebe_estavel(api, monkeypatch):
+    _no_teste(monkeypatch, _teste(31, "99.5.0", "2222222aaaa"), _release("v99.0.0", (32, 64)))
+    assert _situacoes(api.atualizacao_procurar(True)) == {"v99.0.0": "nova"}
+
+
+def test_a_estavel_instalada_nao_e_oferecida(api, monkeypatch):
+    api.salvar_config({"atualizacao_modo": "dev"})
+    monkeypatch.setattr(gh, "todas", lambda: [gh.ler_release(_release(f"v{__version__}"))])
+    assert api.atualizacao_procurar() == {}
+    assert _situacoes(api.atualizacao_procurar(True)) == {f"v{__version__}": "instalada"}
+
+
 def test_aviso_de_fundo_aparece_uma_vez_por_commit(api, monkeypatch):
     api.salvar_config({"atualizacao_modo": "dev"})
     r = api.atualizacao_procurar(False, True)

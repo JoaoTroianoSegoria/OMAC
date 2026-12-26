@@ -1598,6 +1598,7 @@
             <p class="dica" id="atualizacao-instalada"></p>
             <div class="atualizacao-botoes">
               <button class="btn btn-primario btn-peq" id="atualizacao-procurar" disabled data-acao="atualizacao-procurar"><svg class="ic"><use href="#i-atualizar"/></svg><span>Procurar agora</span></button>
+              <button class="btn btn-peq" id="atualizacao-ver-outras" data-acao="atualizacao-ver-outras" hidden><svg class="ic"><use href="#i-sistema"/></svg><span>Ver outras versões</span></button>
               <button class="btn btn-peq" id="atualizacao-voltar" data-acao="atualizacao-voltar" hidden><svg class="ic"><use href="#i-voltar"/></svg><span>Voltar para a versão anterior</span></button>
             </div>
             <p class="dica" id="atualizacao-indisponivel" hidden>Disponível só no .exe, dentro do Windows.</p>
@@ -1826,6 +1827,7 @@
         <fieldset class="opcao" id="atualizacao-versoes-campo" hidden>
           <legend>Versão</legend>
           <div class="escolhas escolhas-cartao atualizacao-versoes" id="atualizacao-versoes"></div>
+          <button class="btn btn-sutil btn-peq" type="button" data-acao="atualizacao-outras" id="atualizacao-outras" hidden>Ver outras versões</button>
         </fieldset>
         <ul class="lista-simples lembretes-lista" id="atualizacao-novidades"></ul>
         <fieldset class="opcao" id="atualizacao-bits-campo">
@@ -1847,7 +1849,7 @@
         <button class="btn btn-sutil atualizacao-navegador" type="button" data-acao="atualizacao-pagina">Baixar pelo navegador</button>
         <button class="btn" type="button" data-acao="atualizacao-ignorar" id="atualizacao-ignorar">Não mostrar de novo</button>
         <button class="btn" type="button" data-acao="atualizacao-agora-nao" id="atualizacao-mais-tarde">Mais tarde</button>
-        <button class="btn btn-primario" type="button" data-acao="atualizacao-atualizar" id="atualizacao-atualizar"><svg class="ic"><use href="#i-baixar"/></svg><span>Atualizar agora</span></button>
+        <button class="btn btn-primario" type="button" data-acao="atualizacao-atualizar" id="atualizacao-atualizar"><svg class="ic"><use href="#i-baixar"/></svg><span id="atualizacao-atualizar-texto">Atualizar agora</span></button>
       </div>
     </div>
   </dialog>

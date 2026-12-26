@@ -4,7 +4,7 @@
 "use strict";
 
 const CINCO_MINUTOS = 5 * 60 * 1000;
-const att = { versao: "", pedido: 0, dados: null, tag: "", bits: 64, andando: false, timer: 0 };
+const att = { versao: "", pedido: 0, dados: null, tag: "", bits: 64, andando: false, timer: 0, outras: false, busca: null };
 
 modulos.atualizacao = {
   // Nada disso é urgente: espera a primeira tela aparecer, para não disputar com ela.
@@ -15,6 +15,8 @@ modulos.atualizacao = {
     // Modo desenvolvedor: confere de tempos em tempos (o modo pode mudar com o OMAC aberto).
     setInterval(() => { if (estado.cfg.atualizacao_modo === "dev") procurarAtualizacao(false, true); }, CINCO_MINUTOS);
   }, 3000),
+  // Voltou para o modo usuário: as outras versões são só do desenvolvedor.
+  aoAplicarConfig() { if (att.busca && estado.cfg.atualizacao_modo !== "dev") guardarBusca({}); },
   ligar() {
     // Enquanto baixa e troca, a janela não fecha com Esc.
     $("#atualizacao").addEventListener("cancel", (e) => { if (att.andando) e.preventDefault(); });
@@ -58,8 +60,15 @@ async function mostrarResultadoDaTroca() {
 
 Object.assign(acoes, {
   "atualizacao-procurar": () => procurarAtualizacao(true),
+  "atualizacao-ver-outras": () => { if (att.busca) abrirJanelaDeAtualizacao(att.busca, true); },
+  "atualizacao-outras": () => {
+    listarVersoes(true);
+    escolherVersao(att.tag);
+    $("#atualizacao-versoes [aria-pressed='true']")?.focus(); // o botão clicado sumiu
+  },
   "atualizacao-agora-nao": async () => {
     $("#atualizacao").close();
+    if (!temNova(att.dados)) return; // só olhando as outras versões: não há aviso para adiar
     const r = await api().atualizacao_adiar();
     if (r.erro) mostrarToast(r.erro, { erro: true });
   },
@@ -113,10 +122,12 @@ async function procurarAtualizacao(pedidoNaTela, deFundo = false) {
     return;
   }
   // O retorno vazio da consulta automática também pode significar que ela foi adiada.
-  if (r.versoes?.length) situacao.textContent = `${nome}, ${r.modo === "dev" ? "versões disponíveis" : "atualização disponível"}`;
+  const nova = temNova(r);
+  if (pedidoNaTela || nova) guardarBusca(r);
+  if (nova) situacao.textContent = `${nome}, atualização disponível`;
   else if (pedidoNaTela) situacao.textContent = r.erro || r.indisponivel ? `${nome}, sem verificação` : `${nome}, em dia`;
   if (r.erro) return mostrarToast(r.erro, { erro: true });
-  if (!r.versoes?.length) {
+  if (!nova) {
     if (pedidoNaTela && !r.indisponivel) mostrarToast("Você já está com a versão mais recente.");
     return;
   }
@@ -128,21 +139,31 @@ async function procurarAtualizacao(pedidoNaTela, deFundo = false) {
     { fica: true, acoes: [["Ver", () => abrirJanelaDeAtualizacao(r)]] });
 }
 
+const temNova = (r) => Boolean(r?.versoes?.some((v) => v.situacao === "nova"));
+
+/* Modo desenvolvedor: o que não é novidade fica em "Ver outras versões", ao lado de "Procurar agora". */
+function guardarBusca(r) {
+  att.busca = r.modo === "dev" && r.versoes?.length ? r : null;
+  $("#atualizacao-ver-outras").hidden = !att.busca;
+}
+
 function versaoEscolhida() {
   return att.dados.versoes.find((v) => v.tag === att.tag) || att.dados.versoes[0];
 }
 
-function abrirJanelaDeAtualizacao(r) {
+function abrirJanelaDeAtualizacao(r, outras = false) {
   if (att.andando) return;
   att.dados = r;
-  att.tag = (r.novas?.[0]) || r.versoes[0].tag;
+  att.tag = (outras && r.versoes.find((v) => v.situacao === "instalada")?.tag) || r.novas?.[0]
+    || (r.versoes.find((v) => v.situacao === "nova") || r.versoes[0]).tag;
   att.bits = r.bits;
   const dev = r.modo === "dev";
-  $("#atualizacao-detalhes").open = false;
-  $("#atualizacao-titulo").textContent = dev ? "Atualizar o OMAC" : `Nova versão disponível: ${r.versoes[0].numero}`;
+  $("#atualizacao-detalhes").open = outras;
+  $("#atualizacao-titulo").textContent = outras ? "Outras versões do OMAC" : dev ? "Atualizar o OMAC" : `Nova versão disponível: ${r.versoes[0].numero}`;
   $("#atualizacao-atual").textContent = `Você está com a ${descreverBuild(r.atual.versao, r.atual)}.`;
   $("#atualizacao-versoes-campo").hidden = !dev;
-  $("#atualizacao-versoes").replaceChildren(...r.versoes.map(botaoDeVersao));
+  $("#atualizacao-mais-tarde").textContent = temNova(r) ? "Mais tarde" : "Fechar";
+  listarVersoes(outras);
   $("#atualizacao-erro").hidden = true;
   $("#atualizacao-andamento").hidden = true;
   travarJanelaDeAtualizacao(false);
@@ -150,6 +171,16 @@ function abrirJanelaDeAtualizacao(r) {
   const janela = $("#atualizacao");
   if (!janela.open) janela.showModal();
 }
+
+/* Só as novas; as outras aparecem quando a pessoa pede. */
+function listarVersoes(todas) {
+  att.outras = todas;
+  const lista = att.dados.versoes.filter((v) => todas || v.situacao === "nova");
+  $("#atualizacao-versoes").replaceChildren(...lista.map(botaoDeVersao));
+  $("#atualizacao-outras").hidden = lista.length === att.dados.versoes.length;
+}
+
+const MARCA_DA_VERSAO = { nova: "nova", instalada: "instalada", anterior: "voltar para esta" };
 
 function botaoDeVersao(v) {
   const b = Object.assign(document.createElement("button"), { type: "button", className: "escolha" });
@@ -160,7 +191,8 @@ function botaoDeVersao(v) {
   const quando = v.publicada ? new Date(v.publicada).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
   const detalhe = [v.titulo, v.commit && `commit ${v.commit}`, quando].filter(Boolean).join(" · ");
   b.innerHTML = `<svg class="ic"><use href="#${ic}"/></svg><span></span>`;
-  b.querySelector("span").append(nome, Object.assign(document.createElement("small"), { textContent: detalhe }));
+  const marca = att.outras ? ` · ${MARCA_DA_VERSAO[v.situacao]}` : "";
+  b.querySelector("span").append(nome + marca, Object.assign(document.createElement("small"), { textContent: detalhe }));
   return b;
 }
 
@@ -184,6 +216,13 @@ function escolherBits(bits) {
     b.disabled = !v.bits.includes(n) || (n === 64 && !att.dados.pode_64);
     b.setAttribute("aria-pressed", String(n === bits));
   }
+  $("#atualizacao-atualizar-texto").textContent = v.situacao === "nova" ? "Atualizar agora"
+    : v.situacao === "anterior" ? "Voltar para esta"
+      : bits === att.dados.bits ? "Instalar de novo" : `Trocar para ${bits} bits`;
+  $("#atualizacao-como").textContent = v.situacao === "anterior"
+    ? "O OMAC guarda uma cópia dos dados e reinicia nesta versão. Volta só o programa: os dados continuam como estão agora."
+    : `O OMAC guarda uma cópia dos dados e reinicia ${v.situacao === "nova" ? "na versão nova" : "na mesma versão"}. `
+      + "Suas configurações, contatos, pacientes e atalho continuam como estão.";
   $("#atualizacao-resumo").textContent = `Versão ${v.numero} · ${bits} bits · novidades e opções`;
   const igual = bits === att.dados.bits;
   $("#atualizacao-bits-dica").textContent = !att.dados.pode_64
@@ -201,7 +240,7 @@ const ETAPAS = {
   backup: "Fazendo uma cópia dos dados…",
   baixando: "Baixando…",
   conferindo: "Conferindo o arquivo e testando o OMAC novo…",
-  pronto: "Pronto. O OMAC vai fechar e abrir de novo na versão nova.",
+  pronto: "Pronto. O OMAC vai fechar e abrir de novo na versão escolhida.",
 };
 
 async function atualizarAgora() {

@@ -80,27 +80,36 @@ class AtualizacaoApi(ApiBase):
             return {}
         dev = self._cfg["atualizacao_modo"] == "dev"
         try:
-            versoes = gh.todas() if dev else [v for v in [gh.procurar()] if v]
+            # Usuário numa versão de teste: a lista inteira diz se o PR dela ainda está aberto.
+            if dev or info_do_build()["canal"] == "teste":
+                versoes = gh.todas()
+            else:
+                versoes = [v for v in [gh.procurar()] if v]
         except gh.ErroDeAtualizacao as e:
             return {"erro": str(e)} if pedido_na_tela else {}
+        situacao = self._situacoes(versoes)
+        if not dev:
+            versoes = [v for v in versoes if v.canal == "estavel" and gh.bits_do_programa() in v.arquivos]
         versoes = [v for v in versoes if gh.pode_trocar_sozinho(v) or v.canal == "estavel"]
         for v in versoes:
             self._versoes_vistas[v.tag] = v
-        novas = [v for v in versoes if self._vale_avisar(v, dev)]
+        ignorada = gh.numero_da_versao(self._cfg["atualizacao_ignorada"]) or ()
+        novas = [v for v in versoes if situacao[v.tag] == "nova"
+                 and (dev or (gh.numero_da_versao(v.numero) or ()) > ignorada)]
         if automatico:
             if de_fundo:
                 vistas = self._cfg["atualizacao_vistas"]
                 novas = [v for v in novas if f"{v.tag}@{v.commit}" not in vistas]
             if not novas:
                 return {}
-        atual = gh.numero_da_versao(__version__) or ()
-        # Pedindo na tela, aparece até a estável marcada como "Não mostrar de novo".
-        mostrar = versoes if dev else [v for v in versoes if (gh.numero_da_versao(v.numero) or ()) > atual]
+        # Pedindo na tela, aparece até a estável marcada como "Não mostrar de novo". No modo
+        # desenvolvedor vão todas, com a situação: a tela separa as novas de "Ver outras versões".
+        mostrar = versoes if dev else [v for v in versoes if situacao[v.tag] == "nova"]
         if not mostrar:
             return {}
         return {
             "modo": "dev" if dev else "usuario",
-            "versoes": [v.para_tela() for v in mostrar],
+            "versoes": [{**v.para_tela(), "situacao": situacao[v.tag]} for v in mostrar],
             "novas": [v.tag for v in novas],
             "atual": {"versao": __version__, **info_do_build()},
             "bits": gh.bits_do_programa(),
@@ -110,14 +119,27 @@ class AtualizacaoApi(ApiBase):
             "novidades": (novas or mostrar)[0].novidades,
         }
 
-    def _vale_avisar(self, v: gh.VersaoNova, dev: bool) -> bool:
+    def _situacoes(self, versoes: list[gh.VersaoNova]) -> dict[str, str]:
+        """Cada versão diante da que está aberta: "nova", "instalada" ou "anterior"."""
+        build = info_do_build()
         atual = gh.numero_da_versao(__version__) or ()
-        numero = gh.numero_da_versao(v.numero) or ()
-        if v.canal == "teste":  # só no modo desenvolvedor; avisa o que não é o commit instalado
-            commit = info_do_build()["commit"]
-            return dev and not (commit and v.commit.startswith(commit[:7]))
-        ignorada = gh.numero_da_versao(self._cfg["atualizacao_ignorada"]) or ()
-        return numero > atual and (dev or numero > ignorada)
+        # O CI apaga a versão de teste quando o PR fecha: se ela está na lista, a final não saiu.
+        em_teste = any(v.canal == "teste" and v.pr == build["pr"] for v in versoes)
+
+        def situacao(v: gh.VersaoNova) -> str:
+            numero = gh.numero_da_versao(v.numero) or ()
+            if v.canal == "teste" and build["commit"] and v.commit.startswith(build["commit"][:7]):
+                return "instalada"
+            if numero != atual:
+                return "nova" if numero > atual else "anterior"
+            if v.canal == "teste":
+                return "nova"  # mesmo número, outro commit: um push novo no PR
+            # Mesmo número, estável: é a instalada; para quem está no teste, é a final dele.
+            if build["canal"] != "teste":
+                return "instalada"
+            return "anterior" if em_teste else "nova"
+
+        return {v.tag: situacao(v) for v in versoes}
 
     @seguro
     def atualizacao_marcar_vistas(self, tags: list):

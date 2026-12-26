@@ -202,7 +202,7 @@ Notas fiscais, extrato bancário e as regras do extrato em abas de uma tela só,
 - **Acessibilidade:** texto de 100% a 200% (também com <kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd>), alto contraste, opção de reduzir animações, navegação por teclado e leitores de tela.
 - **Valores escondidos:** o OMAC sempre abre com os valores como **R$ ----**, para quem passa perto do computador não ver. O botão **Valores**, com o olho, fica no canto de cima de cada tela com dinheiro (Início, Relatório mensal, Resumo, Atendimentos, Tratamentos e Lembretes) e mostra ou esconde todos de uma vez, e depois de alguns minutos sem mexer eles se escondem de novo (o tempo fica nas Configurações).
 - **Avisos que minimizam:** a faixa de avisos fica só com a quantidade, sem sumir, e abre de novo com um clique.
-- **Atualização dentro do OMAC:** quando sai uma versão nova, ele avisa, baixa, confere o arquivo (SHA-256), guarda um backup dos dados e, com um clique, troca o programa e abre de novo. Se precisar, dá para voltar à versão anterior. No modo **Desenvolvedor**, também oferece as versões de teste.
+- **Atualização dentro do OMAC:** quando sai uma versão nova, ele avisa, baixa, confere o arquivo (SHA-256), guarda um backup dos dados e, com um clique, troca o programa e abre de novo. Se precisar, dá para voltar à versão anterior. Só avisa do que é mais novo que a versão instalada. No modo **Desenvolvedor**, também avisa das versões de teste, e **Ver outras versões** mostra a instalada e as anteriores.
 - **Configurações por categoria:** ao clicar em Configurações, o botão sobe até o topo do menu lateral trazendo as categorias (Geral, Notas fiscais, Extrato, Atendimentos, WhatsApp, Mensagens, Backup e Sistema) como uma cortina, e embaixo fica o **Voltar**. Do lado direito aparece a categoria escolhida; em Mensagens, os itens embaixo dela levam direto a cada mensagem. A **procura** aceita erro de digitação ("pixi" acha a chave Pix).
 - **Cabeçalho das colunas grudado:** ao descer uma lista comprida (notas, extrato, Tratamentos, Atendimentos, Contatos…), a linha com os nomes das colunas fica no topo.
 - **Menu lateral em grupos** (Financeiro, Atendimento, Outros), com o nome de cada grupo e uma linha. No lápis, embaixo do menu, dá para arrastar as telas (ou usar as setas ↑ ↓), trocar os nomes, criar e apagar grupos, e voltar ao padrão. Tela nova de uma versão futura entra sozinha no último grupo.
@@ -321,6 +321,7 @@ Para criar um módulo: uma pasta em `omac/` com a classe da API (herdando de `Ap
 
 ## Próximos passos
 
+- [x] **Aviso de atualização só do que é novo**, inclusive da versão final para quem está num teste (2.1.2).
 - [x] **Espaçamento e alinhamento iguais em todas as telas**, inclusive em alto contraste e com o texto em 200% (2.1.1).
 - [x] **Cores Verde e Azul**, fonte nova, a mesma marca de "feito" em todo o app com a pergunta antes, e a primeira página dos PDFs em Modelos (2.1.0).
 - [x] **Visual novo**, com a roda dos meses, o Início dia a dia e a lente de vidro (2.0.0 e 2.0.1).
