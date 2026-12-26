@@ -321,6 +321,7 @@ Para criar um módulo: uma pasta em `omac/` com a classe da API (herdando de `Ap
 
 ## Próximos passos
 
+- [x] **Espaçamento e alinhamento iguais em todas as telas**, inclusive em alto contraste e com o texto em 200% (2.1.1).
 - [x] **Cores Verde e Azul**, fonte nova, a mesma marca de "feito" em todo o app com a pergunta antes, e a primeira página dos PDFs em Modelos (2.1.0).
 - [x] **Visual novo**, com a roda dos meses, o Início dia a dia e a lente de vidro (2.0.0 e 2.0.1).
 - [x] **Proteção dos dados**, conferência de quem recebe cada nota e backup em duas partes (1.20.2 a 1.21.1).
