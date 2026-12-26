@@ -81,15 +81,17 @@ class AtualizacaoApi(ApiBase):
         dev = self._cfg["atualizacao_modo"] == "dev"
         try:
             # Usuário numa versão de teste: a lista inteira diz se o PR dela ainda está aberto.
-            if dev or info_do_build()["canal"] == "teste":
+            if dev:
                 versoes = gh.todas()
+            elif info_do_build()["canal"] == "teste":
+                versoes = [v for v in gh.todas() if v.canal == "teste" or gh.bits_do_programa() in v.arquivos]
             else:
                 versoes = [v for v in [gh.procurar()] if v]
         except gh.ErroDeAtualizacao as e:
             return {"erro": str(e)} if pedido_na_tela else {}
         situacao = self._situacoes(versoes)
         if not dev:
-            versoes = [v for v in versoes if v.canal == "estavel" and gh.bits_do_programa() in v.arquivos]
+            versoes = [v for v in versoes if v.canal == "estavel"]
         versoes = [v for v in versoes if gh.pode_trocar_sozinho(v) or v.canal == "estavel"]
         for v in versoes:
             self._versoes_vistas[v.tag] = v
