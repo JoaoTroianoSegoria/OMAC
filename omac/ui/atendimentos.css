@@ -1,18 +1,26 @@
 /* OMAC — Atendimentos (a ficha do mês). Tokens e componentes vêm de estilo.css. */
 
 /* Listas, "?", pesquisa e filtros na mesma linha. */
-.pg-barra { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .35rem; }
+.pg-barra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-1); }
 .pg-barra .linha-pesquisa { flex: 1 1 22rem; justify-content: flex-end; }
-.pg-barra .caixa-pesquisa { flex: 1 1 8rem; max-width: 17rem; }
-.duvida { width: 1.75rem; height: 1.75rem; background: var(--campo); font-weight: 700; font-size: .85rem; }
-#pg-resumo .cartao:nth-child(3) .cartao-valor { color: var(--erro); }
+.pg-barra .caixa-pesquisa { flex: 1 1 14rem; max-width: 17rem; }
+/* Sem espaço ao lado dos filtros, a pesquisa fica com uma linha só dela em vez de espremer. */
+@container folha (max-width: 42rem) { .pg-barra .caixa-pesquisa { max-width: none; flex-basis: 100%; } }
+.duvida { width: var(--altura-mini); height: var(--altura-mini); background: var(--campo); font-weight: 700; font-size: .875rem; }
+#pg-resumo .cartao:nth-child(3) .cartao-valor:not(.zerado) { color: var(--erro); }
 #pg-resumo .cartao:nth-child(4) { margin-left: auto; text-align: right; }
-#pg-resumo .prop { flex: 1 0 100%; }
+/* A barra continua no lugar sem valor nenhum: as cores encolhem e fica o tom neutro das barras de abas.
+ * O espaço entre as partes é margem, e não gap, para a parte zerada não deixar um vão. */
+#pg-prop { flex: 1 0 100%; gap: 0; transition: background-color .5s var(--mola-calma); }
+#pg-prop.vazia { background-color: var(--campo); }
+#pg-prop i { transition: flex-grow .5s var(--mola-calma), margin-left .5s var(--mola-calma); }
+#pg-prop .tem ~ .tem { margin-left: 3px; }
+[data-contraste="alto"] #pg-prop.vazia { box-shadow: inset 0 0 0 2px var(--solido-borda); }
 
 /* A situação: a etiqueta inteira marca como pago (a caixa de verdade fica por baixo). */
 .sit {
-  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .3rem;
-  width: 6.5rem; height: 1.75rem; border-radius: 99px; font-weight: 600; font-size: .84rem; cursor: pointer;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); vertical-align: middle;
+  width: 6.5rem; height: var(--altura-mini); line-height: 1.25rem; border-radius: 99px; font-weight: 600; font-size: .8125rem; cursor: pointer;
   transition: scale .28s var(--mola);
 }
 .sit:active { scale: .94; transition-duration: .08s; }
@@ -22,14 +30,12 @@
 .sit-pago { color: var(--ok); background: color-mix(in srgb, var(--pago) 15%, transparent); }
 .sit-aguardando { color: var(--texto-2); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--texto-2) 45%, transparent); }
 .sit-nao_pago { color: var(--erro); background: color-mix(in srgb, var(--nao-pago) 17%, transparent); }
-.sit-carimbo { animation: carimbo .3s var(--mola); }
-@keyframes carimbo { from { scale: 1.3; opacity: 0; } }
 [data-contraste="alto"] .sit { border: 2px solid currentColor; background: none; box-shadow: none; color: var(--texto); }
 [data-contraste="alto"] .sit-nao_pago { text-decoration: underline; }
 
 /* A janela do atendimento ao lado da lista (1 rem = tamanho do texto escolhido). */
-.janela-topo { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
-.janela-topo .btn-linha { background: var(--campo); margin: -.2rem 0; }
+.janela-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.janela-topo .btn-linha { background: var(--campo); margin: calc(var(--space-1) * -1) 0; }
 #pg-atendimento .ag-caixa { justify-content: space-between; flex-direction: row-reverse; }
 #pg-atendimento .ag-bloco { padding: 0; background: none; border: 0; }
 /* "Já foi pago" é uma chave, como as das Configurações. */
@@ -41,13 +47,14 @@
 #pg-atendimento #pg-pago:checked { background-position: 1.2rem 50%; background-color: var(--pago); }
 [data-contraste="alto"] #pg-atendimento #pg-pago { outline: 2px solid var(--texto); }
 #pg-atendimento.ao-lado {
-  inset: 6.35rem 1.25rem auto auto; margin: 0; width: 25rem; max-height: calc(100vh - 7.6rem); z-index: 8;
+  --cima: calc(5.6rem + var(--borda-app)); /* a roda mais a mesma folga dos outros lados */
+  inset: var(--cima) calc(var(--borda-app) * 2) auto auto; margin: 0; width: 25rem; max-height: calc(100vh - var(--cima) - var(--borda-app) * 2); z-index: 8;
   box-shadow: -.5rem 1.1rem 3.1rem rgba(0, 16, 20, .28), 0 0 0 1px var(--linha);
 }
-[data-menu-compacto="1"] #pg-atendimento.ao-lado { top: 3.9rem; max-height: calc(100vh - 5.15rem); }
+[data-menu-compacto="1"] #pg-atendimento.ao-lado { --cima: calc(3.2rem + var(--borda-app)); }
 #pg-atendimento.ao-lado .pg-campo-curto { flex: 1 1 8rem !important; }
 #pg-atendimento.ao-lado :is(.pg-formas, .pg-notas) { flex-wrap: nowrap; }
-#pg-atendimento.ao-lado :is(.pg-formas, .pg-notas) .escolha { padding-inline: .3rem; font-size: .82rem; }
+#pg-atendimento.ao-lado :is(.pg-formas, .pg-notas) .escolha { padding-inline: var(--space-1); font-size: .8125rem; }
 #pg-atendimento.ao-lado .pg-dia-escolha .escolhas { flex-basis: 100%; }
 /* Entra e sai pela borda de onde veio. A classe fica até a próxima abertura, para a saída ser a mesma. */
 #pg-atendimento.ao-lado { opacity: 1; scale: 1; translate: 27.5rem 0; }
@@ -60,19 +67,18 @@ body:has(#view-atendimentos[hidden]) #pg-atendimento:not(:modal) { display: none
 [data-lado] #view-atendimentos :is(.pg-c-tratamento, .pg-c-forma, .pg-c-nota, .caixa-pesquisa, .duvida, .topo-acoes .btn:not(.btn-primario), .pg-listas > .btn-linha, [data-acao="pg-cobrar"], [data-acao="pg-avaliar"]) { display: none; }
 [data-lado] #pg-caixa .c-acao { width: 3rem; }
 [data-lado] #view-atendimentos .linha-pesquisa { flex-basis: auto; }
-[data-lado] #pg-filtros .escolha { padding-inline: .55rem; }
+[data-lado] #pg-filtros .escolha { padding-inline: var(--space-2); }
 #pg-atendimento.ao-lado .form-conta-campos > :first-child { flex-basis: 100%; }
-[data-lado] #view-atendimentos .resumo { column-gap: .95rem; }
+[data-lado] #view-atendimentos .resumo { column-gap: var(--space-4); }
 [data-lado] #view-atendimentos .cartao-valor { font-size: 1.3rem; }
 body:has(#view-atendimentos:not([hidden])) #pg-atendimento[open]:not(:modal) ~ .avisos-flutuantes { right: 27.5rem; }
-.pg-faixa-corpo { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; flex: 1; }
+.pg-faixa-corpo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); flex: 1; }
 .pg-faixa-corpo span { flex: 1 1 14rem; }
 
 /* Colunas estreitas: o nome do paciente é o que mais precisa de espaço. */
 #pg-caixa .c-data { width: 4.5rem; }
 #pg-caixa .c-confere { width: 7.5rem; text-align: left !important; white-space: nowrap; }
-#pg-caixa :is(th, td) { padding-inline: .5rem; }
-#pg-caixa :is(th, td):first-child { padding-left: .25rem; }
+#pg-caixa :is(th, td) { padding-inline: var(--space-2); }
 #pg-caixa .ficha-nome { font-weight: 600; text-decoration-color: transparent; }
 #pg-caixa .ficha-nome:hover { text-decoration-color: currentColor; }
 #pg-caixa :is(.pg-c-tratamento, .pg-c-forma) { color: var(--texto-2); }
@@ -81,12 +87,28 @@ body:has(#view-atendimentos:not([hidden])) #pg-atendimento[open]:not(:modal) ~ .
 @container folha (min-width: 50rem) {
   :root:not([data-lado]) #pg-caixa .tabela { table-layout: fixed; }
   :root:not([data-lado]) #pg-caixa .c-data { width: 5.5rem; }
-  :root:not([data-lado]) .pg-sem-data { display: block; width: 6.5rem; margin: .2rem 0 0; text-align: center; }
   :root:not([data-lado]) #pg-caixa .c-valor { width: 7.4rem; }
   :root:not([data-lado]) #pg-resumo .cartao-valor .dinheiro { min-width: 6.1em; }
 }
 /* Folha estreita ou texto grande: o tratamento sai da lista (continua na janela) para o lápis caber. */
 @container folha (max-width: 48rem) { .pg-c-tratamento { display: none; } }
+/* Texto muito grande: cada atendimento em duas linhas, para o lápis e o Emitir não saírem da vista. */
+@container folha (max-width: 42rem) {
+  #pg-caixa .tabela, #pg-corpo { display: block; }
+  #pg-caixa thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  #pg-corpo tr {
+    display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "nome nome nome acoes" "pago data valor valor" "pago forma nota nota";
+    align-items: center; gap: var(--space-1) var(--space-4); padding: var(--space-3) var(--recuo-linha); border-bottom: 1px solid var(--linha);
+  }
+  #pg-corpo td { width: auto !important; height: auto; padding: 0 !important; border: 0; grid-area: nome; }
+  #pg-corpo .c-confere { grid-area: pago; }
+  #pg-corpo .c-data { grid-area: data; }
+  #pg-corpo .c-valor { grid-area: valor; }
+  #pg-corpo .pg-c-forma { grid-area: forma; }
+  #pg-corpo .pg-c-nota { grid-area: nota; text-align: right; }
+  #pg-corpo .c-acao { grid-area: acoes; margin-right: calc(var(--space-2) * -1); }
+  #pg-corpo td[colspan] { grid-column: 1 / -1; }
+}
 .pg-c-forma { width: 6.75rem; white-space: nowrap; }
 .pg-c-nota { width: 5rem; white-space: nowrap; }
 .pg-ok { width: 1.05rem; height: 1.05rem; vertical-align: -.2rem; }
@@ -100,19 +122,19 @@ body:has(#view-atendimentos:not([hidden])) #pg-atendimento[open]:not(:modal) ~ .
 .pg-formas .escolha { flex: 1 1 auto; }
 .pg-campo-curto { flex: 0 1 10rem !important; }
 #pg-parcelas-campo { align-self: flex-start; min-width: 11rem; }
-.pg-nota-achada { display: flex; align-items: center; gap: .5rem; font-weight: 600; color: var(--acento); }
+.pg-nota-achada { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; color: var(--acento); }
 .pg-nota-achada { margin: 0; }
 .pg-nota-achada.pg-nota-nada { color: var(--texto-2); font-weight: 500; }
 .pg-nota-achada.pg-nota-nada .ic { display: none; }
 
-.pg-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.pg-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .pg-chip {
-  display: inline-flex; align-items: center; gap: .15rem;
-  padding: .15rem .2rem .15rem .8rem; border-radius: 99px;
+  display: inline-flex; align-items: center; gap: var(--space-05);
+  padding: var(--space-05) var(--space-1) var(--space-05) var(--space-3); border-radius: 99px;
   background: var(--acento-suave); font-weight: 600;
 }
 .pg-chip .btn-linha { width: 1.8rem; height: 1.8rem; }
-.pg-novo-tratamento { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.pg-novo-tratamento { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
 .pg-novo-tratamento .campo-texto { flex: 1 1 14rem; }
 
 [data-contraste="alto"] .pg-chip { background: none; border: 1px solid currentColor; }
@@ -121,9 +143,9 @@ body:has(#view-atendimentos:not([hidden])) #pg-atendimento[open]:not(:modal) ~ .
 
 .pg-notas { flex-wrap: wrap; }
 .pg-notas .escolha { flex: 1 1 auto; }
-.pg-nao-precisa { color: var(--texto-2); font-size: .85rem; white-space: nowrap; }
+.pg-nao-precisa { color: var(--texto-2); font-size: .875rem; white-space: nowrap; }
 #view-atendimentos .pg-c-nota { width: 5.75rem; }
-.pg-contato-novo { display: flex; align-items: center; gap: .35rem; margin: 0; color: var(--acento); font-weight: 600; }
+.pg-contato-novo { display: flex; align-items: center; gap: var(--space-1); margin: 0; color: var(--acento); font-weight: 600; }
 .pg-contato-novo .ic { width: 1rem; height: 1rem; }
 [data-contraste="alto"] .pg-contato-novo { color: inherit; }
 
@@ -134,20 +156,25 @@ body:has(#view-atendimentos:not([hidden])) #pg-atendimento[open]:not(:modal) ~ .
 .pg-avaliacao-pedida:hover, .pg-avaliacao-pedida:focus-visible { opacity: 1; filter: none; }
 
 /* Listas (abas) entre o mês e os totais (1.14.0) */
-.pg-listas { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem; }
+.pg-listas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-05); }
 .pg-listas-abas { flex: 0 1 auto; flex-wrap: wrap; }
-.pg-lista { display: inline-flex; align-items: center; gap: .45rem; flex: none; white-space: nowrap; }
+.pg-lista { display: inline-flex; align-items: center; gap: var(--space-2); flex: none; white-space: nowrap; }
 .pg-lista-qtd {
-  min-width: 1.4rem; padding: 0 .4rem; border-radius: 99px;
+  min-width: 1.4rem; padding: 0 var(--space-2); border-radius: 99px;
   font-size: .75rem; font-weight: 700; text-align: center;
   color: var(--texto-2);
 }
 [data-contraste="alto"] .pg-lista-qtd { background: none; border: 1px solid currentColor; }
 
 /* Dia do pagamento (1.17.0) */
-.pg-dia-escolha { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.pg-dia-escolha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .pg-dia-escolha .escolhas { flex: 1 1 18rem; }
 .pg-dia-escolha .escolha { flex: 1 1 auto; }
 .pg-dia-escolha .campo-texto { flex: 0 1 11rem; }
-.pg-sem-data { margin-left: .35rem; border: 0; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 600; }
-.pg-outra-data { display: inline-flex; margin-top: .25rem; padding-inline: .4rem; border: 0; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.pg-sem-data { display: block; width: 6.5rem; margin: var(--space-1) 0 0; text-align: center; border: 0; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 600; }
+.pg-outra-data { display: inline-flex; margin-top: var(--space-1); padding-inline: var(--space-2); border: 0; cursor: pointer; font: inherit; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+
+/* Emitir é o que falta fazer: cor do app, mais leve que o botão principal. */
+.pg-emitir { color: var(--acento); background: var(--acento-suave); }
+.pg-emitir:hover { background: color-mix(in srgb, var(--acento) 22%, transparent); }
+[data-contraste="alto"] .pg-emitir { border: 2px solid currentColor; background: none; }

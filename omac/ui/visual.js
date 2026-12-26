@@ -66,22 +66,33 @@ function escolhidaDa(caixa) {
   return marcadas.length === 1 ? marcadas[0] : null;
 }
 
-function porGota(caixa, deslizar) {
-  const b = escolhidaDa(caixa);
+function porGota(caixa, deslizar, b = escolhidaDa(caixa)) {
   if (!b || !b.offsetWidth) {
     if (caixa.offsetWidth) caixa.classList.remove("com-gota", "gota-anda");
     return;
   }
-  // Só desliza se já havia gota: a primeira vez aparece no lugar.
-  caixa.classList.toggle("gota-anda", deslizar && caixa.classList.contains("com-gota"));
   const base = caixa.getBoundingClientRect();
   const r = b.getBoundingClientRect();
-  const z = caixa.offsetWidth / base.width || 1; // a janela pode estar crescendo (animação de abrir)
-  const s = caixa.style;
-  s.setProperty("--gx", `${(r.left - base.left) * z - caixa.clientLeft + caixa.scrollLeft}px`);
-  s.setProperty("--gy", `${(r.top - base.top) * z - caixa.clientTop + caixa.scrollTop}px`);
-  s.setProperty("--gw", `${b.offsetWidth}px`);
-  s.setProperty("--gh", `${b.offsetHeight}px`);
+  // A janela pode estar crescendo (animação de abrir). Diferença de meio pixel é só o offsetWidth arredondado.
+  const z = Math.abs(caixa.offsetWidth - base.width) > 0.5 ? caixa.offsetWidth / base.width : 1;
+  // O botão recém-apertado ainda está encolhido (scale). Ele encolhe para o meio: o meio e o tamanho de verdade
+  // dizem onde ele vai parar. Medir a borda dele deixava a gota até 3 px fora do lugar.
+  const apertado = parseFloat(getComputedStyle(b).scale) || 1;
+  const largura = r.width * z / apertado;
+  const altura = r.height * z / apertado;
+  const medidas = {
+    "--gx": ((r.left + r.right) / 2 - base.left) * z - largura / 2 - caixa.clientLeft + caixa.scrollLeft,
+    "--gy": ((r.top + r.bottom) / 2 - base.top) * z - altura / 2 - caixa.clientTop + caixa.scrollTop,
+    "--gw": largura,
+    "--gh": altura,
+  };
+  // Já está lá, ou a caminho: não mexe. O negrito da escolhida muda a largura da caixa em menos de um pixel, e
+  // o aviso de tamanho que vem disso cortava a gota no meio do caminho.
+  const temGota = caixa.classList.contains("com-gota");
+  if (temGota && Object.entries(medidas).every(([nome, v]) => Math.abs(parseFloat(caixa.style.getPropertyValue(nome)) - v) < 0.5)) return;
+  // Só desliza se já havia gota: a primeira vez aparece no lugar.
+  caixa.classList.toggle("gota-anda", deslizar && temGota);
+  for (const [nome, v] of Object.entries(medidas)) caixa.style.setProperty(nome, `${v}px`);
   caixa.classList.add("com-gota");
 }
 
@@ -95,19 +106,22 @@ function ligarGotas() {
   };
   $$(SELETOR_GOTA).forEach(conhecer);
   new MutationObserver((mudancas) => {
-    const mexidas = new Map(); // caixa → desliza?
+    const mexidas = new Set();
     for (const m of mudancas) {
       const caixa = m.target.closest?.(SELETOR_GOTA);
-      if (caixa) mexidas.set(caixa, mexidas.get(caixa) || m.type === "attributes");
+      if (caixa) mexidas.add(caixa);
       for (const n of m.addedNodes) {
         if (n.nodeType !== 1) continue;
         if (n.matches(SELETOR_GOTA)) conhecer(n);
         n.querySelectorAll(SELETOR_GOTA).forEach(conhecer);
       }
     }
-    for (const [caixa, desliza] of mexidas) porGota(caixa, desliza);
+    // Desliza também quando os botões são refeitos (listas de Atendimentos, categorias de Textos).
+    for (const caixa of mexidas) porGota(caixa, true);
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-pressed", "aria-current", "data-menu-editando"] });
 }
+
+const ESPERA_DA_GOTA = 2000; // ms
 
 /* Pegar a gota e levar até outra opção: ao soltar, é o mesmo que clicar nela. */
 function arrastarGota(caixa) {
@@ -134,7 +148,9 @@ function arrastarGota(caixa) {
       if (perto === atual) return porGota(caixa, true);
       setTimeout(() => {
         perto.click();
-        porGota(caixa, true); // a ação pode demorar (ou não trocar): a gota volta para a que vale
+        // A ação pode demorar: a gota espera na opção solta. Se não trocar, volta para a que vale.
+        porGota(caixa, true, perto);
+        setTimeout(() => { if (!caixa.matches(".gota-presa")) porGota(caixa, true); }, ESPERA_DA_GOTA);
       }, 0);
     },
   });
@@ -283,4 +299,60 @@ function abrirBolha(ancora, el) {
     el.fechouAgora = ancora;
     setTimeout(() => { el.fechouAgora = null; }, 250);
   }, { once: true });
+}
+
+/* ---------- Feito: a mesma marcação em todo o app (2.1.0) ----------
+ * Marcou alguma coisa como feita (pago, agendado, atendido, conta paga, nota enviada, lembrete):
+ * o visto se desenha, um anel verde se abre e o aviso diz o que foi feito, com Desfazer. */
+function marcarVisto(el) {
+  if (!el) return;
+  el.classList.remove("visto-agora");
+  void el.offsetWidth;
+  el.classList.add("visto-agora");
+  el.onanimationend = (e) => { if (e.target === el) el.classList.remove("visto-agora"); }; // o do ícone também sobe até aqui
+}
+
+function avisarFeito(frase, desfazer) {
+  $$("#toasts .toast-feito").forEach((t) => t.remove()); // marcando vários em seguida, fica só o último
+  mostrarToast(frase, { acoes: [["Desfazer", desfazer]] });
+  $("#toasts").lastElementChild.classList.add("toast-feito");
+}
+
+/* ---------- A cor nova se espalha a partir de um ponto ---------- */
+function espalharCor(mudar, x, y) {
+  if (semAnimacao() || !document.startViewTransition || document.hidden) return mudar();
+  const html = document.documentElement;
+  const raio = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  html.classList.add("espalhando");
+  const passagem = document.startViewTransition(mudar);
+  passagem.ready.then(() => html.animate(
+    { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${raio}px at ${x}px ${y}px)`] },
+    { duration: 480, easing: "cubic-bezier(.3, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" })).catch(() => {});
+  passagem.finished.catch(() => {}).then(() => { if (!document.activeViewTransition) html.classList.remove("espalhando"); });
+}
+
+/* ---------- O dinheiro passa de um total para o outro ---------- */
+function passarDinheiro(centavos, de, para) {
+  if (semAnimacao() || !centavos || !de || !para) return;
+  const a = de.getBoundingClientRect(), b = para.getBoundingClientRect();
+  // Só quando os totais estão na tela. Com a lista rolada, ficam o visto e o aviso.
+  const aVista = (r, el) => r.width && el.parentElement.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  if (!aVista(a, de) || !aVista(b, para)) return;
+  const moeda = texto("div", "", "dinheiro-passando");
+  moeda.setAttribute("aria-hidden", "true");
+  moeda.append(dinheiro(centavos));
+  document.body.append(moeda);
+  const m = moeda.getBoundingClientRect();
+  const x0 = a.left + a.width / 2 - m.width / 2, y0 = a.top + a.height / 2 - m.height / 2;
+  const x1 = b.left + b.width / 2 - m.width / 2, y1 = b.top + b.height / 2 - m.height / 2;
+  const alto = Math.max(4, Math.min(y0, y1) - 26);
+  moeda.animate([
+    { transform: `translate(${x0}px, ${y0}px) scale(.8)`, opacity: 0 },
+    { transform: `translate(${x0 + (x1 - x0) * .2}px, ${y0 + (alto - y0) * .7}px)`, opacity: 1, offset: .25 },
+    { transform: `translate(${x0 + (x1 - x0) * .75}px, ${alto}px)`, opacity: 1, offset: .7 },
+    { transform: `translate(${x1}px, ${y1}px) scale(.75)`, opacity: 0 },
+  ], { duration: 650, easing: "cubic-bezier(.4, 0, .2, 1)" }).finished.catch(() => {}).then(() => {
+    moeda.remove();
+    para.animate([{ scale: 1 }, { scale: 1.06 }, { scale: 1 }], { duration: 260, easing: "ease-out" });
+  });
 }

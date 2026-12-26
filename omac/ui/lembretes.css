@@ -3,56 +3,58 @@
 .btn-enviada { color: var(--acento); }
 .c-telefone { width: 13rem; white-space: nowrap; }
 .grupo > .campo-texto { flex: none; }
-.form-conta-campos { display: flex; flex-wrap: wrap; gap: 1rem; }
+.form-conta-campos { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .form-conta-campos .campo { min-width: 8.5rem; }
 
 #whats-inicio:empty, #whats-contato-dica:empty { display: none; }
 #whats-corpo ul, #contas-corpo, .lb-livres { list-style: none; margin: 0; padding: 0; }
 .lb-nota, .lb-conta, .lb-livre {
-  display: flex; align-items: center; gap: .8rem; padding: .85rem .3rem; border-bottom: 1px solid var(--linha);
+  display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--recuo-linha); border-bottom: 1px solid var(--linha);
 }
 .lb-dados, .lb-livre-corpo {
-  display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; flex: 1; min-width: 0; overflow-wrap: anywhere;
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-05); flex: 1; min-width: 0; overflow-wrap: anywhere;
 }
-.lb-livre-botoes { display: flex; align-items: center; gap: .25rem; }
-#whats-corpo { display: grid; gap: 1.4rem; overflow: clip; overflow-clip-margin: .35rem; }
+.lb-livre-botoes { display: flex; align-items: center; gap: var(--space-1); }
+.lb-livre-botoes:has(> .btn-linha:last-child) { margin-right: calc(var(--space-2) * -1); } /* o ícone já tem a sobra dele */
+#whats-corpo { display: grid; gap: var(--space-6); overflow: clip; overflow-clip-margin: .35rem; }
 #whats-corpo h2, #lb-mes h2, #form-conta-titulo, .lb-programados-titulo { font-size: 1.08rem; letter-spacing: -.015em; }
-#whats-corpo h2 { display: flex; align-items: baseline; gap: .65rem; padding: .35rem .3rem; }
+#whats-corpo h2 { display: flex; align-items: baseline; gap: var(--space-3); padding: var(--space-1) var(--recuo-linha); }
 #whats-corpo h2 .dica { font-weight: 500; }
-.lb-nota .dinheiro { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; margin-right: .5rem; }
-.lb-nota .btn-linha { color: var(--ok); }
-.lb-nota .btn-linha .ic { width: 1.4rem; height: 1.4rem; }
+.lb-nota .dinheiro { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; margin-right: var(--space-2); }
+.lb-ja { width: 7.2rem; padding-inline: 0; background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--texto-2) 45%, transparent); }
+.lb-ja:hover { background: var(--campo); }
+.lb-ja.lb-enviada { color: var(--ok); background: var(--ok-fundo); box-shadow: none; }
 
 /* Contas. A base da régua e a marca de hoje vêm do Início. */
-#lb-mes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+#lb-mes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 #lb-regua { width: 100%; position: relative; }
 #lb-regua .rg-dia { position: static; display: flex; flex-direction: column; }
-#lb-regua .rg-coluna { flex: 1; height: auto; min-height: 2.6rem; gap: .2rem; align-items: center; }
-#lb-regua .rg-dia small { margin-top: .3rem; }
+#lb-regua .rg-coluna { flex: 1; height: auto; min-height: 2.6rem; gap: var(--space-1); align-items: center; }
+#lb-regua .rg-dia small { margin-top: var(--space-1); }
 .lb-ponto {
   display: grid; place-items: center; width: min(100%, 1.2rem); aspect-ratio: 1; border-radius: 50%;
-  background: var(--cor); color: var(--folha); font-weight: 800; font-size: .8rem; line-height: 1; cursor: help;
+  background: var(--cor); color: var(--folha); font-weight: 800; font-size: .8125rem; line-height: 1; cursor: help;
 }
 #lb-regua .lb-ponto.cor-nao { border: 0; background: var(--erro); color: var(--folha); }
 .lb-ponto.cor-pago { background: var(--ok); color: var(--ok-texto); }
 .lb-ponto.cor-receber { background: none; border: 2px solid var(--cor); color: var(--texto); } /* vazia, como o "Em aberto" */
 .lb-ponto:is(:hover, :focus)::after {
   content: attr(aria-label); position: absolute; bottom: calc(100% - .25rem); left: 50%; transform: translateX(-50%);
-  width: max-content; max-width: 95%; z-index: 1; pointer-events: none; padding: .5rem .8rem; overflow-wrap: anywhere;
-  border-radius: var(--raio-p); background: var(--acento); color: var(--acento-texto); font-size: .9rem; font-weight: 600; line-height: 1.35;
+  width: max-content; max-width: 95%; z-index: 1; pointer-events: none; padding: var(--space-2) var(--space-3); overflow-wrap: anywhere;
+  border-radius: var(--raio-m); background: var(--acento); color: var(--acento-texto); font-size: .9375rem; font-weight: 600; line-height: 1.35;
 }
 .lb-barra-contas { align-items: center; }
 .lb-barra-texto { flex: 1 1 16rem; font-weight: 600; overflow-wrap: anywhere; }
 .lb-conta .lb-livre-botoes { min-width: 6.8rem; justify-content: flex-end; }
 .lb-passado {
-  background: none; border: 0; padding: 0; color: var(--erro); font-weight: 600; font-size: .85rem;
+  background: none; border: 0; padding: 0; color: var(--erro); font-weight: 600; font-size: .875rem;
   text-decoration: underline; text-underline-offset: .18em; text-decoration-color: var(--nao-pago);
 }
-#form-conta { padding-block: .5rem 1rem; border-bottom: 1px solid var(--linha); }
+#form-conta { padding-block: var(--space-2) var(--space-4); border-bottom: 1px solid var(--linha); }
 
 /* Lembretes livres */
-.lb-adicionar { display: flex; align-items: center; gap: .6rem; }
-#lb-detalhes { padding: 1rem .2rem; border-bottom: 1px solid var(--linha); }
+.lb-adicionar { display: flex; align-items: center; gap: var(--space-2); }
+#lb-detalhes { padding: var(--space-4) 0; border-bottom: 1px solid var(--linha); }
 #lb-detalhes > .campo { flex: none; }
 #form-livre textarea { min-height: 4.5rem; }
 .lb-repetir .escolha { flex: 1 1 auto; }
@@ -60,7 +62,7 @@
 .lb-programados-titulo, .lb-feitos summary { color: var(--texto-2); }
 .lb-feitos summary { cursor: pointer; font-weight: 600; }
 .lb-livre-obs { color: var(--texto-2); white-space: pre-wrap; }
-.lb-circulo { display: grid; place-items: center; width: 2rem; height: 2rem; cursor: pointer; }
+.lb-circulo { display: grid; place-items: center; width: 2rem; height: 2rem; margin-left: calc(var(--space-1) * -1); cursor: pointer; }
 .lb-circulo input, .lb-visto { grid-area: 1 / 1; }
 #lembretes .lb-circulo input, .lb-circulo input {
   appearance: none; box-shadow: none; background: none; transition: none; margin: 0; width: 1.45rem; height: 1.45rem; border: .13rem solid var(--texto-3);
@@ -77,15 +79,15 @@
 .lb-circulo input:checked + .lb-visto::before { transform: scale(1); }
 .lb-circulo input:checked + .lb-visto::after { clip-path: inset(0); }
 .lb-feito .lb-livre-corpo > :is(strong, p) { text-decoration: line-through; color: var(--texto-2); }
-.btn-feito[aria-pressed="true"] { background: var(--ok); color: var(--ok-texto); }
+:is(.btn-feito, .ini-conta .btn)[aria-pressed="true"] { background: var(--ok); color: var(--ok-texto); }
 
 @container folha (max-width: 42rem) {
-  #whats-abas .escolha { padding-inline: .55rem; }
-  #lb-regua { padding-inline: .2rem; gap: .06rem; }
+  #whats-abas .escolha { padding-inline: var(--space-2); }
+  #lb-regua { padding-inline: var(--space-1); gap: 0; }
   #lb-regua small { font-size: min(.74rem, 2.25cqi); }
   .lb-ponto { font-size: min(.8rem, 2.55cqi); }
-  .lb-conta, .lb-nota, .lb-livre { gap: .45rem; }
-  .lb-adicionar .btn { padding-inline: .65rem; }
+  .lb-conta, .lb-nota, .lb-livre { gap: var(--space-2); }
+  .lb-adicionar .btn { padding-inline: var(--space-3); }
   .lb-adicionar .btn .ic { display: none; }
 }
 @container folha (max-width: 32rem) {
@@ -100,9 +102,10 @@
 
 #lembretes .lb-livre { padding-inline: 0; }
 #lembretes-enviar { white-space: normal; overflow-wrap: anywhere; }
-.lembretes-lista { margin: 0; gap: .45rem; font-size: 1.05rem; }
+.lembretes-lista { margin: 0; gap: var(--space-2); font-size: 1.05rem; }
 .lembretes-lista:empty { display: none; }
-.lembrete-conta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+#lembretes-contas { padding-left: 0; } /* sem marcador, sem o recuo dele */
+.lembrete-conta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .lembrete-conta .btn[aria-pressed="true"] { color: var(--acento); border-color: var(--acento); }
 .lembrete-conta.paga > span { text-decoration: line-through; color: var(--texto-3); }
 

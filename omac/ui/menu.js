@@ -13,7 +13,7 @@ const MENU_PADRAO = [
   { nome: "Atendimento", itens: ["atendimentos", "tratamentos", "contatos"] },
   { nome: "Outros", itens: ["lembretes", "modelos", "textos"] },
 ];
-const menuLateral = { editando: false, arrastando: null, desenhado: "" };
+const menuLateral = { editando: false, desenhado: "" };
 
 modulos.menu = {
   aoAplicarConfig() { if (!menuLateral.editando) desenharMenu(); },
@@ -26,24 +26,16 @@ modulos.menu = {
     nav.addEventListener("click", (e) => {
       if (menuLateral.editando && e.target.closest(".menu-item")) e.stopPropagation();
     }, true);
-    nav.addEventListener("dragstart", (e) => {
-      const item = e.target.closest(".menu-item");
-      if (!menuLateral.editando || !item) return;
-      menuLateral.arrastando = item;
-      item.classList.add("menu-arrastando");
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", item.dataset.view);
-    });
-    nav.addEventListener("dragover", (e) => {
-      if (!menuLateral.arrastando) return;
-      e.preventDefault();
-      soltarPerto(e.target, e.clientY);
-    });
-    nav.addEventListener("drop", (e) => { if (menuLateral.arrastando) e.preventDefault(); });
-    nav.addEventListener("dragend", () => {
-      menuLateral.arrastando?.classList.remove("menu-arrastando");
-      menuLateral.arrastando = null;
-      guardarMenu();
+    const noMenu = (seletor) => [...nav.querySelectorAll(seletor)];
+    ordenar(nav, {
+      ativo: () => menuLateral.editando,
+      pegar: (e) => e.target.closest(".menu-grupo .menu-item"),
+      lugares: (item) => noMenu(".menu-grupo").flatMap((pai) =>
+        [...[...pai.querySelectorAll(".menu-item")].filter((i) => i !== item), null].map((antes) => ({ pai, antes }))),
+      andam: () => noMenu(".menu-grupo-titulo, .menu-grupo .menu-item"),
+      rola: nav,
+      soVertical: true,
+      aoSoltar: (mudou) => { if (mudou) guardarMenu(); },
     });
     nav.addEventListener("keydown", (e) => {
       const item = e.target.closest(".menu-item");
@@ -109,7 +101,6 @@ function desenharMenu() {
     if (g.nome) grupo.setAttribute("aria-label", g.nome);
     for (const v of g.itens) {
       const b = telas.get(v);
-      b.draggable = menuLateral.editando;
       grupo.append(b);
     }
     // Grupo sem nenhuma tela só aparece organizando (para dar onde soltar).
@@ -181,29 +172,6 @@ function guardarMenu() {
   const grupos = lerMenuDaTela();
   menuLateral.desenhado = JSON.stringify([grupos, true]);
   if (JSON.stringify(grupos) !== JSON.stringify(gruposDoMenu())) mudarConfig({ menu: grupos });
-}
-
-/* Enquanto arrasta, o item já vai para o lugar: acima ou abaixo do item sob o mouse,
- * ou para o grupo (no começo, pelo título; no fim, pelo espaço vazio). */
-function soltarPerto(alvo, y) {
-  const item = menuLateral.arrastando;
-  const outro = alvo.closest?.(".menu-grupo .menu-item");
-  if (outro && outro !== item) {
-    const caixa = outro.getBoundingClientRect();
-    const depois = y > caixa.top + caixa.height / 2;
-    if (depois ? outro.nextElementSibling !== item : outro.previousElementSibling !== item) {
-      outro.parentNode.insertBefore(item, depois ? outro.nextElementSibling : outro);
-    }
-    return;
-  }
-  const grupo = alvo.closest?.(".menu-grupo");
-  if (!grupo || outro) return;
-  const titulo = grupo.querySelector(".menu-grupo-titulo");
-  if (alvo.closest(".menu-grupo-titulo")) {
-    if (titulo.nextElementSibling !== item) titulo.after(item);
-  } else if (grupo.lastElementChild !== item) {
-    grupo.append(item);
-  }
 }
 
 function moverComTeclado(item, direcao) {

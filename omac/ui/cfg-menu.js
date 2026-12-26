@@ -86,7 +86,8 @@ function ajustarVoltar() {
   const fim = lateral.getBoundingClientRect().top + lateral.clientTop + cortina.offsetTop + cortina.offsetHeight;
   const botao = botaoDasConfiguracoes().getBoundingClientRect();
   const espaco = fim - botao.bottom;
-  cortina.style.paddingBottom = espaco > 0 ? `${espaco}px` : "";
+  // Só ícones: o lápis fica embaixo do botão, e o Voltar pode descer até o pé.
+  cortina.style.paddingBottom = espaco > 0 && !document.documentElement.dataset.trilho ? `${espaco}px` : "";
   // Só ícones: a cortina alarga para caber os nomes, e o Voltar ocupa a largura toda.
   $(".cfg-voltar").style.width = document.documentElement.dataset.trilho ? "" : `${botao.width}px`;
 }

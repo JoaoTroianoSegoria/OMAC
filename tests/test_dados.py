@@ -84,6 +84,12 @@ def test_bloqueio_impede_gravar(tmp_path):
             pass
 
 
+def test_cor_valida_e_volta_ao_padrao_se_for_invalida():
+    assert config.normalizar({})["cor"] == "verde"
+    assert config.normalizar({"cor": "azul"})["cor"] == "azul"
+    assert config.normalizar({"cor": "roxo"})["cor"] == "verde"
+
+
 # --- Versões e passos de migração ---------------------------------------------------------
 
 

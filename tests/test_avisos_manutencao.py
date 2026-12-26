@@ -1,6 +1,7 @@
 """1.21.1: avisos e manutenção (revisão ChatGPT + Codex, dezembro de 2026)."""
 
 import re
+import os
 import shutil
 from datetime import date, datetime
 from pathlib import Path
@@ -276,6 +277,26 @@ def test_pasta_das_notas_com_erro_de_rede_nao_impede_salvar_atendimento(api, mon
     r = api.atendimentos_salvar({"nome": "Ana Exemplo", "data": "2026-12-02", "valor": "100", "pago_em": "2026-12-02"})
     assert "erro" not in r and len(api._atendimentos()) == 1
     assert r["notas_sem_ler"] and r["nota_presa"] == ""
+
+
+def test_pdf_preso_nao_aparece_quando_a_pasta_sai_do_ar(tmp_path, monkeypatch):
+    from omac.notas.pasta import Varredura
+    from omac.notas.servico import ServicoNotas
+
+    pasta = tmp_path / "notas"
+    pasta.mkdir()
+    servico = ServicoNotas(lambda: str(pasta))
+    servico._ultima = Varredura(sem_acesso=["nota.pdf"])
+    servico._pasta_lida = str(pasta)
+    original = os.scandir
+
+    def scandir(caminho):
+        if Path(caminho) == pasta:
+            raise PermissionError("pasta indisponível")
+        return original(caminho)
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    assert servico.preso() == ""
 
 
 def test_segundo_inteiro_nao_e_confundido_com_pendrive_fat(tmp_path):

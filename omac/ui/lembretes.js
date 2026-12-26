@@ -7,6 +7,7 @@
 const whats = {
   aba: "enviar",
   notas: [],
+  enviadasAgora: new Set(), // marcadas nesta sessão: só elas saem da lista com o visto
   contas: [],
   destinatario: null, // contato que recebe os lembretes
   livres: { em_aberto: [], programados: [], feitos: [], padrao: "", nomes: [] },
@@ -69,7 +70,7 @@ function diasDoMes(fim = 31) {
 Object.assign(acoes, {
   "whats-aba": (alvo) => mostrarAbaWhats(alvo.dataset.aba),
   "whats-enviar": (alvo) => abrirEnvioDeNotas([Number(alvo.dataset.numero)], { umaPorVez: true }),
-  "whats-ja-enviada": (alvo) => marcarSemEnviar(Number(alvo.dataset.numero)),
+  "whats-ja-enviada": marcarSemEnviar,
   "whats-conta-editar": (alvo) => editarConta(whats.contas[Number(alvo.dataset.indice)]),
   "whats-conta-apagar": (alvo) => apagarConta(whats.contas[Number(alvo.dataset.indice)]),
   "whats-conta-paga": marcarContaPaga,
@@ -82,15 +83,17 @@ Object.assign(acoes, {
   "whats-ver-lembretes": () => verLembretesDoDia(true),
   "lb-lembrar": (alvo) => abrirEnvioDeContas(whats.contas[Number(alvo.dataset.indice)].nome),
   "lb-lembrar-todas": () => abrirEnvioDeContas(null),
-  "lb-livre-feito": (alvo) => marcarLivre(alvo.dataset.id, true, alvo),
-  "lb-livre-desfazer": (alvo) => marcarLivre(alvo.dataset.id, false),
+  "lb-livre-feito": (alvo) => marcarComConfirmacao(alvo, perguntasDoLivre(alvo.dataset.titulo), () => marcarLivre(alvo.dataset.id, true, alvo)),
+  "lb-livre-desfazer": async (alvo) => {
+    if (await perguntarMarca(alvo, false, perguntasDoLivre(alvo.dataset.titulo))) marcarLivre(alvo.dataset.id, false);
+  },
   "lb-livre-editar": (alvo) => editarLivre(alvo.dataset.id),
   "lb-livre-apagar": (alvo) => apagarLivre(alvo.dataset.id),
   "lb-livre-cancelar": limparFormularioLivre,
   "lb-repetir": (alvo) => escolherRepeticao(alvo.dataset.repetir),
   "lb-termina": (alvo) => escolherTermina(alvo.dataset.termina === "sim"),
   "lb-livre-enviar": (alvo) => abrirEnvioDeLivre(alvo.dataset.id),
-  "lb-pop-feito": marcarLivreNoLembrete,
+  "lb-pop-feito": (alvo) => marcarComConfirmacao(alvo, perguntasDoLivre(alvo.dataset.titulo), () => marcarLivreNoLembrete(alvo)),
   "whats-fechar-lembretes": () => $("#lembretes").close(),
   "whats-ir-extrato": () => { $("#lembretes").close(); irPara("relatorio", "extrato"); },
   "whats-enviar-lembrete": enviarLembrete,
@@ -141,10 +144,21 @@ async function carregarAEnviar() {
       continue;
     }
     linha.inert = true;
-    linha.saida ??= linha.animate([
-      { transform: "translateX(0)", opacity: 1 },
-      { transform: "translateX(35%)", opacity: 0 },
-    ], { duration: 220, easing: "ease-in", fill: "forwards" });
+    if (!linha.saida) {
+      // Enviada: primeiro confirma, depois sai. O PDF que sumiu da pasta só sai.
+      const enviada = whats.enviadasAgora.has(Number(linha.dataset.numero));
+      if (enviada) {
+        const ja = linha.querySelector(".lb-ja");
+        ja.innerHTML = '<svg class="ic"><use href="#i-ok"/></svg>Enviada';
+        ja.classList.add("lb-enviada");
+        marcarVisto(ja);
+      }
+      linha.saida = linha.animate([
+        { transform: "none", opacity: 1 },
+        { transform: "translateX(-.4rem)", opacity: 1, offset: .25 },
+        { transform: "translateX(60%)", opacity: 0 },
+      ], { delay: enviada ? 380 : 0, duration: 300, easing: "ease-in", fill: "forwards" });
+    }
     saidas.push(linha.saida.finished);
   }
   if (saidas.length) {
@@ -168,8 +182,11 @@ function linhaDaNotaAEnviar(n) {
   enviar.dataset.acao = "whats-enviar";
   enviar.dataset.numero = n.numero;
   enviar.setAttribute("aria-label", `Enviar a nota ${n.numero}`);
-  linha.append(dados, dinheiro(n.valor_centavos), enviar,
-    botaoIcone("whats-ja-enviada", "i-ok", `Marcar a nota ${n.numero} como já enviada`, { numero: n.numero }));
+  const ja = Object.assign(texto("button", "Já enviei", "btn btn-peq lb-ja"), { type: "button" });
+  ja.dataset.acao = "whats-ja-enviada";
+  ja.dataset.numero = n.numero;
+  ja.setAttribute("aria-label", `Já enviei a nota ${n.numero}: marcar como enviada`);
+  linha.append(dados, dinheiro(n.valor_centavos), enviar, ja);
   return linha;
 }
 
@@ -215,7 +232,7 @@ function desenharAEnviar(r, subir = false) {
   for (const el of linhas()) {
     const y = antes.get(el.dataset.chave) - el.getBoundingClientRect().top;
     if (y > 0) el.animate([{ transform: `translateY(${y}px)` }, { transform: "none" }],
-      { duration: 150, easing: "ease-out" });
+      { duration: 320, easing: "cubic-bezier(.2, .8, .2, 1)" });
   }
 }
 
@@ -228,14 +245,21 @@ function notasMudaram() {
   if (estado.view === "relatorio" && relatorio.aba === "notas") carregarNotas();
 }
 
-async function marcarSemEnviar(numero) {
+async function marcarSemEnviar(botao) {
+  const numero = Number(botao.dataset.numero);
+  const nome = botao.closest(".lb-nota").querySelector("strong").textContent;
+  if (!(await perguntarMarca(botao, true, {
+    marcar: [`Você já enviou a nota ${numero}, de ${nome}?`, "Marcar como enviada"],
+  }))) return;
   const r = await api().notas_marcar_enviada(numero, true);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
+  whats.enviadasAgora.add(numero);
   await carregarAEnviar();
   notasMudaram();
   mostrarToast(`Nota nº ${numero} marcada como enviada.`, {
     acoes: [["Desfazer", async () => {
       await api().notas_marcar_enviada(numero, false);
+      whats.enviadasAgora.delete(numero);
       await carregarAEnviar();
       notasMudaram();
     }]],
@@ -345,11 +369,23 @@ function desenharContas(r) {
   $("#contas-corpo").replaceChildren(...contas.map((c, i) => linhaDaConta(c, i, r.nome_mes_passado, hoje)));
 }
 
+const perguntasDaConta = (nome, mes) => ({
+  marcar: [`Marcar ${nome} como paga em ${nomeDoMes(mes)}?`, "Marcar como paga"],
+  desmarcar: [`Tirar o pago de ${nome} em ${nomeDoMes(mes)}?`, "Tirar o pago"],
+});
+
+/* A caixa deste mês ou o botão do mês passado (data-mes). */
 async function marcarContaPaga(caixa) {
-  const pedido = ++pedidoDeContas;
   const conta = whats.contas[Number(caixa.dataset.indice)];
   const anterior = caixa.dataset.mes;
   const mes = anterior || whats.mesContas;
+  const perguntas = perguntasDaConta(conta.nome, mes);
+  if (!anterior) return marcarComConfirmacao(caixa, perguntas, () => gravarContaPaga(caixa, conta, mes));
+  if (await perguntarMarca(caixa, true, perguntas)) return gravarContaPaga(caixa, conta, mes, anterior);
+}
+
+async function gravarContaPaga(caixa, conta, mes, anterior = "") {
+  const pedido = ++pedidoDeContas;
   const r = await api().lembretes_marcar_paga(conta.nome, mes, anterior ? true : caixa.checked);
   if (r.erro) {
     if (!anterior) caixa.checked = !caixa.checked;
@@ -358,8 +394,17 @@ async function marcarContaPaga(caixa) {
   const focada = document.activeElement === caixa;
   if (pedido === pedidoDeContas) desenharContas(r);
   else await carregarContas();
+  const agora = whats.contas.findIndex((c) => c.nome === conta.nome);
+  if (!anterior && whats.contas[agora]?.este_mes === "paga") {
+    marcarVisto($(`#contas-corpo input[data-indice="${agora}"]`)?.closest(".sit"));
+    avisarFeito(`${conta.nome}: paga.`, async () => {
+      const volta = await api().lembretes_marcar_paga(conta.nome, mes, false);
+      if (volta.erro) return mostrarToast(volta.erro, { erro: true });
+      desenharContas(volta);
+    });
+  }
   if (focada) {
-    const i = whats.contas.findIndex((c) => c.nome === conta.nome);
+    const i = agora;
     $(`#contas-corpo input[data-indice="${i}"]`)?.focus({ preventScroll: true });
   }
   if (anterior) mostrarToast(`${conta.nome} marcada como paga em ${r.nome_mes_passado.toLowerCase()}.`, {
@@ -517,6 +562,7 @@ function circuloDoLivre(l, acao) {
   const ok = Object.assign(document.createElement("input"), { type: "checkbox" });
   ok.dataset.acao = acao;
   ok.dataset.id = l.id;
+  ok.dataset.titulo = l.titulo;
   ok.setAttribute("aria-label", `“${l.titulo}”: feito`);
   circulo.append(ok, texto("span", "", "lb-visto"));
   return circulo;
@@ -532,10 +578,18 @@ function corpoDoLivre(l, feito, quando) {
 }
 
 function mostrarFeito(botao) {
-  if (botao.type !== "checkbox") botao.setAttribute("aria-pressed", "true");
+  if (botao.type !== "checkbox") {
+    botao.setAttribute("aria-pressed", "true");
+    marcarVisto(botao);
+  }
   botao.closest("li")?.classList.add("lb-feito");
   if (!semAnimacao()) return new Promise((pronto) => setTimeout(pronto, 400));
 }
+
+const perguntasDoLivre = (titulo) => ({
+  marcar: [`Marcar “${titulo}” como feito?`, "Marcar como feito"],
+  desmarcar: [`Tirar o feito de “${titulo}”?`, "Tirar o feito"],
+});
 
 /* Feito na janela: some até a próxima vez. Clicar de novo desfaz. */
 async function marcarLivreNoLembrete(botao) {
@@ -554,11 +608,13 @@ async function marcarLivreNoLembrete(botao) {
 async function marcarPagaNoLembrete(botao) {
   const conta = whats.lembrete.contas[Number(botao.dataset.indice)];
   const paga = botao.getAttribute("aria-pressed") !== "true";
+  if (!(await perguntarMarca(botao, paga, perguntasDaConta(conta.nome, conta.mes)))) return;
   const r = await api().lembretes_marcar_paga(conta.nome, conta.mes, paga);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   conta.paga = paga;
   botao.setAttribute("aria-pressed", String(paga));
   botao.closest("li").classList.toggle("paga", paga);
+  if (paga) marcarVisto(botao);
   if (whats.contas.length) desenharContas(r);
   const abertas = whats.lembrete.contas.filter((c) => !c.paga);
   if (abertas.length) {
@@ -588,8 +644,10 @@ async function enviarLembrete() {
 /* ---------- Widget do Início ---------- */
 
 async function marcarContaPagaNoInicio(botao) {
+  if (!(await perguntarMarca(botao, true, perguntasDaConta(botao.dataset.nome, botao.dataset.mes)))) return;
   const r = await api().lembretes_marcar_paga(botao.dataset.nome, botao.dataset.mes, true);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
+  await mostrarFeito(botao);
   mostrarToast(`${botao.dataset.nome} marcada como paga.`, {
     acoes: [["Desfazer", async () => {
       await api().lembretes_marcar_paga(botao.dataset.nome, botao.dataset.mes, false);
@@ -601,6 +659,7 @@ async function marcarContaPagaNoInicio(botao) {
 
 acoes["ini-conta-paga"] = marcarContaPagaNoInicio;
 acoes["ini-livre-feito"] = async (botao) => {
+  if (!(await perguntarMarca(botao, true, perguntasDoLivre(botao.dataset.titulo)))) return;
   const r = await api().lembretes_marcar_feito(botao.dataset.id, true);
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   await mostrarFeito(botao);
@@ -661,6 +720,7 @@ registrarWidget("lembretes", {
         const b = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-peq btn-feito" });
         b.dataset.acao = "ini-livre-feito";
         b.dataset.id = l.id;
+        b.dataset.titulo = l.titulo;
         b.setAttribute("aria-label", `${l.titulo}: feito`);
         b.innerHTML = '<svg class="ic"><use href="#i-ok"/></svg><span>Feito</span>';
         li.append(t, b);
@@ -771,6 +831,7 @@ function itemDeLivre(l, feito, programado = false) {
   if (feito) {
     const volta = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-peq" });
     volta.dataset.acao = "lb-livre-desfazer";
+    volta.dataset.titulo = l.titulo;
     volta.dataset.id = l.id;
     volta.innerHTML = '<svg class="ic"><use href="#i-atualizar"/></svg><span>Desfazer</span>';
     volta.setAttribute("aria-label", `Voltar “${l.titulo}” para em aberto`);

@@ -1,8 +1,8 @@
 /* OMAC — Extrato bancário */
-#ext-resumo { align-items: center; gap: .9rem 2.5rem; }
+#ext-resumo { align-items: center; gap: var(--space-4) var(--space-8); }
 .ext-fluxos {
   flex: 1 1 23rem; display: grid; grid-template-columns: auto minmax(2rem, 1fr) auto;
-  align-items: center; gap: .5rem .8rem; color: var(--texto-2); font-size: .9rem;
+  align-items: center; gap: var(--space-2) var(--space-3); color: var(--texto-2); font-size: .9375rem;
 }
 .ext-fluxos strong { color: var(--texto); font-variant-numeric: tabular-nums; text-align: right; }
 .ext-trilho { height: .75rem; border-radius: 99px; background: var(--cel); }
@@ -10,16 +10,16 @@
 #ext-saldo { font-size: 1.7rem; }
 #ext-preencher-cartao[aria-pressed="true"] .faixa-acao { text-decoration: none; }
 .ext-filtros { align-self: flex-start; }
-.ext-filtros .escolha { flex: 0 1 auto; padding-inline: .9rem; }
+.ext-filtros .escolha { flex: 0 1 auto; padding-inline: var(--space-4); }
 
 .ext-dia { font-variant-numeric: tabular-nums; }
 .ext-dia h3, .ext-dia li {
-  display: flex; align-items: center; justify-content: space-between; gap: .45rem 1rem;
-  margin: 0; padding: .6rem .5rem; border-bottom: 1px solid var(--linha);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4);
+  margin: 0; padding: var(--space-2); border-bottom: 1px solid var(--linha);
 }
 .ext-dia h3 {
   position: sticky; top: var(--topo); z-index: 2; flex-wrap: wrap;
-  font-size: .9rem; background: var(--cel); font-weight: 650;
+  font-size: .9375rem; background: var(--cel); font-weight: 650;
 }
 .topo-solto .ext-dia h3 { top: 0; }
 .ext-dia h3 span { margin-left: auto; color: var(--texto-2); font-weight: 500; white-space: nowrap; }
@@ -27,34 +27,35 @@
 .ext-dia li:hover, #regras-corpo li:hover { background: var(--passar); }
 .ext-dia li > div { min-width: 0; overflow-wrap: anywhere; }
 .ext-dia strong, #regras-corpo strong { font-weight: 600; }
-.ext-dia small { display: block; color: var(--texto-3); font-size: .84rem; }
-.ext-pendente { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .65rem; font-size: .82rem; }
+.ext-dia small { display: block; color: var(--texto-3); font-size: .8125rem; }
+.ext-pendente { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); font-size: .8125rem; }
 .ext-pendente span { color: var(--aviso-texto); }
 .ext-pendente button { scroll-margin-top: calc(var(--topo) + 4rem); }
 .valor-entrada, .valor-saida { white-space: nowrap; }
 .valor-entrada { color: var(--ok); }
 .valor-saida { color: var(--erro); }
-.ext-nada { text-align: center; color: var(--texto-2); padding: 2rem 1rem; }
+.ext-nada { text-align: center; color: var(--texto-2); padding: var(--space-8) var(--space-4); }
 [data-contraste="alto"] :is(.valor-entrada, .valor-saida) { color: var(--texto); }
 
 /* Regras */
-#ext-regras { gap: 1.5rem; }
+#ext-regras { gap: var(--space-6); }
 #ext-regras h2 { font-size: 1.05rem; }
-.form-regra, #regras-corpo section { display: grid; gap: .6rem; }
-.form-regra-campos, .form-regra-campos > div { display: flex; align-items: center; gap: .55rem; }
+.form-regra, #regras-corpo section { display: grid; gap: var(--space-2); }
+.form-regra-campos, .form-regra-campos > div { display: flex; align-items: center; gap: var(--space-2); }
 .form-regra-campos, .form-regra-acoes { flex-wrap: wrap; }
 .form-regra-campos label { flex: none; }
 .form-regra-campos .campo-texto { flex: 1 1 14rem; min-width: min(100%, 16rem); }
 .form-regra-campos .campo-texto:first-child { flex-basis: 18rem; }
 .form-regra-campos input { min-width: 0; }
-.form-regra-campos .select { margin-right: -.5rem; }
-#regras-corpo { display: grid; gap: 1.5rem; }
+.form-regra-campos .select { margin-right: calc(var(--space-2) * -1); }
+#regras-corpo { display: grid; gap: var(--space-6); }
 #regras-corpo h2 { color: var(--acento); }
 #regras-corpo li {
-  display: grid; grid-template-columns: 1fr 1.5rem 1fr auto; align-items: center; gap: .75rem;
-  padding: .35rem .25rem; border-bottom: 1px solid var(--linha); overflow-wrap: anywhere;
+  display: grid; grid-template-columns: 1fr 1.5rem 1fr auto; align-items: center; gap: var(--space-3);
+  padding: var(--space-1) var(--recuo-linha); border-bottom: 1px solid var(--linha); overflow-wrap: anywhere;
 }
+#regras-corpo li > div { margin-right: calc(var(--space-2) * -1); } /* os ícones já têm a sobra deles */
 .regra-seta { color: var(--texto-3); font-size: 1.15rem; text-align: center; }
-.form-acoes { display: flex; gap: .6rem; flex-wrap: wrap; }
-.regras-arquivo { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.form-acoes { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.regras-arquivo { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .regras-arquivo .dica { flex: 1 1 18rem; }

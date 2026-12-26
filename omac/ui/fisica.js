@@ -72,7 +72,7 @@ function arrastar(el, { comecar, mover, soltar, folga = 5 }) {
         andou = true;
         el.setPointerCapture(e.pointerId);
       }
-      rastro.push([m.timeStamp, m.clientX]);
+      rastro.push([m.timeStamp, m.clientX, m.clientY]);
       rastro = rastro.filter((p) => m.timeStamp - p[0] < 90);
       mover(dx, dy, m);
     };
@@ -88,7 +88,7 @@ function arrastar(el, { comecar, mover, soltar, folga = 5 }) {
         el.addEventListener("click", engolir, { capture: true, once: true });
         setTimeout(() => el.removeEventListener("click", engolir, true), 0);
       }
-      soltar?.({ andou, vx: dt ? (b[1] - a[1]) / dt : 0, e: u });
+      soltar?.({ andou, vx: dt ? (b[1] - a[1]) / dt : 0, vy: dt ? (b[2] - a[2]) / dt : 0, e: u });
     };
     // Na janela, e não no elemento: um primeiro movimento rápido já sai de cima dele.
     window.addEventListener("pointermove", mexeu);

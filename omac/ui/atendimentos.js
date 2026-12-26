@@ -213,6 +213,17 @@ function passaNoFiltro(a) {
   return ficha.pesquisa.passa(a);
 }
 
+/* A barra de valores. Cada parte leva a fração dela (soma 1) em vez dos centavos: assim, sem valor nenhum, as
+ * cores encolhem até sumir e sobra o fundo neutro. Com centavos, a barra ficaria cheia até o último instante. */
+function desenharBarraDaFicha(barra, valores) {
+  const total = valores.reduce((soma, v) => soma + v, 0);
+  barra.classList.toggle("vazia", !total);
+  valores.forEach((v, i) => {
+    barra.children[i].classList.toggle("tem", v > 0);
+    barra.children[i].style.flexGrow = total ? v / total : 0;
+  });
+}
+
 function desenharFicha() {
   const t = ficha.totais;
   const vazio = ficha.atendimentos.length === 0;
@@ -222,12 +233,8 @@ function desenharFicha() {
   $("#pg-a-receber").replaceChildren(dinheiroCurto(t.a_receber_centavos));
   $("#pg-nao-pago").replaceChildren(dinheiroCurto(t.nao_pago_centavos));
   $("#pg-sem-nota").textContent = String(t.sem_nota);
-  [t.recebido_centavos, t.a_receber_centavos, t.nao_pago_centavos].forEach((v, i) => {
-    const parte = $("#pg-prop").children[i];
-    parte.hidden = !v;
-    parte.style.flexGrow = v || 0;
-  });
-  $("#pg-resumo").hidden = vazio;
+  $("#pg-nao-pago").classList.toggle("zerado", !t.nao_pago_centavos);
+  desenharBarraDaFicha($("#pg-prop"), [t.recebido_centavos, t.a_receber_centavos, t.nao_pago_centavos]);
   $("#pg-filtros-linha").hidden = vazio;
   $("#pg-caixa").hidden = vazio;
   $("#pg-vazio").hidden = !vazio;
@@ -452,9 +459,19 @@ async function confirmarPagamento(e) {
     return;
   }
   $("#pg-pagar").close();
+  const eraPago = a.situacao === "pago"; // só mudou o dia
+  const de = $(a.situacao === "nao_pago" ? "#pg-nao-pago" : "#pg-a-receber");
   aplicarFicha(r);
-  $(`#pg-corpo tr[data-id="${a.id}"] .sit-pago`)?.classList.add("sit-carimbo");
+  if (!eraPago) {
+    marcarVisto($(`#pg-corpo tr[data-id="${a.id}"] .sit-pago`));
+    avisarFeito(`${a.nome}: pago.`, async () => {
+      const volta = await api().atendimentos_marcar_pago(a.id, false, ficha.ano, ficha.mes, ficha.lista);
+      if (volta.erro) return mostrarToast(volta.erro, { erro: true });
+      aplicarFicha(volta);
+    });
+  }
   document.querySelector(`[data-acao="${foco.dataset.acao}"][data-id="${a.id}"]`)?.focus();
+  if (!eraPago) passarDinheiro(a.valor_centavos, de, $("#pg-recebido")); // por último: o foco pode rolar a folha
 }
 
 async function usarDataDaNota(botao) {
@@ -631,7 +648,7 @@ function abrirAtendimento(a) {
  * lista aberta ou o próprio atendimento em edição fica parado até fechar. Sem espaço (janela
  * estreita ou texto grande), ela abre no meio, como as outras. */
 
-const cabeAoLado = () => innerWidth / (16 * estado.cfg.escala_fonte) >= 68;
+const cabeAoLado = () => innerWidth / (16 * estado.cfg.escala_fonte) >= 72; // menos que isso, a tabela rolaria para o lado
 
 function abrirJanelaDoAtendimento() {
   const janela = $("#pg-atendimento");
@@ -743,7 +760,7 @@ function nomeDaLista(id) {
 }
 
 function desenharListas() {
-  $("#pg-listas-abas").replaceChildren(...ficha.listas.map((l) => {
+  refazerOpcoes($("#pg-listas-abas"), ficha.listas.map((l) => {
     const aba = Object.assign(document.createElement("button"), { type: "button", className: "escolha pg-lista" });
     aba.setAttribute("role", "tab");
     aba.setAttribute("aria-selected", String(l.id === ficha.lista));

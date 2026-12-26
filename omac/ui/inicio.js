@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const inicio = { painel: null, editando: false, arrastando: null };
+const inicio = { painel: null, editando: false, arrastando: false, redesenhar: false };
 
 modulos.inicio = {
   aoMostrar: carregarInicio,
@@ -17,27 +17,21 @@ modulos.inicio = {
   aoMudarValores: () => { if (inicio.painel && estado.view === "inicio") desenharInicio(); },
   ligar() {
     const grade = $("#ini-grade");
-    grade.addEventListener("dragstart", (e) => {
-      const cartao = e.target.closest(".ini-cartao");
-      if (!inicio.editando || !cartao) return;
-      inicio.arrastando = cartao.dataset.id;
-      cartao.classList.add("ini-arrastando");
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", cartao.dataset.id);
-    });
-    grade.addEventListener("dragover", (e) => {
-      if (inicio.arrastando) e.preventDefault();
-    });
-    grade.addEventListener("drop", (e) => {
-      const alvo = e.target.closest(".ini-cartao");
-      e.preventDefault();
-      if (alvo && inicio.arrastando && alvo.dataset.id !== inicio.arrastando) {
-        moverCartaoPara(inicio.arrastando, alvo.dataset.id);
-      }
-    });
-    grade.addEventListener("dragend", () => {
-      inicio.arrastando = null;
-      $$(".ini-arrastando").forEach((c) => c.classList.remove("ini-arrastando"));
+    const cartoes = () => [...grade.querySelectorAll(":scope > .ini-cartao")];
+    ordenar(grade, {
+      ativo: () => inicio.editando,
+      pegar: (e) => !e.target.closest(".ini-ferramentas, input, select, textarea") && e.target.closest(".ini-cartao"),
+      lugares: (item) => [...cartoes().filter((c) => c !== item), null].map((antes) => ({ pai: grade, antes })),
+      andam: cartoes,
+      rola: $("#conteudo"),
+      aoLevantar: () => { inicio.arrastando = true; },
+      aoSoltar: (mudou) => {
+        if (mudou) guardarOrdemDaTela(cartoes());
+      },
+      aoPousar: () => {
+        inicio.arrastando = false;
+        if (inicio.redesenhar) desenharInicio();
+      },
     });
   },
 };
@@ -78,6 +72,7 @@ async function restaurarCartoes() {
   const r = await api().salvar_config({ inicio_cartoes: [] });
   if (r.erro) return mostrarToast(r.erro, { erro: true });
   estado.cfg.inicio_cartoes = r.inicio_cartoes;
+  ultimosDesenhos.delete("inicio"); // a ordem mudou só na tela: o painel pode vir igual ao último desenhado
   carregarInicio();
 }
 
@@ -100,11 +95,18 @@ function moverCartao(id, passo) {
   $(`.ini-cartao[data-id="${id}"] [data-acao="${passo < 0 ? "ini-subir" : "ini-descer"}"]`)?.focus();
 }
 
-function moverCartaoPara(id, alvoId) {
-  const lista = inicio.painel.cartoes.filter((c) => c.id !== id);
-  const cartao = inicio.painel.cartoes.find((c) => c.id === id);
-  lista.splice(lista.findIndex((c) => c.id === alvoId), 0, cartao);
-  salvarCartoes(lista);
+/* Depois de arrastar, a tela é a verdade. Um widget sem desenho nesta tela fica onde estava. */
+function guardarOrdemDaTela(cartoes) {
+  const porId = new Map(inicio.painel.cartoes.map((c) => [c.id, c]));
+  const naTela = cartoes.map((c) => c.dataset.id);
+  const fila = naTela.map((id) => porId.get(id));
+  inicio.painel.cartoes = inicio.painel.cartoes.map((c) => (naTela.includes(c.id) ? fila.shift() : c));
+  mudarConfig({ inicio_cartoes: inicio.painel.cartoes });
+  // Sem redesenhar (cortaria o encaixe): só as setas da primeira e do último mudam.
+  cartoes.forEach((c, i) => {
+    c.querySelector('[data-acao="ini-subir"]').disabled = i === 0;
+    c.querySelector('[data-acao="ini-descer"]').disabled = i === cartoes.length - 1;
+  });
 }
 
 function trocarCartao(id, campo) {
@@ -115,6 +117,9 @@ function trocarCartao(id, campo) {
 /* ---------- Desenho ---------- */
 
 function desenharInicio() {
+  // Chegou algo novo com um cartão no ar: desenha quando ele pousar.
+  inicio.redesenhar = inicio.arrastando;
+  if (inicio.arrastando) return;
   const hoje = new Date();
   const hora = hoje.getHours();
   const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
@@ -144,7 +149,6 @@ function montarCartao(c, posicao, total) {
   sec.classList.toggle("ini-largo", c.largo);
   sec.classList.toggle("ini-escondido", !c.visivel);
   sec.setAttribute("aria-labelledby", `ini-t-${c.id}`);
-  sec.draggable = inicio.editando;
 
   const cab = Object.assign(document.createElement("header"), { className: "ini-cab" });
   const h2 = Object.assign(document.createElement("h2"), { id: `ini-t-${c.id}` });
@@ -256,7 +260,7 @@ function linhasDeAviso(itens) {
   ul.append(...itens.map(([frase, view, aba]) => {
     const b = Object.assign(document.createElement("button"), { type: "button", className: "ini-aviso" });
     const [, numero, resto] = /^(\d+) (.+)$/.exec(frase) || [];
-    const icone = aba === "enviar" ? "i-whats" : ICONE_DO_AVISO[view] || "i-sino";
+    const icone = aba === "enviar" ? "i-whats" : aba === "contas" ? "i-conta" : ICONE_DO_AVISO[view] || "i-sino";
     b.innerHTML = `<span class="ini-aviso-icone"><svg class="ic"><use href="#${icone}"/></svg></span>`;
     b.append(texto("span", numero ? resto[0].toUpperCase() + resto.slice(1) : frase, "ini-aviso-texto"));
     if (numero) b.append(texto("b", numero));

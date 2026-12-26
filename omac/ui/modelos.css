@@ -1,41 +1,44 @@
 /* OMAC — Modelos */
 .md-busca { max-width: 26rem; }
 .md-lista {
-  list-style: none; margin: 0; padding: .6rem 0;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 2.2rem 1rem;
+  list-style: none; margin: 0; padding: var(--space-2) 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--space-8) var(--space-4);
 }
-.md-cartao { display: flex; flex-direction: column; align-items: center; gap: .3rem; min-width: 0; text-align: center; }
+.md-cartao { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); min-width: 0; text-align: center; }
 .md-folha, .md-adicionar {
   width: 9rem; aspect-ratio: 210 / 297; padding: 0; border: 0; background: none;
-  border-radius: var(--raio-p); margin-bottom: .55rem; transition: transform .15s var(--mola-calma);
+  border-radius: var(--raio-m); transition: transform .15s var(--mola-calma);
 }
 .md-folha { display: grid; filter: drop-shadow(0 .25rem .45rem var(--linha)); }
 .md-folha:enabled:is(:hover, :focus-visible) { transform: translateY(-.1875rem); }
 .md-folha:disabled { cursor: default; opacity: .55; }
 .md-papel {
-  position: relative; display: flex; flex-direction: column; gap: .36rem;
-  padding: 1.6rem 1.1rem .8rem; border: 1px solid var(--solido-borda); background: var(--solido);
+  position: relative; display: flex; flex-direction: column; gap: var(--space-1);
+  padding: var(--space-6) var(--space-4) var(--space-3); border: 1px solid var(--solido-borda); background: var(--solido);
   clip-path: polygon(0 0, calc(100% - 1.65rem) 0, 100% 1.65rem, 100% 100%, 0 100%);
-  border-radius: var(--raio-p) 0 var(--raio-p) var(--raio-p);
+  border-radius: var(--raio-m) 0 var(--raio-m) var(--raio-m);
 }
 .md-papel::after {
   content: ""; position: absolute; top: -1px; right: -1px; width: 1.65rem; height: 1.65rem;
-  background: var(--solido-2); border-radius: 0 0 0 var(--raio-p); box-shadow: 0 .12rem .25rem var(--linha);
+  background: var(--solido-2); border-radius: 0 0 0 var(--raio-m); box-shadow: 0 .12rem .25rem var(--linha);
 }
-.md-papel i { height: .18rem; background: var(--rolagem); border-radius: var(--raio-p); }
-.md-papel i:first-child { height: .34rem; background: var(--acento); margin-bottom: .55rem; }
-.md-papel i:nth-child(5) { margin-bottom: .6rem; }
+.md-capa { padding: 0; background: #fff; }
+.md-capa img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: inherit; }
+.md-capa .md-tipo { position: absolute; left: .6rem; bottom: .6rem; color: #fff; background: #a33021; }
+.md-sem-capa { align-items: center; }
+.md-sem-capa > .ic { width: 2.6rem; height: 2.6rem; margin-top: 2.2rem; color: var(--texto-3); }
+.md-sem-capa .md-tipo { align-self: center; }
 .md-tipo {
-  align-self: flex-start; margin-top: auto; padding: .14rem .52rem; border-radius: var(--raio-p);
-  font-size: .72rem; font-weight: 800; letter-spacing: .03em; color: var(--acento); background: var(--acento-suave);
+  align-self: flex-start; margin-top: auto; padding: var(--space-05) var(--space-2); border-radius: var(--raio-m);
+  font-size: .75rem; font-weight: 800; letter-spacing: .03em; color: var(--acento); background: var(--acento-suave);
 }
 .md-pdf { color: var(--erro); background: color-mix(in srgb, var(--nao-pago) 15%, transparent); }
 .md-titulo { font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
-.md-original { max-width: 100%; font-size: .8rem; color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.md-sumiu { font-size: .85rem; color: var(--erro); }
-.md-acoes { display: flex; align-items: center; gap: .15rem; margin-top: auto; padding-top: .3rem; }
+.md-original { max-width: 100%; font-size: .8125rem; color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-sumiu { font-size: .875rem; color: var(--erro); }
+.md-acoes { display: flex; align-items: center; gap: var(--space-05); margin-top: auto; }
 .md-adicionar {
-  display: grid; justify-items: center; align-content: center; gap: .5rem; padding: 1rem;
+  display: grid; justify-items: center; align-content: center; gap: var(--space-2); padding: var(--space-4);
   border: 2px dashed var(--rolagem-forte); color: var(--texto-2); font-weight: 600;
 }
 .md-adicionar .ic { width: 1.6rem; height: 1.6rem; }
@@ -48,8 +51,8 @@
 
 /* Janela */
 .md-arquivo {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; min-height: 2.6rem;
-  padding: .35rem .45rem .35rem .8rem; border-radius: var(--raio-p);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--altura);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-radius: var(--raio-m);
   background: var(--campo);
 }
 .md-arquivo > .ic { flex: none; color: var(--texto-3); }

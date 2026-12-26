@@ -41,6 +41,32 @@ async function carregarModelos() {
 function aplicarModelos(r) {
   modelosEstado.lista = r.modelos;
   desenharModelos();
+  carregarCapas();
+}
+
+/* A primeira página de cada PDF, uma por vez e só depois da lista na tela. A imagem fica guardada
+ * aqui até o arquivo ser trocado; "" = não deu para desenhar (fica o ícone). */
+const capas = new Map();
+let pedidoDeCapas = 0;
+
+async function carregarCapas() {
+  const pedido = ++pedidoDeCapas;
+  for (const m of modelosEstado.lista.filter((x) => x.extensao === "pdf" && x.existe && !capas.has(x.id))) {
+    const r = await api().modelos_capa(m.id);
+    if (pedido !== pedidoDeCapas) return;
+    capas.set(m.id, r.capa || "");
+    const papel = document.querySelector(`#md-lista .md-folha[data-id="${m.id}"] .md-papel`);
+    if (papel) desenharCapa(papel, m);
+  }
+}
+
+function desenharCapa(papel, m) {
+  const capa = m.extensao === "pdf" ? capas.get(m.id) : "";
+  papel.classList.toggle("md-capa", !!capa);
+  papel.classList.toggle("md-sem-capa", !capa);
+  papel.querySelector(".md-desenho")?.remove();
+  if (capa) papel.prepend(Object.assign(new Image(), { className: "md-desenho", src: capa, alt: "", draggable: false }));
+  else papel.insertAdjacentHTML("afterbegin", '<svg class="ic md-desenho"><use href="#i-texto"/></svg>');
 }
 
 function desenharModelos() {
@@ -84,13 +110,7 @@ function cartaoDeModelo(m) {
   abrir.title = "Abrir uma cópia";
   const papel = texto("span", "", "md-papel");
   papel.setAttribute("aria-hidden", "true");
-  // A mesma folha mantém o desenho quando a pesquisa muda a ordem.
-  const desenho = [...m.id].reduce((n, letra) => n + letra.charCodeAt(0), 0);
-  for (let i = 0; i < 10; i++) {
-    const linha = document.createElement("i");
-    linha.style.width = `${i % 4 === 0 ? 35 + desenho % 24 : 72 + (desenho * (i + 1)) % 29}%`;
-    papel.append(linha);
-  }
+  desenharCapa(papel, m);
   const tipo = texto("span", m.extensao.toUpperCase(), "md-tipo");
   if (m.tipo === "PDF") tipo.classList.add("md-pdf");
   tipo.title = m.tipo;
@@ -168,6 +188,7 @@ async function salvarModelo(e) {
     return;
   }
   $("#md-modelo").close();
+  capas.delete(r.id); // o arquivo pode ter mudado
   aplicarModelos(r);
   mostrarToast(editando ? "Modelo alterado." : "Modelo adicionado. Já dá para imprimir.");
 }

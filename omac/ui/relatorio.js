@@ -255,7 +255,7 @@ async function marcarNotasEnviadas(numeros, { daEscolha = false, proxima = false
   if (r.erro) return erroDaJanela(op, r.erro);
   const registro = await registrarEnvioDaJanela(op);
   if (registro) document.dispatchEvent(new CustomEvent("omac-historico-mudou"));
-  numeros.forEach((n) => notasEstado.enviadas.add(n));
+  numeros.forEach((n) => { notasEstado.enviadas.add(n); whats.enviadasAgora.add(n); });
   if (daEscolha) limparSelecao();
   if (notasEstado.dados) desenharNotas();
   // Sem a lista nova, não oferece a próxima: poderia ser esta mesma, que já foi.
@@ -278,7 +278,7 @@ async function marcarNotasEnviadas(numeros, { daEscolha = false, proxima = false
     acoes: [["Desfazer", async () => {
       await api().notas_marcar_enviadas(numeros, false);
       if (registro) await api().mensagens_desfazer_registro(registro.id);
-      numeros.forEach((n) => notasEstado.enviadas.delete(n));
+      numeros.forEach((n) => { notasEstado.enviadas.delete(n); whats.enviadasAgora.delete(n); });
       if (notasEstado.dados) desenharNotas();
       carregarAEnviar();
     }]],

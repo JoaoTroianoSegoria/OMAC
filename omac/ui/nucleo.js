@@ -103,6 +103,7 @@ function aplicarConfig() {
   const html = document.documentElement;
   const escuro = c.tema === "escuro" || (c.tema === "sistema" && temaEscuroSistema.matches);
   html.dataset.tema = escuro ? "escuro" : "claro";
+  html.dataset.cor = c.cor || "verde"; // cores.css
   html.dataset.visual = c.visual;
   html.dataset.lente = c.roda_lente; // a bolinha do mês na roda (roda.js)
   html.style.setProperty("--escala", c.escala_fonte);
@@ -506,6 +507,14 @@ function valorParaCampo(centavos) {
 
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
+/* Troca os botões de uma barra de opções (com data-id) sem o teclado perder o lugar.
+ * O id da primeira lista de Atendimentos é vazio. */
+function refazerOpcoes(caixa, botoes) {
+  const foco = caixa.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  caixa.replaceChildren(...botoes);
+  if (foco !== null) botoes.find((b) => b.dataset.id === foco)?.focus({ preventScroll: true });
+}
+
 /* ---------- Peças dos widgets do Início ---------- */
 
 function texto(tag, conteudo, classe = "") {
@@ -651,13 +660,19 @@ function escolherAcao(texto, rotuloSim, rotuloOutro = "") {
   });
 }
 
+/* A pergunta de todo "marcar como feito" (e de desmarcar). Desistiu: o foco volta para o botão. */
+async function perguntarMarca(alvo, marcar, perguntas) {
+  const sim = await confirmarAcao(...(marcar ? perguntas.marcar : perguntas.desmarcar));
+  if (!sim) alvo.focus();
+  return sim;
+}
+
 /* Caixa de marcar que pede confirmação: o clique já trocou a marca, então ela volta até a
  * pessoa confirmar. `fazer(marcar)` grava; se der erro, a caixa fica como estava. */
 async function marcarComConfirmacao(caixa, perguntas, fazer) {
   const marcar = caixa.checked;
   caixa.checked = !marcar;
-  const [texto, rotulo] = marcar ? perguntas.marcar : perguntas.desmarcar;
-  if (!(await confirmarAcao(texto, rotulo))) return caixa.focus();
+  if (!(await perguntarMarca(caixa, marcar, perguntas))) return;
   caixa.checked = marcar;
   await fazer(marcar);
   // A lista se redesenha: o foco volta para a mesma caixa, para seguir com o teclado.
@@ -697,7 +712,11 @@ function ligarEventos() {
   });
 
   $$(".escolhas[data-config] .escolha").forEach((b) => b.addEventListener("click", () => {
-    mudarConfig({ [b.closest(".escolhas").dataset.config]: b.dataset.valor });
+    const qual = b.closest(".escolhas").dataset.config;
+    const mudar = () => mudarConfig({ [qual]: b.dataset.valor });
+    if (!["tema", "cor"].includes(qual) || estado.cfg[qual] === b.dataset.valor) return mudar();
+    const r = b.getBoundingClientRect();
+    espalharCor(mudar, r.left + r.width / 2, r.top + r.height / 2);
   }));
   $$("[data-config-bool]").forEach((b) => b.addEventListener("click", () => {
     mudarConfig({ [b.dataset.configBool]: !estado.cfg[b.dataset.configBool] });

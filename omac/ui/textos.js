@@ -68,7 +68,7 @@ const medirTextos = new ResizeObserver((entradas) => requestAnimationFrame(() =>
 function desenharComandos() {
   medirTextos.disconnect();
   const cat = categoriaAtual();
-  $("#lb-categorias").replaceChildren(...textos.categorias.map((c) => {
+  refazerOpcoes($("#lb-categorias"), textos.categorias.map((c) => {
     const b = Object.assign(document.createElement("button"), { type: "button", className: "escolha" });
     b.dataset.acao = "lb-categoria";
     b.dataset.id = c.id;
