@@ -213,6 +213,17 @@ function passaNoFiltro(a) {
   return ficha.pesquisa.passa(a);
 }
 
+/* A barra de valores. Cada parte leva a fração dela (soma 1) em vez dos centavos: assim, sem valor nenhum, as
+ * cores encolhem até sumir e sobra o fundo neutro. Com centavos, a barra ficaria cheia até o último instante. */
+function desenharBarraDaFicha(barra, valores) {
+  const total = valores.reduce((soma, v) => soma + v, 0);
+  barra.classList.toggle("vazia", !total);
+  valores.forEach((v, i) => {
+    barra.children[i].classList.toggle("tem", v > 0);
+    barra.children[i].style.flexGrow = total ? v / total : 0;
+  });
+}
+
 function desenharFicha() {
   const t = ficha.totais;
   const vazio = ficha.atendimentos.length === 0;
@@ -222,12 +233,8 @@ function desenharFicha() {
   $("#pg-a-receber").replaceChildren(dinheiroCurto(t.a_receber_centavos));
   $("#pg-nao-pago").replaceChildren(dinheiroCurto(t.nao_pago_centavos));
   $("#pg-sem-nota").textContent = String(t.sem_nota);
-  [t.recebido_centavos, t.a_receber_centavos, t.nao_pago_centavos].forEach((v, i) => {
-    const parte = $("#pg-prop").children[i];
-    parte.hidden = !v;
-    parte.style.flexGrow = v || 0;
-  });
-  $("#pg-resumo").hidden = vazio;
+  $("#pg-nao-pago").classList.toggle("zerado", !t.nao_pago_centavos);
+  desenharBarraDaFicha($("#pg-prop"), [t.recebido_centavos, t.a_receber_centavos, t.nao_pago_centavos]);
   $("#pg-filtros-linha").hidden = vazio;
   $("#pg-caixa").hidden = vazio;
   $("#pg-vazio").hidden = !vazio;

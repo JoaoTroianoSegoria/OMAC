@@ -7,9 +7,15 @@
 /* Sem espaço ao lado dos filtros, a pesquisa fica com uma linha só dela em vez de espremer. */
 @container folha (max-width: 42rem) { .pg-barra .caixa-pesquisa { max-width: none; flex-basis: 100%; } }
 .duvida { width: var(--altura-mini); height: var(--altura-mini); background: var(--campo); font-weight: 700; font-size: .875rem; }
-#pg-resumo .cartao:nth-child(3) .cartao-valor { color: var(--erro); }
+#pg-resumo .cartao:nth-child(3) .cartao-valor:not(.zerado) { color: var(--erro); }
 #pg-resumo .cartao:nth-child(4) { margin-left: auto; text-align: right; }
-#pg-resumo .prop { flex: 1 0 100%; }
+/* A barra continua no lugar sem valor nenhum: as cores encolhem e fica o tom neutro das barras de abas.
+ * O espaço entre as partes é margem, e não gap, para a parte zerada não deixar um vão. */
+#pg-prop { flex: 1 0 100%; gap: 0; transition: background-color .5s var(--mola-calma); }
+#pg-prop.vazia { background-color: var(--campo); }
+#pg-prop i { transition: flex-grow .5s var(--mola-calma), margin-left .5s var(--mola-calma); }
+#pg-prop .tem ~ .tem { margin-left: 3px; }
+[data-contraste="alto"] #pg-prop.vazia { box-shadow: inset 0 0 0 2px var(--solido-borda); }
 
 /* A situação: a etiqueta inteira marca como pago (a caixa de verdade fica por baixo). */
 .sit {

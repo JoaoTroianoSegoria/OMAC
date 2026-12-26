@@ -321,6 +321,7 @@ Para criar um módulo: uma pasta em `omac/` com a classe da API (herdando de `Ap
 
 ## Próximos passos
 
+- [x] **Valores e barra sempre no lugar em Atendimentos:** a lista vazia mostra R$ 0,00 e a barra neutra, e as cores deslizam ao trocar de lista (2.2.2).
 - [x] **Barras de abas e filtros sempre deslizam** até a opção escolhida, e o teclado não perde o lugar nas que são refeitas (2.2.1).
 - [x] **Arrastar como no celular** no Início e no menu lateral: o item segue o mouse e os outros abrem espaço (2.2.0).
 - [x] **Aviso de atualização só do que é novo**, inclusive da versão final para quem está num teste (2.1.2).

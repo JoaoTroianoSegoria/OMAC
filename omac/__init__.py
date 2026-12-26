@@ -1,6 +1,6 @@
 """OMAC — Organizador Mensal de Arquivos Contábeis."""
 
-__version__ = "2.2.1"
+__version__ = "2.2.2"
 REPOSITORIO = "JoaoTroianoSegoria/OMAC"
 APP_NOME = "OMAC"
 APP_NOME_COMPLETO = "Organizador Mensal de Arquivos Contábeis"
