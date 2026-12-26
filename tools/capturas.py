@@ -4,7 +4,9 @@ Abre a interface no Chromium (mesmo motor do WebView2 do Windows) ligada à
 API Python de verdade, lendo uma pasta de notas gerada por tests/fabrica.py.
 
     pip install playwright && python -m playwright install chromium
-    python tools/capturas.py [pasta_de_saida]
+    python tools/capturas.py [pasta_de_saida] [nome ...]
+
+Com nomes (ex.: "inicio notas-claro"), tira só essas. OMAC_NAVEGADOR aponta outro Chromium já instalado.
 """
 
 from __future__ import annotations
@@ -26,6 +28,8 @@ window.pywebview = { api: new Proxy({}, { get: (_, nome) =>
 VARIANTES = [
     ("inicio", "inicio", {"tema": "claro", "visual": "bonito"}, {}),
     ("inicio-escuro", "inicio", {"tema": "escuro", "visual": "bonito"}, {}),
+    ("inicio-azul", "inicio", {"tema": "claro", "visual": "bonito", "cor": "azul"}, {}),
+    ("inicio-azul-escuro", "inicio", {"tema": "escuro", "visual": "bonito", "cor": "azul"}, {}),
     ("resumo", "resumo", {"tema": "claro", "visual": "bonito"}, {}),
     ("tratamentos-historico", "tratamentos", {"tema": "claro", "visual": "bonito"}, {"agenda": "historico"}),
     ("contatos", "contatos", {"tema": "claro", "visual": "bonito"}, {"ct": "lista"}),
@@ -179,6 +183,23 @@ def _preparar_lembretes(api) -> None:
                                      "texto": "NFS-e Nº [numero-nota] - [nome] - [data-hoje] - COMP [comp]"})
 
 
+def _pdf_de_exemplo(caminho: Path, titulo: str) -> None:
+    """Uma folha simples: a tela mostra a primeira página dos PDFs."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    largura, altura = A4
+    folha = canvas.Canvas(str(caminho), pagesize=A4)
+    folha.setFont("Helvetica-Bold", 24)
+    folha.drawCentredString(largura / 2, altura - 110, titulo)
+    folha.setLineWidth(1)
+    folha.setStrokeGray(0.6)
+    for i in range(14):
+        folha.line(70, altura - 190 - i * 32, largura - (70 if i % 5 != 4 else 260), altura - 190 - i * 32)
+    folha.line(180, 90, largura - 180, 90)
+    folha.save()
+
+
 def _preparar_modelos(api, pasta: Path) -> None:
     """Modelos de exemplo (arquivos de mentira, só para a tela)."""
     if api.modelos_listar()["modelos"]:
@@ -188,7 +209,10 @@ def _preparar_modelos(api, pasta: Path) -> None:
                          ("termo-clareamento.pdf", "Termo de consentimento: clareamento"),
                          ("Orientacoes_pos_cirurgia.pdf", "Orientações depois da cirurgia"),
                          ("ficha-anamnese.docx", "Ficha de anamnese")]:
-        (pasta / nome).write_bytes(b"exemplo")
+        if nome.endswith(".pdf"):
+            _pdf_de_exemplo(pasta / nome, titulo.split(":")[0] or "Atestado")
+        else:
+            (pasta / nome).write_bytes(b"exemplo")
         api.modelos_salvar({"titulo": titulo or nome.rsplit(".", 1)[0].replace("_", " "), "caminho": str(pasta / nome)})
 
 
@@ -225,6 +249,9 @@ def main() -> None:
 
     saida = Path(sys.argv[1] if len(sys.argv) > 1 else RAIZ / "docs" / "capturas")
     saida.mkdir(parents=True, exist_ok=True)
+    escolhidas = set(sys.argv[2:])
+    if desconhecidas := escolhidas - {v[0] for v in VARIANTES}:
+        sys.exit(f"Captura desconhecida: {', '.join(sorted(desconhecidas))}")
 
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["XDG_CONFIG_HOME"] = tmp  # não mexe na configuração de quem roda
@@ -240,12 +267,15 @@ def main() -> None:
 
         with sync_playwright() as pw:
             # Mostra as barras de rolagem, como no Windows (o modo headless esconde).
-            navegador = pw.chromium.launch(ignore_default_args=["--hide-scrollbars"])
+            navegador = pw.chromium.launch(executable_path=os.environ.get("OMAC_NAVEGADOR") or None,
+                                           ignore_default_args=["--hide-scrollbars"])
             for nome, view, cfg, extras in VARIANTES:
+                if escolhidas and nome not in escolhidas:
+                    continue
                 api = Api()
                 alvo = pasta_vazia if extras.get("pasta") == "vazia" else pasta
                 api._cfg.update({"pasta_notas": str(alvo), "pasta_extratos": str(pasta / "Extratos"),
-                                 "escala_fonte": 1.0,
+                                 "escala_fonte": 1.0, "cor": "verde",
                                  "alto_contraste": False, "lembrete_fechamento_dia": 0,
                                  "assistente_nome": "Exemplo", "abrir_em": "notas",
                                  "backup_pasta": str(pendrive), **cfg})
@@ -298,7 +328,7 @@ def main() -> None:
                         pagina.click('.md-cartao:has-text("Receita") [data-acao="md-editar"]')
                         pagina.wait_for_selector("#md-modelo[open]")
                 if "whats" in extras and view == "lembretes":
-                    pagina.wait_for_selector("#whats-corpo tr")
+                    pagina.wait_for_selector("#whats-corpo .lb-nota")
                     if extras["whats"] in ("contas", "enviar-conta"):
                         pagina.click('[data-acao="whats-aba"][data-aba="contas"]')
                     if extras["whats"] == "enviar-conta":
@@ -316,7 +346,7 @@ def main() -> None:
                 if "ct" in extras:
                     pagina.wait_for_selector("#ct-corpo tr")
                     if extras["ct"] == "janela":
-                        pagina.click('#ct-corpo tr:has(td:first-child:text-is("PEDRO ALVES SOUZA")) [data-acao="ct-editar"]')
+                        pagina.click('#ct-corpo tr:has(.ct-nome:has-text("PEDRO ALVES SOUZA")) [data-acao="ct-editar"]')
                         pagina.wait_for_selector("#ct-contato[open]")
                 if "agenda" in extras:
                     pagina.wait_for_selector("#ag-ativos-corpo tr")
@@ -358,6 +388,8 @@ def main() -> None:
                     pagina.locator(extras["rolar"]).scroll_into_view_if_needed()
                 if "rolar_fim" in extras:
                     pagina.locator(extras["rolar_fim"]).evaluate("e => e.scrollIntoView({block: 'end'})")
+                if view == "modelos":
+                    pagina.wait_for_timeout(1200)  # a primeira página de cada PDF chega depois da lista
                 pagina.wait_for_timeout(400)
                 pagina.screenshot(path=str(saida / f"{nome}.png"))
                 pagina.close()
