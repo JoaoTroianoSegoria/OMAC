@@ -98,9 +98,10 @@
 .ini-editando-corpo span { flex: 1 1 18rem; }
 .ini-ferramentas { display: flex; gap: var(--space-05); }
 .ini-ferramentas .btn-linha[aria-pressed="true"] { color: var(--acento); }
-.ini-editando .ini-cartao { cursor: grab; outline: 2px dashed var(--linha); outline-offset: -2px; }
+.ini-editando .ini-cartao { cursor: grab; user-select: none; transition: scale .28s var(--mola), box-shadow .2s; outline: 2px dashed var(--linha); outline-offset: -2px; }
+.ini-editando :is(.ini-hoje, .ini-regua) { background: var(--folha); } /* transparentes: no ar, deixariam ver o de baixo */
 .ini-editando .ini-escondido { opacity: .5; }
-.ini-arrastando { opacity: .35; }
+.ini-editando .ini-cab { touch-action: none; } /* no toque, pega pelo título; o resto do cartão rola a tela */
 
 /* ---------- Resumo do ano ---------- */
 .rs-campo-ano { min-width: 7rem; }

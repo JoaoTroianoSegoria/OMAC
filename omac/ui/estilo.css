@@ -625,6 +625,11 @@ input[type="range"]:active::-webkit-slider-thumb { scale: 1.14; }
 .bolha-meses [aria-current] { color: var(--acento-texto); background: var(--acento); }
 .bolha-meses [aria-current] small { color: inherit; }
 
+/* ---------- Mudar de lugar arrastando (ordenar.js) ---------- */
+:is(.ini-cartao, .menu-item).no-ar { z-index: 5; scale: 1.025; box-shadow: 0 1.1rem 2.4rem rgba(0, 16, 20, .32), 0 0 0 1px var(--linha); }
+:is(.ini-cartao, .menu-item).pousando { z-index: 4; }
+.arrastando, .arrastando * { cursor: grabbing !important; user-select: none; }
+
 /* ================= DESEMPENHO (data-visual="otimizado") =================
  * As mesmas formas e cores, sem o que custa para a placa de vídeo de PC antigo: sem desfoque,
  * sem transparência por cima de conteúdo, sem sombra grande, sem degradê e sem animação. */
@@ -636,6 +641,7 @@ input[type="range"]:active::-webkit-slider-thumb { scale: 1.14; }
 [data-visual="otimizado"] .menu-item[data-view="config"][aria-current="page"] { background: #1c5560; box-shadow: inset 3px 0 0 var(--menta); }
 [data-visual="otimizado"] .roda-lente { background: var(--lente); box-shadow: inset 0 0 0 2px var(--menta); }
 /* ---------- Feito, cor que se espalha e dinheiro passando (visual.js) ---------- */
+[data-visual="otimizado"] :is(.ini-cartao, .menu-item).no-ar { scale: 1; box-shadow: 0 0 0 2px var(--acento); }
 .visto-agora { animation: visto-anel .55s ease-out; }
 .visto-agora .ic { stroke-dasharray: 60; animation: visto-traco .5s ease-out; }
 @keyframes visto-anel { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pago) 60%, transparent); } to { box-shadow: 0 0 0 .55rem transparent; } }

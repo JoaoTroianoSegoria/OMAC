@@ -52,7 +52,10 @@
 .menu-grupo-nome::placeholder { color: var(--texto-3); font-weight: 500; }
 .menu-editando .menu-grupo .menu-item { cursor: grab; }
 .menu-editando .menu-grupo .menu-item::after { content: "⠿"; color: var(--texto-3); font-size: 1.1rem; line-height: 1; }
-.menu-arrastando { opacity: .35; }
+.menu-editando .menu-grupo .menu-item { touch-action: none; }
+.menu-editando::before { display: none; } /* a gota não acompanha o item no ar: organizando, a marca vai nele mesmo */
+.menu-editando .menu-grupo .menu-item[aria-current="page"] { background: var(--passar); }
+.menu-editando .menu-grupo .menu-item:is(.no-ar, .pousando) { background: color-mix(in srgb, var(--moldura) 82%, #fff); }
 .menu-edicao { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-1); }
 .menu-edicao-topo { padding: 0 var(--space-2) var(--space-2); }
 .menu-edicao-topo strong { flex: 1; font-size: .9375rem; }
