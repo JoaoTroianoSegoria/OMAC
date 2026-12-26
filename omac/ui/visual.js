@@ -66,14 +66,11 @@ function escolhidaDa(caixa) {
   return marcadas.length === 1 ? marcadas[0] : null;
 }
 
-function porGota(caixa, deslizar) {
-  const b = escolhidaDa(caixa);
+function porGota(caixa, deslizar, b = escolhidaDa(caixa)) {
   if (!b || !b.offsetWidth) {
     if (caixa.offsetWidth) caixa.classList.remove("com-gota", "gota-anda");
     return;
   }
-  // Só desliza se já havia gota: a primeira vez aparece no lugar.
-  caixa.classList.toggle("gota-anda", deslizar && caixa.classList.contains("com-gota"));
   const base = caixa.getBoundingClientRect();
   const r = b.getBoundingClientRect();
   // A janela pode estar crescendo (animação de abrir). Diferença de meio pixel é só o offsetWidth arredondado.
@@ -83,11 +80,19 @@ function porGota(caixa, deslizar) {
   const apertado = parseFloat(getComputedStyle(b).scale) || 1;
   const largura = r.width * z / apertado;
   const altura = r.height * z / apertado;
-  const s = caixa.style;
-  s.setProperty("--gx", `${((r.left + r.right) / 2 - base.left) * z - largura / 2 - caixa.clientLeft + caixa.scrollLeft}px`);
-  s.setProperty("--gy", `${((r.top + r.bottom) / 2 - base.top) * z - altura / 2 - caixa.clientTop + caixa.scrollTop}px`);
-  s.setProperty("--gw", `${largura}px`);
-  s.setProperty("--gh", `${altura}px`);
+  const medidas = {
+    "--gx": ((r.left + r.right) / 2 - base.left) * z - largura / 2 - caixa.clientLeft + caixa.scrollLeft,
+    "--gy": ((r.top + r.bottom) / 2 - base.top) * z - altura / 2 - caixa.clientTop + caixa.scrollTop,
+    "--gw": largura,
+    "--gh": altura,
+  };
+  // Já está lá, ou a caminho: não mexe. O negrito da escolhida muda a largura da caixa em menos de um pixel, e
+  // o aviso de tamanho que vem disso cortava a gota no meio do caminho.
+  const temGota = caixa.classList.contains("com-gota");
+  if (temGota && Object.entries(medidas).every(([nome, v]) => Math.abs(parseFloat(caixa.style.getPropertyValue(nome)) - v) < 0.5)) return;
+  // Só desliza se já havia gota: a primeira vez aparece no lugar.
+  caixa.classList.toggle("gota-anda", deslizar && temGota);
+  for (const [nome, v] of Object.entries(medidas)) caixa.style.setProperty(nome, `${v}px`);
   caixa.classList.add("com-gota");
 }
 
@@ -101,19 +106,22 @@ function ligarGotas() {
   };
   $$(SELETOR_GOTA).forEach(conhecer);
   new MutationObserver((mudancas) => {
-    const mexidas = new Map(); // caixa → desliza?
+    const mexidas = new Set();
     for (const m of mudancas) {
       const caixa = m.target.closest?.(SELETOR_GOTA);
-      if (caixa) mexidas.set(caixa, mexidas.get(caixa) || m.type === "attributes");
+      if (caixa) mexidas.add(caixa);
       for (const n of m.addedNodes) {
         if (n.nodeType !== 1) continue;
         if (n.matches(SELETOR_GOTA)) conhecer(n);
         n.querySelectorAll(SELETOR_GOTA).forEach(conhecer);
       }
     }
-    for (const [caixa, desliza] of mexidas) porGota(caixa, desliza);
+    // Desliza também quando os botões são refeitos (listas de Atendimentos, categorias de Textos).
+    for (const caixa of mexidas) porGota(caixa, true);
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-pressed", "aria-current", "data-menu-editando"] });
 }
+
+const ESPERA_DA_GOTA = 2000; // ms
 
 /* Pegar a gota e levar até outra opção: ao soltar, é o mesmo que clicar nela. */
 function arrastarGota(caixa) {
@@ -140,7 +148,9 @@ function arrastarGota(caixa) {
       if (perto === atual) return porGota(caixa, true);
       setTimeout(() => {
         perto.click();
-        porGota(caixa, true); // a ação pode demorar (ou não trocar): a gota volta para a que vale
+        // A ação pode demorar: a gota espera na opção solta. Se não trocar, volta para a que vale.
+        porGota(caixa, true, perto);
+        setTimeout(() => { if (!caixa.matches(".gota-presa")) porGota(caixa, true); }, ESPERA_DA_GOTA);
       }, 0);
     },
   });

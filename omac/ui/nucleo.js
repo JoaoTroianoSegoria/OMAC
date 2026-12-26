@@ -507,6 +507,14 @@ function valorParaCampo(centavos) {
 
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
+/* Troca os botões de uma barra de opções (com data-id) sem o teclado perder o lugar.
+ * O id da primeira lista de Atendimentos é vazio. */
+function refazerOpcoes(caixa, botoes) {
+  const foco = caixa.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  caixa.replaceChildren(...botoes);
+  if (foco !== null) botoes.find((b) => b.dataset.id === foco)?.focus({ preventScroll: true });
+}
+
 /* ---------- Peças dos widgets do Início ---------- */
 
 function texto(tag, conteudo, classe = "") {

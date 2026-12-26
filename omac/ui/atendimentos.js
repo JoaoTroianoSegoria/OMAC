@@ -753,7 +753,7 @@ function nomeDaLista(id) {
 }
 
 function desenharListas() {
-  $("#pg-listas-abas").replaceChildren(...ficha.listas.map((l) => {
+  refazerOpcoes($("#pg-listas-abas"), ficha.listas.map((l) => {
     const aba = Object.assign(document.createElement("button"), { type: "button", className: "escolha pg-lista" });
     aba.setAttribute("role", "tab");
     aba.setAttribute("aria-selected", String(l.id === ficha.lista));
