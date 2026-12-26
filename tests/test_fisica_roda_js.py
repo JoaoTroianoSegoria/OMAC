@@ -121,3 +121,27 @@ def test_roda_aparece_e_some_direto_sem_animacao():
     atualizarRoda();
     assert.equal(caixa.hidden, true);
     """)
+
+
+@pytest.mark.parametrize("escala", ["none", "0.96", "1.01"])
+def test_gota_para_no_lugar_do_botao_mesmo_com_ele_ainda_apertado(escala):
+    """O botão apertado encolhe para o meio (scale) e volta com mola; a gota é medida nessa hora."""
+    rodar("visual.js", """
+    const escala = "%s", fator = parseFloat(escala) || 1;
+    const lugar = { left: 150, top: 24, width: 100, height: 32 }; // onde o botão fica depois de solto
+    const getComputedStyle = () => ({ scale: escala });
+    const encolher = ({ left, top, width, height }) => {
+      const w = width * fator, h = height * fator, x = left + (width - w) / 2, y = top + (height - h) / 2;
+      return { left: x, top: y, width: w, height: h, right: x + w, bottom: y + h };
+    };
+    const botao = { offsetWidth: 100, offsetHeight: 32, getBoundingClientRect: () => encolher(lugar) };
+    const medidas = {}, classes = new Set();
+    const caixa = {
+      offsetWidth: 400, clientLeft: 0, clientTop: 0, scrollLeft: 0, scrollTop: 0, matches: () => false,
+      classList: { add: (c) => classes.add(c), remove: () => {}, toggle: () => {}, contains: (c) => classes.has(c) },
+      querySelectorAll: () => [botao], style: { setProperty: (nome, v) => { medidas[nome] = Math.round(parseFloat(v) * 1000) / 1000; } },
+      getBoundingClientRect: () => ({ left: 40, top: 20, width: 400.3, height: 40 }), // offsetWidth vem arredondado
+    };
+    porGota(caixa, false);
+    assert.deepEqual(medidas, { "--gx": 110, "--gy": 4, "--gw": 100, "--gh": 32 });
+    """ % escala)

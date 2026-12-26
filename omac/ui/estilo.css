@@ -182,7 +182,11 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 button { cursor: pointer; }
 [hidden] { display: none !important; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* O contorno do teclado (Tab). Ele acompanha o canto do elemento; no que não tem canto próprio (nome, link, lista que
+ * abre, barrinha), arredonda também. Ocupa 5 px em volta: caixa que corta o que sai dela precisa dessa folga. */
 :focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+:where(:focus-visible) { border-radius: var(--raio-p); }
+summary:focus-visible { outline-offset: 4px; } /* a setinha fica na beirada */
 
 /* Barras de rolagem de dentro (listas e janelas). A da folha é do OMAC: visual.js. */
 ::-webkit-scrollbar { width: .7rem; height: .7rem; }
@@ -438,8 +442,9 @@ strong + .lista-simples, #msg-lote .lista-simples { margin-top: var(--space-1); 
 /* "clip" corta sem virar caixa de rolagem: assim o cabeçalho das colunas gruda embaixo do topo da
  * tela ao descer a lista. Só a tabela que não cabe na largura ganha rolagem para o lado (.larga,
  * nucleo.js), e aí o cabeçalho deixa de grudar (o navegador não deixa os dois juntos). */
-.tabela-caixa { overflow: clip; background: none; border-radius: 0; }
+.tabela-caixa { overflow: clip; overflow-clip-margin: .5rem; /* a folga do contorno do teclado */ background: none; border-radius: 0; }
 .tabela-caixa.larga { overflow-x: auto; overflow-y: hidden; }
+.larga :focus-visible { outline-offset: -3px; } /* rolando para o lado, a caixa corta rente */
 .tabela { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
 .tabela th, .tabela td { padding: var(--space-1) var(--space-3); text-align: left; }
 .tabela tbody td, .tabela tbody th { height: 3rem; /* cabe o nome com "dependente" embaixo: todas as linhas iguais */ border-bottom: 1px solid var(--linha); }
@@ -500,6 +505,8 @@ kbd { font: inherit; font-size: .75rem; font-weight: 600; padding: 0 var(--space
 }
 .escolha[aria-pressed="true"] { font-weight: 600; }
 .escolha:disabled { opacity: .5; cursor: not-allowed; }
+/* Fecha certo na borda da faixa, com a mesma curva dela. */
+:is(.escolhas:not(.escolhas-cartao) > .escolha, .cfg-aba):focus-visible { outline-offset: 1px; }
 .escolhas:not(.com-gota) .escolha[aria-pressed="true"] { background: var(--gota); box-shadow: 0 .12rem .5rem rgba(0, 0, 0, .14); }
 .com-gota::before {
   content: ""; position: absolute; left: 0; top: 0; pointer-events: none;

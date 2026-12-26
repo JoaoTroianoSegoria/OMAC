@@ -51,6 +51,9 @@
 .ini-avisos li + li .ini-aviso::before { content: ""; position: absolute; top: 0; left: 3.5rem; right: 0; height: 1px; background: var(--linha); }
 .ini-aviso:hover { background: var(--passar); }
 .ini-aviso:focus-visible { outline-offset: -3px; border-radius: var(--raio-m); }
+[data-contraste="alto"] .ini-aviso:focus-visible { outline-offset: -4px; } /* lá o contorno é mais grosso */
+.ini-avisos li:first-child .ini-aviso:focus-visible { border-top-left-radius: var(--raio); border-top-right-radius: var(--raio); }
+.ini-avisos li:last-child .ini-aviso:focus-visible { border-bottom-left-radius: var(--raio); border-bottom-right-radius: var(--raio); }
 .ini-aviso-icone { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: var(--raio-m); color: var(--acento); background: color-mix(in srgb, var(--acento) 12%, transparent); }
 .ini-aviso-icone .ic { width: 1.15rem; height: 1.15rem; }
 .ini-aviso-texto { flex: 1; min-width: 0; }

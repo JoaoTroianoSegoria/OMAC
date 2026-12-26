@@ -195,6 +195,7 @@
 .cfg-categorias, .cfg-resultados {
   display: flex; flex-direction: column; gap: var(--space-1);
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0; padding: var(--space-2); /* a folga do contorno do teclado */
 }
 .cfg-categorias[hidden], .cfg-resultados[hidden] { display: none; }
 .cfg-cat {
@@ -244,7 +245,7 @@
 .cfg-detalhes summary { cursor: pointer; color: var(--acento); font-weight: 600; }
 .cfg-detalhes > * + * { margin-top: var(--space-3); }
 .atualizacao-botoes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.atualizacao-versoes { max-height: 16rem; overflow-y: auto; }
+.atualizacao-versoes { max-height: 17rem; overflow-y: auto; margin: calc(var(--space-2) * -1); padding: var(--space-2); }
 .atualizacao-versoes .escolha { flex: 1 1 100%; }
 .atualizacao-andamento { display: flex; flex-direction: column; gap: var(--space-2); }
 .atualizacao-andamento .trilho { flex: none; }

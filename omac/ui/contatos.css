@@ -18,7 +18,7 @@
 }
 .topo-solto .ct-letra { top: 0; }
 .topo-solto #ct-corpo section { scroll-margin-top: 0; }
-.ct-linhas { content-visibility: auto; contain-intrinsic-block-size: calc(var(--linhas) * 4rem); }
+.ct-linhas { content-visibility: auto; overflow-clip-margin: .5rem; contain-intrinsic-block-size: calc(var(--linhas) * 4rem); }
 .ct-linhas table, .ct-linhas tbody { display: block; border-spacing: 0; }
 .ct-linhas tr {
   position: relative; display: grid; align-items: center; min-height: 4rem; padding: var(--space-2) var(--recuo-linha);

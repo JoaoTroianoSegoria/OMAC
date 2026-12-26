@@ -76,12 +76,18 @@ function porGota(caixa, deslizar) {
   caixa.classList.toggle("gota-anda", deslizar && caixa.classList.contains("com-gota"));
   const base = caixa.getBoundingClientRect();
   const r = b.getBoundingClientRect();
-  const z = caixa.offsetWidth / base.width || 1; // a janela pode estar crescendo (animação de abrir)
+  // A janela pode estar crescendo (animação de abrir). Diferença de meio pixel é só o offsetWidth arredondado.
+  const z = Math.abs(caixa.offsetWidth - base.width) > 0.5 ? caixa.offsetWidth / base.width : 1;
+  // O botão recém-apertado ainda está encolhido (scale). Ele encolhe para o meio: o meio e o tamanho de verdade
+  // dizem onde ele vai parar. Medir a borda dele deixava a gota até 3 px fora do lugar.
+  const apertado = parseFloat(getComputedStyle(b).scale) || 1;
+  const largura = r.width * z / apertado;
+  const altura = r.height * z / apertado;
   const s = caixa.style;
-  s.setProperty("--gx", `${(r.left - base.left) * z - caixa.clientLeft + caixa.scrollLeft}px`);
-  s.setProperty("--gy", `${(r.top - base.top) * z - caixa.clientTop + caixa.scrollTop}px`);
-  s.setProperty("--gw", `${b.offsetWidth}px`);
-  s.setProperty("--gh", `${b.offsetHeight}px`);
+  s.setProperty("--gx", `${((r.left + r.right) / 2 - base.left) * z - largura / 2 - caixa.clientLeft + caixa.scrollLeft}px`);
+  s.setProperty("--gy", `${((r.top + r.bottom) / 2 - base.top) * z - altura / 2 - caixa.clientTop + caixa.scrollTop}px`);
+  s.setProperty("--gw", `${largura}px`);
+  s.setProperty("--gh", `${altura}px`);
   caixa.classList.add("com-gota");
 }
 

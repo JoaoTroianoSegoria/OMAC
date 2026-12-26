@@ -14,7 +14,7 @@
 #menu {
   --antes: 0rem; --mais: 0rem;
   position: relative; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto;
-  margin-inline: calc(var(--space-1) * -1); padding: 0 var(--space-1) var(--space-1); scrollbar-width: none;
+  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0; padding: var(--space-2); scrollbar-width: none; /* a folga do contorno do teclado */
   -webkit-mask-image: linear-gradient(transparent, #000 var(--antes), #000 calc(100% - var(--mais)), transparent);
   mask-image: linear-gradient(transparent, #000 var(--antes), #000 calc(100% - var(--mais)), transparent);
 }
